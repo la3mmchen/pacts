@@ -142,6 +142,12 @@ export const de: Messages = {
   },
 
   all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  find: {
+    label: 'Alle Verträge durchsuchen', hint: 'Such nach einem Namen, „Handy“, „über 50 €“ oder „endet 2027“.', nothing: 'Nichts gefunden. Versuch weniger oder andere Wörter.', close: 'Genau das gibt es nicht, aber das hier ist ähnlich', page: 'Seite',
+    sum: (contracts, amount) => `${contracts.replace('einen', 'ein')}${amount && `, ${amount} im Monat`}`, more: (n) => `Und ${n} weitere. Mit einem Wort mehr wird es genauer.`,
+    over: (amount, yearly) => `Mehr als ${amount} im ${yearly ? 'Jahr' : 'Monat'}`, under: (amount, yearly) => `Weniger als ${amount} im ${yearly ? 'Jahr' : 'Monat'}`,
+    ends: 'Endet: {when}', began: 'Begonnen: {when}', during: 'Termine: {when}',
+  },
   overview: {
     title: 'Wohin es geht', sum: (contracts, month, year) => `Du hast ${contracts}${month && ` für ${month} im Monat. Das sind ${year} im Jahr`}.`,
     measures: { cost: 'Kosten im Monat', number: 'Anzahl' }, by: 'nach', dimensions: { category: 'Bereich', kind: 'Art', who: 'Person oder Ding', company: 'Firma' },

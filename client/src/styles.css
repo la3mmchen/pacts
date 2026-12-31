@@ -39,8 +39,18 @@ main a:not([class]):hover { text-decoration: underline; text-underline-offset: 4
 button:disabled { opacity: 0.5; cursor: default; }
 
 /* Frame */
-.top { display: flex; align-items: center; justify-content: space-between; padding: 20px var(--side) 0; }
+.top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px var(--side) 0; }
 .brand { font-weight: 700; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+.finder { flex: 1; min-width: 0; max-width: 420px; }
+.finder input { width: 100%; height: 44px; padding: 0 16px; border: 2px solid var(--line); border-radius: 22px; background: #fff; }
+.finder input:hover, .finder input:focus { border-color: var(--blue); }
+.finder input::placeholder { color: var(--muted); }
+/* As wide as the page on phones, and under the box where there is room. */
+.found-list { position: absolute; top: calc(100% + 8px); left: var(--side); right: var(--side); max-width: 560px; max-height: min(70dvh, 560px); overflow-y: auto; padding: 14px 20px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 12px 40px rgb(14 17 22 / 0.16); }
+@media (min-width: 640px) { .finder { position: relative; } .found-list { left: 0; right: auto; width: max(100%, 460px); } }
+.found-list > p { font-size: 16px; }
+.found-list .rows { margin-top: 6px; }
+.found-list .rows:empty { display: none; }
 .top-links { display: none; }
 .menu { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 20px var(--side) 40px; border: 0; background: var(--blue); color: #fff; }
 .menu[open] { display: flex; flex-direction: column; }
@@ -246,10 +256,11 @@ details[open] > summary::after { content: '–'; }
   .stop.quiet b { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 }
 /* All pages side by side need more room than the rest of the wide layout. */
-@media (min-width: 1200px) {
-  .top { justify-content: flex-start; gap: 48px; }
+@media (min-width: 1360px) {
+  .top { justify-content: flex-start; gap: 32px; }
+  .finder { flex: 0 0 200px; }
   .menu-button { display: none; }
-  .top-links { flex: 1; display: flex; gap: clamp(20px, 2.200vw, 36px); white-space: nowrap; }
+  .top-links { flex: 1; display: flex; gap: clamp(18px, 1.600vw, 32px); white-space: nowrap; }
 }
 @keyframes zoom { from { transform: translateX(var(--from)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

@@ -143,6 +143,12 @@ export const en = {
   },
 
   all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
+  find: {
+    label: 'Search all contracts', hint: 'Try a name, “phone”, “over 50 €” or “ends 2027”.', nothing: 'Nothing found. Try fewer or other words.', close: 'Nothing exactly like that, but this is close', page: 'Page',
+    sum: (contracts: string, amount: string) => `${contracts}${amount && `, ${amount} a month`}`, more: (n: number) => `And ${n} more. Add a word to narrow it down.`,
+    over: (amount: string, yearly: boolean) => `More than ${amount} a ${yearly ? 'year' : 'month'}`, under: (amount: string, yearly: boolean) => `Less than ${amount} a ${yearly ? 'year' : 'month'}`,
+    ends: 'Ends in {when}', began: 'Began in {when}', during: 'Something in {when}',
+  },
   overview: {
     title: 'Where it goes', sum: (contracts: string, month: string, year: string) => `You have ${contracts}${month && `, for ${month} a month. That’s ${year} a year`}.`,
     measures: { cost: 'the cost a month', number: 'how many there are' }, by: 'by', dimensions: { category: 'category', kind: 'type', who: 'person or thing', company: 'company' },

@@ -4,6 +4,7 @@ import { list } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
 import { LanguageButton } from './LanguageButton.tsx';
+import { SearchBox } from './SearchBox.tsx';
 
 export function Layout() {
   const { members, signOut, error, clearError } = useHousehold();
@@ -21,6 +22,7 @@ export function Layout() {
     <>
       <header className="top">
         <NavLink to="/" className="brand">Pacts</NavLink>
+        <SearchBox />
         <nav className="top-links" aria-label={t.nav.main}>{links}<LanguageButton /><button className="link quiet" onClick={signOut}>{t.nav.signOut}</button></nav>
         <button className="link ink menu-button" onClick={() => menu.current?.showModal()}>{t.nav.menu}</button>
       </header>

@@ -306,6 +306,39 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.see('Covers up to €100,000,000. You pay the first €500 yourself.');
 });
 
+test('searching from any page', async () => {
+  const page = await signedIn('Nothing to do.');
+  const w = page.d.defaultView;
+  const input = page.d.querySelector('.finder input');
+  const type = (text: string) => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, text);
+    input.dispatchEvent(new w.Event('input', { bubbles: true }));
+  };
+  const press = (key: string) => page.d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  const list = () => page.d.querySelector('.found-list');
+  await page.until(() => {
+    if (page.d.activeElement !== input) press('/'); // the page may need a moment before it listens
+    return list()?.textContent.includes('over 50 €');
+  }, 'Expected the search to open with a hint');
+  type('kontor over 100');
+  await page.until(() => list().querySelectorAll('a').length === 2, 'Expected both loans');
+  assert.match(list().textContent, /More than €100 a month · two contracts, €1,390\.00 a month/);
+  type('regiobhan');
+  await page.until(() => list().querySelectorAll('a').length === 1, 'Expected one in spite of the typo');
+  press('ArrowDown');
+  assert.equal(page.d.activeElement.textContent, 'Transit passRegiobahn€58.00 a month');
+  press('ArrowUp');
+  assert.equal(page.d.activeElement, input);
+  press('Enter');
+  await page.see('Transit pass');
+  await page.until(() => !list() && input.value === '', 'Expected the search to close');
+  input.focus();
+  type('xyzzy');
+  await page.until(() => list()?.textContent.includes('Nothing found'), 'Expected to hear that there is nothing');
+  press('Escape');
+  await page.until(() => !list(), 'Expected Escape to close it');
+});
+
 test('the overview shows where the contracts are', async () => {
   const page = await signedIn('Nothing to do.');
   page.nav('Overview');
