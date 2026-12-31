@@ -5,6 +5,7 @@ import { DocumentLink } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Contract, Doc } from '../types.ts';
+import { t } from '../i18n/index.ts';
 
 export function DocumentsPage() {
   const { contracts, paperless } = useHousehold();
@@ -54,15 +55,15 @@ function Picker({ contract }: { contract: Contract }) {
 
   return (
     <main className="page">
-      <Link className="link" to={`/contracts/${contract.id}`}>Back</Link>
-      <h1>Documents for {contract.name}</h1>
+      <Link className="link" to={`/contracts/${contract.id}`}>{t.back}</Link>
+      <h1>{t.documents.for(contract.name)}</h1>
       {problem && <p role="alert" className="problem">{problem}</p>}
-      {linked.length > 0 && <ul className="rows">{linked.map((d) => <li key={d.id} className="row"><DocumentLink doc={d} /><button className="link quiet" aria-label={`Remove ${d.title ?? `document ${d.id}`}`} onClick={() => set(d.id, false)}>Remove</button></li>)}</ul>}
-      <form className="search" onSubmit={submit}><Field label="Search in Paperless" value={text} onChange={setText} autoComplete="off" /><button className="link">Search</button></form>
+      {linked.length > 0 && <ul className="rows">{linked.map((d) => <li key={d.id} className="row"><DocumentLink doc={d} /><button className="link quiet" aria-label={t.documents.removeNamed(d.title ?? t.documents.unnamed(d.id))} onClick={() => set(d.id, false)}>{t.remove}</button></li>)}</ul>}
+      <form className="search" onSubmit={submit}><Field label={t.documents.search} value={text} onChange={setText} autoComplete="off" /><button className="link">{t.search}</button></form>
       <section aria-live="polite">
-        <h2>{searched ? `Found for “${searched}”` : 'Could belong here'}</h2>
-        {!others ? <p className="muted">One moment…</p> : !others.length ? <p className="muted">{problem ? '' : 'Nothing found. Try another word.'}</p> : (
-          <ul className="rows">{others.map((d) => <li key={d.id} className="row"><DocumentLink doc={d} /><button className="link" aria-label={`Add ${d.title}`} onClick={() => set(d.id, true)}>Add</button></li>)}</ul>
+        <h2>{searched ? t.documents.foundFor(searched) : t.documents.suggested}</h2>
+        {!others ? <p className="muted">{t.moment}</p> : !others.length ? <p className="muted">{problem ? '' : t.documents.nothing}</p> : (
+          <ul className="rows">{others.map((d) => <li key={d.id} className="row"><DocumentLink doc={d} /><button className="link" aria-label={t.documents.addNamed(d.title ?? t.documents.unnamed(d.id))} onClick={() => set(d.id, true)}>{t.documents.add}</button></li>)}</ul>
         )}
       </section>
     </main>

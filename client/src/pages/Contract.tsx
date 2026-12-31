@@ -7,20 +7,24 @@ import { useHousehold } from '../household.tsx';
 import { Notes } from '../Notes.tsx';
 import { TaskView } from '../TaskView.tsx';
 import type { Contract } from '../types.ts';
+import { t } from '../i18n/index.ts';
 
 function headline(c: Contract, today: string) {
-  if (c.status === 'cancelled') return { title: c.name, text: c.endsOn ? `Cancelled. It runs until ${shortDate(c.endsOn, today)}.` : 'Cancelled.' };
+  const w = t.contract;
+  const date = (value: string) => shortDate(value, today);
+  const say = (text: string) => ({ title: c.name, text });
+  if (c.status === 'cancelled') return say(c.endsOn ? w.cancelledUntil(date(c.endsOn)) : w.cancelled);
   if (c.kind === 'saving') return savingMessage(c);
   if (c.kind === 'loan') {
-    if (!c.loan) return { title: c.name, text: 'Add the loan details to see when it’s paid off.' };
-    return c.payoff ? { title: `Paid off in ${year(c.payoff)}.`, text: `${c.name}, if the rate stays the same.` } : { title: c.name, text: 'At this payment it never gets paid off. Please check the details.' };
+    if (!c.loan) return say(w.addLoan);
+    return c.payoff ? { title: t.messages.paidOff(year(c.payoff)), text: t.messages.sameRate(c.name) } : say(w.neverPaidOff);
   }
   const d = c.deadline;
-  if (!d && c.terms.termEnd && c.terms.termEnd >= today) return { title: c.name, text: `It runs until ${shortDate(c.terms.termEnd, today)}.${c.keep ? '' : ' Add the notice period, and Pacts can ask you in time.'}` };
-  if (c.keep && (!d || d.overdue)) return { title: c.name, text: 'You’re keeping this. It just runs.' };
-  if (!d) return { title: c.name, text: 'Add when you can cancel, and Pacts reminds you in time.' };
-  if (d.overdue) return { title: c.name, text: `The term ended on ${shortDate(d.endsOn!, today)}. Please add how it goes on.` };
-  return { title: c.name, text: d.anyTime ? 'You can cancel any time.' : c.remind ? `Nothing to do. You can cancel until ${shortDate(d.cancelBy!, today)}.` : `It just runs. If you cancel by ${shortDate(d.cancelBy!, today)}, it ends on ${shortDate(d.endsOn!, today)}.` };
+  if (!d && c.terms.termEnd && c.terms.termEnd >= today) return say(t.messages.runsUntil(date(c.terms.termEnd), c.keep));
+  if (c.keep && (!d || d.overdue)) return say(w.keeping);
+  if (!d) return say(w.addCancel);
+  if (d.overdue) return say(w.termOver(date(d.endsOn!)));
+  return say(d.anyTime ? t.anyTime : c.remind ? w.willAsk(date(d.cancelBy!)) : w.silent(date(d.cancelBy!), date(d.endsOn!)));
 }
 
 export function ContractPage() {
@@ -35,39 +39,41 @@ export function ContractPage() {
   const { person, email, phone, website, address } = c.contact;
   const linked = (value: string | undefined, href: string | null | undefined) => (value && href ? <a href={href}>{value}</a> : value);
 
+  const w = t.contract;
+  const label = w.facts;
   const facts: [string, ReactNode][] = [
-    ['With', c.company],
-    [c.kind === 'saving' ? 'You pay in' : 'Cost', c.amount > 0 && cost(c)],
-    ['That’s', c.amount > 0 && c.frequency !== 'monthly' && c.frequency !== 'one-time' && `${euro(c.monthly)} a month`],
-    ['For', list(names)],
-    ['Filed under', c.category],
-    ['Number', c.reference],
-    ['Borrowed', c.loan && `${roundEuro(c.loan.principal)} in ${year(c.loan.start)}`],
-    ['Interest rate', c.loan && `${c.loan.rate}%`],
-    ['Starts', c.saving?.payoutDate && monthYear(c.saving.payoutDate)],
-    ['Since', !c.loan && c.since && monthYear(c.since)],
-    ['Contact', person],
-    ['Email', linked(email, email && mailLink(email))],
-    ['Phone', linked(phone, phone && `tel:${phone.replace(/[^+\d]/g, '')}`)],
-    ['Website', linked(website, website && webLink(website))],
-    ['Address', address],
+    [label.with, c.company],
+    [c.kind === 'saving' ? label.payIn : label.cost, c.amount > 0 && cost(c)],
+    [label.thats, c.amount > 0 && c.frequency !== 'monthly' && c.frequency !== 'one-time' && t.a(euro(c.monthly))],
+    [label.for, list(names)],
+    [label.category, t.categories[c.category]],
+    [label.number, c.reference],
+    [label.borrowed, c.loan && w.borrowed(roundEuro(c.loan.principal), year(c.loan.start))],
+    [label.rate, c.loan && t.percent(c.loan.rate)],
+    [label.starts, c.saving?.payoutDate && monthYear(c.saving.payoutDate)],
+    [label.since, !c.loan && c.since && monthYear(c.since)],
+    [label.contact, person],
+    [label.email, linked(email, email && mailLink(email))],
+    [label.phone, linked(phone, phone && `tel:${phone.replace(/[^+\d]/g, '')}`)],
+    [label.website, linked(website, website && webLink(website))],
+    [label.address, address],
   ];
 
   return (
     <main className="page">
-      <Link className="link" to="/contracts">All contracts</Link>
+      <Link className="link" to="/contracts">{t.allContracts}</Link>
       {task ? <TaskView key={task.type} task={task} contract={c} onDone={() => {}} /> : <div className="say"><h1>{title}</h1><p>{text}</p></div>}
-      {c.series && <Chart series={c.series} today={today} unit={c.loan ? 'left' : 'paid in'} label={c.loan ? `What is left of ${c.name} each year` : `What is paid into ${c.name} each year`} />}
+      {c.series && <Chart series={c.series} today={today} unit={c.loan ? 'left' : 'paidIn'} label={c.loan ? t.chart.leftOf(c.name) : t.chart.paidInto(c.name)} />}
       {c.rateEnd && c.rateEnd >= today && !task && <p>{eventMessage({ type: 'rate', date: c.rateEnd, contractId: c.id }, c, today).text}</p>}
       <dl className="facts">{facts.filter(([, value]) => value).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       <Notes contract={c} />
       {paperless && <Documents key={id} contractId={id} />}
       <div className="answers">
-        <Link className="link" to={`/contracts/${id}/edit`}>Change details</Link>
-        {c.kind === 'running' && c.status === 'active' && c.deadline?.cancelBy && <button className="link" onClick={() => change('PATCH', `/contracts/${id}`, { remind: !c.remind, keep: false })}>{c.remind ? 'Stop asking, let it run' : 'Ask me before it renews'}</button>}
-        {c.kind === 'running' && c.status === 'active' && !task && (c.keep || !c.deadline || c.deadline.overdue) && <button className="link" onClick={() => change('PATCH', `/contracts/${id}`, { keep: !c.keep, remind: false })}>{c.keep ? 'Not sure I’m keeping this' : 'I’m keeping this'}</button>}
-        {c.kind === 'running' && c.status === 'active' && !task && <button className="link" onClick={() => change('POST', `/contracts/${id}/decisions`, { choice: 'cancel' })}>Cancel it</button>}
-        {c.status === 'cancelled' && <button className="link" onClick={() => change('DELETE', `/contracts/${id}/decisions/latest`)}>Undo cancellation</button>}
+        <Link className="link" to={`/contracts/${id}/edit`}>{w.change}</Link>
+        {c.kind === 'running' && c.status === 'active' && c.deadline?.cancelBy && <button className="link" onClick={() => change('PATCH', `/contracts/${id}`, { remind: !c.remind, keep: false })}>{c.remind ? w.stopAsking : w.askMe}</button>}
+        {c.kind === 'running' && c.status === 'active' && !task && (c.keep || !c.deadline || c.deadline.overdue) && <button className="link" onClick={() => change('PATCH', `/contracts/${id}`, { keep: !c.keep, remind: false })}>{c.keep ? w.notSure : t.keeping}</button>}
+        {c.kind === 'running' && c.status === 'active' && !task && <button className="link" onClick={() => change('POST', `/contracts/${id}/decisions`, { choice: 'cancel' })}>{t.cancelIt}</button>}
+        {c.status === 'cancelled' && <button className="link" onClick={() => change('DELETE', `/contracts/${id}/decisions/latest`)}>{w.undoCancel}</button>}
       </div>
     </main>
   );

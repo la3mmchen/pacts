@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './api.ts';
 import type { State } from './types.ts';
+import { t } from './i18n/index.ts';
 
 interface Household extends State {
   /** Runs a change, then loads the fresh state. Returns the result, or null if it failed. */
@@ -18,7 +19,7 @@ export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () =
 
   const fail = useCallback((e: unknown) => {
     if (e instanceof ApiError && e.status === 401) onSignedOut().catch((problem: Error) => setError(problem.message));
-    else setError(e instanceof Error ? e.message : 'Something went wrong');
+    else setError(e instanceof Error ? e.message : t.wentWrong);
   }, [onSignedOut]);
   const latest = useRef(0);
   const load = useCallback(() => {
@@ -49,6 +50,6 @@ export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () =
     await api('POST', '/auth/logout').then(onSignedOut).catch(fail);
   };
 
-  if (!state) return <main className="page"><p className="muted" role="status">{error || 'One moment…'}</p></main>;
+  if (!state) return <main className="page"><p className="muted" role="status">{error || t.moment}</p></main>;
   return <Context value={{ ...state, change, signOut, error, clearError: () => setError('') }}>{children}</Context>;
 }

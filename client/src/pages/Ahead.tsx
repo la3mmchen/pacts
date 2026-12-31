@@ -1,17 +1,18 @@
 import { Link } from 'react-router';
-import { count, shortDate } from '../copy.ts';
+import { shortDate } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { itemsOf, summary, yearsOf } from '../periods.ts';
+import { t } from '../i18n/index.ts';
 
 export function Ahead() {
   const { today, tasks, events, contracts } = useHousehold();
   const years = yearsOf(itemsOf(events, [], contracts, today));
   return (
     <main className="page">
-      <h1>What’s ahead</h1>
-      {!tasks.length && !years.length && <p className="muted">Nothing. Everything just runs.</p>}
+      <h1>{t.nav.ahead}</h1>
+      {!tasks.length && !years.length && <p className="muted">{t.ahead.nothing}</p>}
       <ol className="rows">
-        {tasks.length > 0 && <li><Link className="row dated now-row" to="/"><b>Now</b><span>{count(tasks.length, 'question')} open</span></Link></li>}
+        {tasks.length > 0 && <li><Link className="row dated now-row" to="/"><b>{t.nav.now}</b><span>{t.ahead.open(tasks.length)}</span></Link></li>}
         {years.map((y) => (
           <li key={y.key}>
             {y.items.length === 1 ? (
@@ -25,7 +26,7 @@ export function Ahead() {
           </li>
         ))}
       </ol>
-      {contracts.some((c) => c.kind === 'running' && c.status === 'active') && <Link className="link" to="/ask">Choose what asks you first</Link>}
+      {contracts.some((c) => c.kind === 'running' && c.status === 'active') && <Link className="link" to="/ask">{t.ahead.choose}</Link>}
     </main>
   );
 }

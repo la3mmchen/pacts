@@ -1,6 +1,7 @@
 // The stops on the timeline: years at first, then the months of one year, then the dates of one month.
-import { count, eventLine, shortDate } from './copy.ts';
+import { eventLine, shortDate } from './copy.ts';
 import type { Contract, Event, Task } from './types.ts';
+import { t } from './i18n/index.ts';
 
 export interface Item {
   event: Event;
@@ -19,7 +20,7 @@ export function itemsOf(events: Event[], tasks: Task[], contracts: Contract[], t
   const open = tasks.map((task): Item => {
     const event: Event = { contractId: task.contractId, type: task.type === 'rate' ? 'rate' : 'deadline', date: task.by && task.by > today ? task.by : today };
     const c = contract(task.contractId);
-    return { event, task, text: task.type === 'send' ? `${c.name}: send your letter` : eventLine(event, c) };
+    return { event, task, text: task.type === 'send' ? t.events.send(c.name) : eventLine(event, c) };
   });
   const ahead = events.map((event): Item => ({ event, text: eventLine(event, contract(event.contractId)) }));
   return [...open, ...ahead].sort((a, b) => a.event.date.localeCompare(b.event.date));
@@ -33,7 +34,7 @@ export function monthsOf(items: Item[], year: string, today: string): Stop[] {
   return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
     .filter((key) => key >= today.slice(0, 7))
     .map((key) => {
-      const name = (month: 'long' | 'short') => new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en-GB', { month, timeZone: 'UTC' });
+      const name = (month: 'long' | 'short') => new Date(`${key}-01T00:00:00Z`).toLocaleDateString(t.locale, { month, timeZone: 'UTC' });
       return { key, title: `${name('long')} ${year}`, short: name('short'), items: items.filter((item) => item.event.date.startsWith(key)) };
     });
 }
@@ -54,4 +55,4 @@ export interface Place {
 /** A month with a single date shows it right away, so there is nothing to zoom into. */
 export const isZoomedMonth = (items: Item[], { month }: Place) => Boolean(month) && datesOf(items, month!).length > 1;
 
-export const summary = (stop: Stop) => (stop.items.length === 1 ? stop.items[0].text : count(stop.items.length, 'date'));
+export const summary = (stop: Stop) => (stop.items.length === 1 ? stop.items[0].text : t.timeline.dates(stop.items.length));

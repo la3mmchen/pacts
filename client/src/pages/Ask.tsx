@@ -1,10 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { cost, count, shortDate } from '../copy.ts';
+import { cost, shortDate } from '../copy.ts';
 import { type Draft, toDraft, toInput } from '../draft.ts';
 import { KindFields } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
+import { t } from '../i18n/index.ts';
 
 /** One place to choose which contracts ask before they renew, and to add the dates that are missing for it. */
 export function Ask() {
@@ -17,15 +18,15 @@ export function Ask() {
   const kept = undated.length - missing.length;
   return (
     <main className="page">
-      <h1>Which ones should ask you first?</h1>
-      <p className="muted">Pacts asks 30 days before the last day to cancel. The others just run.</p>
+      <h1>{t.whichAsk}</h1>
+      <p className="muted">{t.ask.intro}</p>
       {dated.length > 0 && (
         <ul className="rows">
           {dated.map((c) => (
             <li key={c.id}>
               <label className="row check">
                 <input type="checkbox" checked={c.remind} onChange={(e) => change('PATCH', `/contracts/${c.id}`, { remind: e.target.checked, keep: false })} />
-                <span>{c.name}<small>Cancel by {shortDate(c.deadline!.cancelBy!, today)}{c.amount > 0 && `, ${cost(c)}`}</small></span>
+                <span>{c.name}<small>{t.ask.cancelBy(shortDate(c.deadline!.cancelBy!, today))}{c.amount > 0 && `, ${cost(c)}`}</small></span>
               </label>
             </li>
           ))}
@@ -33,15 +34,15 @@ export function Ask() {
       )}
       {missing.length > 0 && (
         <section>
-          <h2>Date missing</h2>
-          <p className="muted">Pacts can’t ask about {missing.length === 1 ? 'this one' : `these ${missing.length}`} yet. Add a date where you might want to cancel. For the others, choose “I’m keeping this”.</p>
+          <h2>{t.ask.missing}</h2>
+          <p className="muted">{t.ask.missingText(missing.length)}</p>
           <ul className="rows">{missing.map((c) => <li key={c.id}><Missing contract={c} /></li>)}</ul>
         </section>
       )}
-      {kept > 0 && <p className="muted">You’re keeping {count(kept, 'more contract').toLowerCase()}, so Pacts leaves {kept === 1 ? 'it' : 'them'} alone.</p>}
-      {anyTime > 0 && <p className="muted">{count(anyTime, 'contract')} can be cancelled any time, so there’s nothing to ask.</p>}
-      {!running.length && <p>Nothing is running right now.</p>}
-      <Link className="link" to="/">Done</Link>
+      {kept > 0 && <p className="muted">{t.ask.kept(kept)}</p>}
+      {anyTime > 0 && <p className="muted">{t.ask.anyTime(anyTime)}</p>}
+      {!running.length && <p>{t.nothingRuns}</p>}
+      <Link className="link" to="/">{t.done}</Link>
     </main>
   );
 }
@@ -50,7 +51,7 @@ function Missing({ contract }: { contract: Contract }) {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="row small"><span>{contract.name}{contract.remind && <small>Asks you as soon as it has a date</small>}</span>{contract.amount > 0 && <span className="muted">{cost(contract)}</span>}</summary>
+      <summary className="row small"><span>{contract.name}{contract.remind && <small>{t.ask.onceDated}</small>}</span>{contract.amount > 0 && <span className="muted">{cost(contract)}</span>}</summary>
       {open && <TermsForm contract={contract} />}
     </details>
   );
@@ -69,7 +70,7 @@ function TermsForm({ contract }: { contract: Contract }) {
     try {
       setProblem('');
       const { terms, remind } = toInput(draft, today, contract);
-      if (draft.cancel === 'term' && !draft.noticeValue.trim()) throw new Error('Please add the notice, or 0 if there is none.');
+      if (draft.cancel === 'term' && !draft.noticeValue.trim()) throw new Error(t.ask.needNotice);
       await change('PATCH', `/contracts/${contract.id}`, { terms, remind, keep: false });
     } catch (error) {
       setProblem((error as Error).message);
@@ -79,7 +80,7 @@ function TermsForm({ contract }: { contract: Contract }) {
     <form className="form terms" onSubmit={save}>
       <KindFields draft={draft} set={(part) => setDraft((d) => ({ ...d, ...part }))} />
       {problem && <p role="alert" className="problem">{problem}</p>}
-      <div className="answers"><button className="solid">Save</button><button type="button" className="link" onClick={() => change('PATCH', `/contracts/${contract.id}`, { keep: true, remind: false })}>I’m keeping this</button><Link className="link" to={`/contracts/${contract.id}`}>See the contract</Link></div>
+      <div className="answers"><button className="solid">{t.save}</button><button type="button" className="link" onClick={() => change('PATCH', `/contracts/${contract.id}`, { keep: true, remind: false })}>{t.keeping}</button><Link className="link" to={`/contracts/${contract.id}`}>{t.seeContract}</Link></div>
     </form>
   );
 }

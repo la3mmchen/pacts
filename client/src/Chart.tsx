@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { roundEuro, year } from './copy.ts';
 import type { Series } from './types.ts';
+import { t } from './i18n/index.ts';
 
 const W = 640;
 const H = 220;
 
 /** One line over the years. Solid is the past, dotted is ahead. Drag to read any point. */
-export function Chart({ series, today, unit, label }: { series: Series; today: string; unit: string; label: string }) {
+export function Chart({ series, today, unit, label }: { series: Series; today: string; unit: 'left' | 'paidIn'; label: string }) {
   const { points } = series;
   const now = Math.max(0, points.findLastIndex((p) => p.date <= today));
   const [at, setAt] = useState(now);
@@ -18,7 +19,7 @@ export function Chart({ series, today, unit, label }: { series: Series; today: s
   const path = (part: number[][]) => part.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
   const point = points[Math.min(at, points.length - 1)];
   const [x, y] = xy[Math.min(at, points.length - 1)];
-  const readout = `${point.date === today ? 'Today' : year(point.date)}: ${point.value ? `${roundEuro(point.value)} ${unit}` : `nothing ${unit}`}`;
+  const readout = `${point.date === today ? t.today : year(point.date)}: ${t.chart[unit](point.value ? roundEuro(point.value) : '')}`;
 
   return (
     <figure className="chart">
@@ -30,8 +31,8 @@ export function Chart({ series, today, unit, label }: { series: Series; today: s
         <path d={`M${x} ${y}V${H - 12}`} className="stem" />
         <circle cx={x} cy={y} r="9" />
       </svg>
-      <input type="range" aria-label="Year" aria-valuetext={readout} min={0} max={points.length - 1} value={at} onChange={(e) => setAt(Number(e.target.value))} />
-      <div className="chart-ends"><span>{year(points[0].date)}</span><span>Drag to any year</span><span>{year(points.at(-1)!.date)}</span></div>
+      <input type="range" aria-label={t.chart.year} aria-valuetext={readout} min={0} max={points.length - 1} value={at} onChange={(e) => setAt(Number(e.target.value))} />
+      <div className="chart-ends"><span>{year(points[0].date)}</span><span>{t.chart.drag}</span><span>{year(points.at(-1)!.date)}</span></div>
     </figure>
   );
 }

@@ -5,8 +5,8 @@ import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import { CopyButton } from '../TaskView.tsx';
 import type { Member } from '../types.ts';
-
-const ACCESS = { login: 'Has a login', invited: 'Invited', none: 'No login needed' };
+import { LanguageButton } from '../LanguageButton.tsx';
+import { t } from '../i18n/index.ts';
 
 export function HouseholdPage() {
   const { members } = useHousehold();
@@ -14,12 +14,12 @@ export function HouseholdPage() {
   if (adding) return <AddMember onDone={() => setAdding(false)} />;
   return (
     <main className="page">
-      <h1>Household</h1>
-      {([['person', 'People'], ['thing', 'Things']] as const).map(([kind, title]) => {
+      <h1>{t.nav.household}</h1>
+      {([['person', t.household.people], ['thing', t.household.things]] as const).map(([kind, title]) => {
         const own = members.filter((m) => m.kind === kind);
         return own.length > 0 && <section key={kind}><h2 className="label">{title}</h2>{own.map((m) => <MemberRow key={m.id} member={m} />)}</section>;
       })}
-      <div className="answers"><button className="link" onClick={() => setAdding(true)}>Add someone or something</button><a className="link quiet" href="/api/export" download>Download all data</a></div>
+      <div className="answers"><button className="link" onClick={() => setAdding(true)}>{t.household.addMember}</button><a className="link quiet" href="/api/export" download>{t.household.download}</a><LanguageButton /></div>
     </main>
   );
 }
@@ -41,22 +41,22 @@ function MemberRow({ member }: { member: Member }) {
   };
   return (
     <details className="member">
-      <summary className="row"><b>{member.name}</b>{member.kind === 'person' && <span className="muted">{ACCESS[member.access]}</span>}</summary>
+      <summary className="row"><b>{member.name}</b>{member.kind === 'person' && <span className="muted">{t.household.access[member.access]}</span>}</summary>
       <div className="member-body">
         <p>{costOf(member, contracts, members)}</p>
-        {hasContracts && <Link className="link" to={`/contracts?for=${member.id}`}>Show them</Link>}
-        {member.id === me.memberId && <Link className="link" to="/password">Change password</Link>}
-        {newName === null ? <button className="link" onClick={() => setNewName(member.name)}>Rename</button> : (
+        {hasContracts && <Link className="link" to={`/contracts?for=${member.id}`}>{t.household.show}</Link>}
+        {member.id === me.memberId && <Link className="link" to="/password">{t.login.change}</Link>}
+        {newName === null ? <button className="link" onClick={() => setNewName(member.name)}>{t.household.rename}</button> : (
           <form className="form" onSubmit={rename}>
-            <Field autoFocus label="New name" value={newName} onChange={setNewName} autoComplete="off" />
-            <div className="answers"><button className="solid">Save</button><button type="button" className="link" onClick={() => setNewName(null)}>Cancel</button></div>
+            <Field autoFocus label={t.household.newName} value={newName} onChange={setNewName} autoComplete="off" />
+            <div className="answers"><button className="solid">{t.save}</button><button type="button" className="link" onClick={() => setNewName(null)}>{t.household.cancel}</button></div>
           </form>
         )}
-        {member.access !== 'login' && <button className="link" onClick={() => change('PATCH', path, { kind: member.kind === 'person' ? 'thing' : 'person' })}>{member.kind === 'person' ? 'Make this a thing' : 'Make this a person'}</button>}
-        {link && member.access === 'invited' && <div className="invite"><p>Send this link to {member.name}. It works once, for seven days.</p><input readOnly aria-label="Invite link" value={link} onFocus={(e) => e.target.select()} /><CopyButton text={link} label="Copy the link" /></div>}
-        {member.kind === 'person' && member.access !== 'login' && <button className="link" onClick={invite}>{member.access === 'invited' ? 'Make a new invite link' : `Invite ${member.name}`}</button>}
-        {member.access === 'invited' && <button className="link quiet" onClick={() => { setLink(''); void change('DELETE', `${path}/invite`); }}>Cancel invite</button>}
-        {member.access !== 'login' && <button className="link quiet" onClick={() => (sure ? void change('DELETE', path) : setSure(true))}>{sure ? 'Tap again to remove. Contracts stay.' : 'Remove'}</button>}
+        {member.access !== 'login' && <button className="link" onClick={() => change('PATCH', path, { kind: member.kind === 'person' ? 'thing' : 'person' })}>{member.kind === 'person' ? t.household.toThing : t.household.toPerson}</button>}
+        {link && member.access === 'invited' && <div className="invite"><p>{t.household.sendLink(member.name)}</p><input readOnly aria-label={t.household.inviteLink} value={link} onFocus={(e) => e.target.select()} /><CopyButton text={link} label={t.household.copyLink} /></div>}
+        {member.kind === 'person' && member.access !== 'login' && <button className="link" onClick={invite}>{member.access === 'invited' ? t.household.newLink : t.household.invite(member.name)}</button>}
+        {member.access === 'invited' && <button className="link quiet" onClick={() => { setLink(''); void change('DELETE', `${path}/invite`); }}>{t.household.cancelInvite}</button>}
+        {member.access !== 'login' && <button className="link quiet" onClick={() => (sure ? void change('DELETE', path) : setSure(true))}>{sure ? t.household.removeSure : t.remove}</button>}
       </div>
     </details>
   );
@@ -76,14 +76,14 @@ function AddMember({ onDone }: { onDone: () => void }) {
   };
   return named ? (
     <main className="page">
-      <h1>Person or thing?</h1>
-      <p className="muted">People can be invited afterwards. They don’t need a login.</p>
-      <div className="answers"><button className="solid" onClick={() => save('person')}>Person</button><button className="solid" onClick={() => save('thing')}>Thing</button><button className="link" onClick={() => setNamed(false)}>Back</button></div>
+      <h1>{t.household.which}</h1>
+      <p className="muted">{t.household.whichText}</p>
+      <div className="answers"><button className="solid" onClick={() => save('person')}>{t.household.person}</button><button className="solid" onClick={() => save('thing')}>{t.household.thing}</button><button className="link" onClick={() => setNamed(false)}>{t.back}</button></div>
     </main>
   ) : (
     <main className="page">
-      <h1>What’s the name?</h1>
-      <form className="form" onSubmit={next}><Field big autoFocus label="Name" value={name} onChange={setName} /><div className="answers"><button className="solid">Next</button><button type="button" className="link" onClick={onDone}>Back</button></div></form>
+      <h1>{t.household.whatName}</h1>
+      <form className="form" onSubmit={next}><Field big autoFocus label={t.fields.name} value={name} onChange={setName} /><div className="answers"><button className="solid">{t.add.next}</button><button type="button" className="link" onClick={onDone}>{t.back}</button></div></form>
     </main>
   );
 }

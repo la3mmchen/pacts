@@ -1,5 +1,6 @@
 import { type CSSProperties, useEffect, useRef } from 'react';
 import { datesOf, isZoomedMonth, type Item, monthsOf, type Place, type Stop, summary, yearsOf } from './periods.ts';
+import { t } from './i18n/index.ts';
 
 interface Props {
   items: Item[];
@@ -8,10 +9,9 @@ interface Props {
   onPick: (place: Place) => void;
 }
 
-const TODAY: Stop = { key: 'today', title: 'Today', short: 'Today', items: [] };
-
 /** One line with evenly spaced stops. Clicking a stop opens it: years into months, busy months into dates. */
 export function Timeline({ items, today, place, onPick }: Props) {
+  const TODAY: Stop = { key: 'today', title: t.today, short: t.today, items: [] };
   const box = useRef<HTMLElement>(null);
   // What the line shows, as the keys zoomed into: [], ['2027'] or ['2027', '2027-06'].
   const path = [place.year, isZoomedMonth(items, place) ? place.month : undefined].filter((key) => key !== undefined);
@@ -48,23 +48,23 @@ export function Timeline({ items, today, place, onPick }: Props) {
 
   let side = 0;
   return (
-    <section className="line" ref={box} aria-label="What’s ahead">
+    <section className="line" ref={box} aria-label={t.nav.ahead}>
       <div className="line-head">
         {month ? (
           <><button className="link year" onClick={() => onPick({ year })}>{year}</button><span aria-hidden="true">›</span><b>{monthsOf(items, year, today).find((s) => s.key === month)?.title.split(' ')[0]}</b></>
         ) : year && <b>{year}</b>}
-        {year && <button className="link zoom-out" onClick={() => onPick(month ? { year } : {})}>Zoom out</button>}
+        {year && <button className="link zoom-out" onClick={() => onPick(month ? { year } : {})}>{t.timeline.zoomOut}</button>}
       </div>
       <ol key={view} className="stops" style={{ '--stops': stops.length } as CSSProperties}>
         {stops.map((stop, i) => {
-          const isToday = stop === TODAY;
+          const isToday = stop.key === TODAY.key;
           const empty = !isToday && !stop.items.length;
           const label = <span className="stop-text"><b>{stop.short}</b>{!empty && !isToday && <span>{summary(stop)}</span>}</span>;
           const style = { '--from': `${from(at(i, stops)).toFixed(1)}cqw` } as CSSProperties;
           if (empty) return <li key={stop.key} className="stop quiet" style={style}>{label}</li>;
           return (
             <li key={stop.key} className={`stop ${side++ % 2 ? 'down' : 'up'}${stop.items.some((item) => item.task) ? ' open' : ''}`} style={style}>
-              <button data-key={stop.key} aria-pressed={chosen === stop.key} aria-label={isToday ? 'Today' : `${stop.title}: ${summary(stop)}`} onClick={() => pick(stop.key)}>{label}</button>
+              <button data-key={stop.key} aria-pressed={chosen === stop.key} aria-label={isToday ? t.today : `${stop.title}: ${summary(stop)}`} onClick={() => pick(stop.key)}>{label}</button>
             </li>
           );
         })}

@@ -24,6 +24,7 @@ Running contracts are silent. Pacts only asks about those set to "Ask me before 
 | `data/` | One SQLite file, `pacts.db` | not in Git |
 
 - **The API works out all dates and amounts** (`api/src/overview.ts`, `deadlines.ts`, `money.ts`). The client only puts them into words (`client/src/copy.ts`).
+- **English and German:** all texts are in `client/src/i18n/en.ts` and `de.ts`. The type check fails if one is missing in German. The app follows the browser's language, and everyone can switch on the Household page. Cancellation letters are always in German.
 - **`GET /api/state`** returns the whole household at once. Every change is followed by a fresh one.
 - **SQLite uses the driver built into Node**, so there is no database server and nothing to compile. To change the tables, add an entry to the end of `MIGRATIONS` in `api/src/db.ts`.
 

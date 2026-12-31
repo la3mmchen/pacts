@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { count, eventLine, eventMessage, facts, longDay, monthYear } from '../copy.ts';
+import { eventLine, eventMessage, facts, longDay, monthYear } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
-import { DONE, TaskView } from '../TaskView.tsx';
+import { TaskView } from '../TaskView.tsx';
 import { Timeline } from '../Timeline.tsx';
 import type { Choice, Task } from '../types.ts';
+import { t } from '../i18n/index.ts';
 
 export function Now() {
   const { today, tasks, contracts, events, members, me, change } = useHousehold();
@@ -22,7 +23,7 @@ export function Now() {
   };
   const ask = (task: Task) => {
     const done = (choice: Choice | 'undo') => {
-      setLast(choice === 'undo' || choice === 'cancel' ? null : { id: task.contractId, text: DONE[choice] });
+      setLast(choice === 'undo' || choice === 'cancel' ? null : { id: task.contractId, text: t.task.done[choice] });
       setPlace({});
     };
     return <TaskView key={`${task.contractId}${task.type}`} task={task} contract={contract(task.contractId)} onDone={done} />;
@@ -31,7 +32,7 @@ export function Now() {
     if (task) return ask(task);
     const c = contract(event.contractId);
     const { title, text } = eventMessage(event, c, today);
-    return <div className="say" aria-live="polite"><h1 className="huge">{title}</h1><p>{text}</p><p className="muted">{facts(c, members)}</p><Link className="link" to={`/contracts/${c.id}`}>See the contract</Link></div>;
+    return <div className="say" aria-live="polite"><h1 className="huge">{title}</h1><p>{text}</p><p className="muted">{facts(c, members)}</p><Link className="link" to={`/contracts/${c.id}`}>{t.seeContract}</Link></div>;
   };
 
   const next = events[0];
@@ -41,21 +42,21 @@ export function Now() {
   if (shown.length === 1) body = milestone(shown[0]);
   else if (shown.length) {
     const title = month ? monthsOf(items, year!, today).find((s) => s.key === month)?.title : year;
-    body = <div className="say" aria-live="polite"><h1 className="huge">{title}.</h1><p>{count(shown.length, 'date')}. Pick one on the line.</p></div>;
+    body = <div className="say" aria-live="polite"><h1 className="huge">{title}.</h1><p>{t.now.pick(shown.length)}</p></div>;
   }
   else if (tasks[0]) body = ask(tasks[0]);
   else if (!contracts.length) {
-    body = <><div className="say"><h1 className="huge">Hello {me.name}.</h1><p>Add your first contract, and Pacts tells you when it needs you.</p></div><div className="answers"><Link className="solid" to="/add">Add one</Link></div></>;
+    body = <><div className="say"><h1 className="huge">{t.now.hello(me.name)}</h1><p>{t.now.first}</p></div><div className="answers"><Link className="solid" to="/add">{t.addOne}</Link></div></>;
   } else {
-    body = <div className="say" aria-live="polite"><h1 className="huge">Nothing to do.</h1><p>{next ? `Next up: ${eventLine(next, contract(next.contractId))}, in ${monthYear(next.date)}.` : 'Everything just runs.'}</p>{nobodyAsks && <Link className="link" to="/ask">Which ones should ask you first?</Link>}</div>;
+    body = <div className="say" aria-live="polite"><h1 className="huge">{t.now.nothing}</h1><p>{next ? t.now.next(eventLine(next, contract(next.contractId)), monthYear(next.date)) : t.now.justRuns}</p>{nobodyAsks && <Link className="link" to="/ask">{t.whichAsk}</Link>}</div>;
   }
 
   return (
     <main className="page now">
-      <p className="muted">{longDay(today)}{tasks.length > 1 && `, ${tasks.length} questions open`}</p>
+      <p className="muted">{longDay(today)}{tasks.length > 1 && `, ${t.now.openQuestions(tasks.length)}`}</p>
       {body}
-      {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>Undo</button></p>}
-      {!year && contracts.some((c) => c.kind === 'running') && <Link className="link quiet" to="/tired">Tired of something?</Link>}
+      {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
+      {!year && contracts.some((c) => c.kind === 'running') && <Link className="link quiet" to="/tired">{t.tired}</Link>}
       {items.length > 0 && <Timeline items={items} today={today} place={shown.length ? place : {}} onPick={setPlace} />}
     </main>
   );

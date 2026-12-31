@@ -1,4 +1,5 @@
 import type { Contract } from './types.ts';
+import { t } from './i18n/index.ts';
 
 const MARK = /(?:^|\n)From the contracts app:\n/;
 const CONTACT = { contactPerson: 'person', email: 'email', phone: 'phone', website: 'website', address: 'address' } as const;
@@ -19,6 +20,6 @@ export function splitNotes({ notes, contact, since }: Pick<Contract, 'notes' | '
     (key === 'Since' && value === since) || (key === 'Paperless documents' && paperless) || (key in CONTACT && contact[CONTACT[key as keyof typeof CONTACT]] === value.trim());
   return {
     own: own.trim(), text: text.join('\n').trim(),
-    rows: rows.map(([key, value]): [string, string] => [key, value.trim()]).filter((row) => !shownElsewhere(row)).map(([key, value]): [string, string] => [key[0].toUpperCase() + key.slice(1), value]),
+    rows: rows.map(([key, value]): [string, string] => [key, value.trim()]).filter((row) => !shownElsewhere(row)).map(([key, value]): [string, string] => [t.contract.oldLabels[key] ?? key[0].toUpperCase() + key.slice(1), value]),
   };
 }

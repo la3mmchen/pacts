@@ -1,3 +1,5 @@
+import { serverMessage, t } from './i18n/index.ts';
+
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -11,9 +13,9 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
   try {
     res = await fetch(`/api${path}`, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   } catch {
-    throw new ApiError(0, 'Pacts can’t be reached right now.');
+    throw new ApiError(0, t.noLink);
   }
   const data = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new ApiError(res.status, data?.error ?? 'Pacts can’t be reached right now.');
+  if (!res.ok || !data) throw new ApiError(res.status, data?.error ? serverMessage(data.error) : t.noLink);
   return data;
 }

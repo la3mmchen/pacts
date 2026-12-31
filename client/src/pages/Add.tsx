@@ -4,12 +4,9 @@ import { type Draft, emptyDraft, toInput } from '../draft.ts';
 import { CategoryField, CostFields, Field, KindFields, MemberPicker } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Kind } from '../types.ts';
+import { t } from '../i18n/index.ts';
 
-const KINDS: [Kind, string, string][] = [
-  ['running', 'Something I use', 'Phone, power, insurance'],
-  ['loan', 'Something I owe', 'Mortgage, car loan'],
-  ['saving', 'Something I’m saving for', 'Pension, life insurance'],
-];
+const KINDS: Kind[] = ['running', 'loan', 'saving'];
 const LAST = 6;
 
 export function Add() {
@@ -41,32 +38,32 @@ export function Add() {
   if (saved) {
     return (
       <main className="page">
-        <div className="say"><h1>That’s it.</h1><p className="muted">We’ll speak up when it matters.</p></div>
-        <div className="answers"><Link className="solid" to="/">Done</Link><Link className="link" to={`/contracts/${saved}`}>See it</Link><button className="link" onClick={restart}>Add another</button></div>
+        <div className="say"><h1>{t.add.saved}</h1><p className="muted">{t.add.savedText}</p></div>
+        <div className="answers"><Link className="solid" to="/">{t.done}</Link><Link className="link" to={`/contracts/${saved}`}>{t.add.see}</Link><button className="link" onClick={restart}>{t.add.another}</button></div>
       </main>
     );
   }
-  const title = ['', 'What is it?', 'What do you call it?', 'Who is it with?', draft.kind === 'saving' ? 'What do you pay in?' : 'What does it cost?',
-    { running: 'When can you cancel?', loan: 'How does the loan run?', saving: 'When does it pay out?' }[draft.kind], 'Who or what is it for?'][step];
+  const a = t.add;
+  const title = ['', a.what, a.call, a.withWhom, draft.kind === 'saving' ? a.payIn : a.cost, a.details[draft.kind], t.fields.who][step];
 
   return (
     <main className="page">
-      <p className="muted">Question {step} of {LAST}</p>
+      <p className="muted">{a.step(step, LAST)}</p>
       <h1 aria-live="polite">{title}</h1>
       {step === 1 ? (
-        <div className="choices">{KINDS.map(([kind, name, examples]) => (
-          <button key={kind} onClick={() => { setDraft((d) => (d.kind === kind && d.name ? d : { ...emptyDraft(kind), name: d.name, company: d.company })); setStep(2); }}><b>{name}</b><span>{examples}</span></button>
+        <div className="choices">{KINDS.map((kind) => (
+          <button key={kind} onClick={() => { setDraft((d) => (d.kind === kind && d.name ? d : { ...emptyDraft(kind), name: d.name, company: d.company })); setStep(2); }}><b>{a.kinds[kind][0]}</b><span>{a.kinds[kind][1]}</span></button>
         ))}</div>
       ) : (
         <form className="form" onSubmit={next} key={step}>
-          {step === 2 && <Field big autoFocus label="Name" value={draft.name} onChange={(name) => set({ name })} />}
-          {step === 3 && <Field big autoFocus label="Company" value={draft.company} onChange={(company) => set({ company })} />}
+          {step === 2 && <Field big autoFocus label={t.fields.name} value={draft.name} onChange={(name) => set({ name })} />}
+          {step === 3 && <Field big autoFocus label={t.fields.company} value={draft.company} onChange={(company) => set({ company })} />}
           {step === 4 && <CostFields draft={draft} set={set} />}
           {step === 5 && <KindFields draft={draft} set={set} />}
-          {step === 6 && <><p className="muted">Pick as many as you like.</p><MemberPicker draft={draft} set={set} members={members} /><CategoryField draft={draft} set={set} /></>}
-          {step > 2 && step < 6 && <p className="muted">Not sure? Leave it empty, you can add it later.</p>}
+          {step === 6 && <><p className="muted">{a.many}</p><MemberPicker draft={draft} set={set} members={members} /><CategoryField draft={draft} set={set} /></>}
+          {step > 2 && step < 6 && <p className="muted">{a.unsure}</p>}
           {problem && <p role="alert" className="problem">{problem}</p>}
-          <div className="answers"><button className="solid">{step === LAST ? 'Save' : 'Next'}</button><button type="button" className="link" onClick={() => { setProblem(''); setStep(step - 1); }}>Back</button></div>
+          <div className="answers"><button className="solid">{step === LAST ? t.save : a.next}</button><button type="button" className="link" onClick={() => { setProblem(''); setStep(step - 1); }}>{t.back}</button></div>
         </form>
       )}
     </main>

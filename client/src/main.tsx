@@ -1,10 +1,11 @@
 import '@fontsource-variable/schibsted-grotesk';
 import './styles.css';
-import { StrictMode, useCallback, useState } from 'react';
+import { StrictMode, useCallback, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { api } from './api.ts';
 import { HouseholdProvider } from './household.tsx';
+import { language, startLanguage, watchLanguage } from './i18n/index.ts';
 import { Layout } from './Layout.tsx';
 import { Add } from './pages/Add.tsx';
 import { Ahead } from './pages/Ahead.tsx';
@@ -51,4 +52,8 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>);
+// Another language starts the app over, at the same address.
+const Root = () => <App key={useSyncExternalStore(watchLanguage, () => language)} />;
+
+startLanguage();
+createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><Root /></BrowserRouter></StrictMode>);

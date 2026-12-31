@@ -1,5 +1,6 @@
 // The contract form works on plain text. This turns contracts into text and back.
 import type { Contact, Contract, ContractInput, Frequency, Kind, Terms } from './types.ts';
+import { language, t } from './i18n/index.ts';
 
 export interface Draft {
   kind: Kind;
@@ -31,6 +32,7 @@ export interface Draft {
   paidIn: string;
 }
 
+/** As they are stored. The words shown are in i18n/. */
 export const CATEGORIES = ['Home', 'Insurance', 'Phone & Internet', 'Mobility', 'Leisure', 'Money', 'Retirement', 'Other'];
 const CATEGORY_FOR: Record<Kind, string> = { running: 'Other', loan: 'Money', saving: 'Retirement' };
 
@@ -41,7 +43,7 @@ export const emptyDraft = (kind: Kind): Draft => ({
 });
 
 // Three decimals get a zero added, or parseNumber would read them as thousands.
-const show = (value: number | undefined | null) => String(value ?? '').replace(/\.\d{3}$/, '$&0');
+const show = (value: number | undefined | null) => String(value ?? '').replace(/\.\d{3}$/, '$&0').replace('.', language === 'de' ? ',' : '.');
 const cancelMode = (terms: Terms): Draft['cancel'] =>
   terms.noticeTo !== 'any-time' && (terms.termEnd || terms.noticeTo === 'year-end') ? 'term' : terms.noticeTo && terms.noticeTo !== 'term-end' ? 'any-time' : 'unknown';
 
@@ -63,40 +65,41 @@ export function parseNumber(value: string, label: string, isRate = false): numbe
   else if (text.lastIndexOf(',') > text.lastIndexOf('.')) text = text.replaceAll('.', '').replace(',', '.');
   else text = text.replaceAll(',', '');
   const number = Number(text);
-  if (!Number.isFinite(number) || number < 0) throw new Error(`${label}: “${value}” is not a number.`);
+  if (!Number.isFinite(number) || number < 0) throw new Error(t.problems.notANumber(label, value));
   return number;
 }
 
 export function toInput(d: Draft, today: string, original?: Contract): ContractInput {
   const number = parseNumber;
+  const { labels } = t.problems;
   let terms: Terms = {};
   if (d.kind === 'running') {
     // Imported contracts may know more than the form shows, such as "to the end of a quarter".
     const before: Terms = original && cancelMode(original.terms) === d.cancel ? original.terms : {};
     terms = d.cancel === 'unknown' ? before : d.cancel === 'any-time'
       ? { noticeTo: 'any-time', ...before }
-      : { ...before, termEnd: d.termEnd || undefined, noticeValue: number(d.noticeValue, 'Notice') ?? (before === original?.terms && before.noticeValue === undefined && (!d.remind || original?.remind) ? undefined : 0), noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, 'Renewal') };
-    if (d.cancel === 'term' && !d.termEnd && terms.noticeTo !== 'year-end') throw new Error('Please add when the term ends, or choose “Not sure”.');
+      : { ...before, termEnd: d.termEnd || undefined, noticeValue: number(d.noticeValue, labels.notice) ?? (before === original?.terms && before.noticeValue === undefined && (!d.remind || original?.remind) ? undefined : 0), noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, labels.renewal) };
+    if (d.cancel === 'term' && !d.termEnd && terms.noticeTo !== 'year-end') throw new Error(t.problems.needTerm);
   }
   let loan: ContractInput['loan'] = null;
   if (d.kind === 'loan' && (d.principal || d.rate || d.start || d.fixedUntil)) {
-    const principal = number(d.principal, 'Amount borrowed');
-    const rate = number(d.rate, 'Interest rate', true);
-    if (principal === undefined || rate === undefined || !d.start) throw new Error('A loan needs the amount borrowed, the interest rate and the start.');
+    const principal = number(d.principal, labels.borrowed);
+    const rate = number(d.rate, labels.rate, true);
+    if (principal === undefined || rate === undefined || !d.start) throw new Error(t.problems.needLoan);
     loan = { principal, rate, start: d.start, fixedUntil: d.fixedUntil || undefined };
   }
   let saving: ContractInput['saving'] = null;
   if (d.kind === 'saving') {
-    const paidIn = number(d.paidIn, 'Paid in so far');
+    const paidIn = number(d.paidIn, labels.paidIn);
     const unchanged = original?.saving && paidIn === original.saving.paidIn;
     saving = {
-      payoutDate: d.payoutDate || undefined, payoutType: d.payoutType, expected: number(d.expected, 'Expected payout'), guaranteed: number(d.guaranteed, 'Guaranteed'),
+      payoutDate: d.payoutDate || undefined, payoutType: d.payoutType, expected: number(d.expected, labels.expected), guaranteed: number(d.guaranteed, labels.guaranteed),
       paidIn, paidInDate: paidIn === undefined ? undefined : unchanged ? original.saving!.paidInDate : today,
     };
   }
-  if (!d.name.trim()) throw new Error('Please add a name.');
+  if (!d.name.trim()) throw new Error(t.problems.needName);
   return {
-    kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, 'Cost') ?? 0,
+    kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, labels.cost) ?? 0,
     frequency: d.frequency, notes: d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
     remind: d.kind === 'running' && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
     keep: d.keep && !d.remind, // being asked and being left alone exclude each other

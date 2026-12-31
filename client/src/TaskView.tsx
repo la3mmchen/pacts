@@ -3,14 +3,11 @@ import { api } from './api.ts';
 import { facts, mailLink, taskMessage } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import type { Choice, Contract, Task } from './types.ts';
-
-export const DONE: Record<Choice, string> = {
-  keep: 'Kept.', later: 'We’ll ask again in a week.', cancel: '', sent: 'Done. We’ll keep it in view until it ends.',
-};
+import { t } from './i18n/index.ts';
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [said, setSaid] = useState('');
-  const copy = () => navigator.clipboard.writeText(text).then(() => setSaid('Copied'), () => setSaid('Please copy it by hand'));
+  const copy = () => navigator.clipboard.writeText(text).then(() => setSaid(t.task.copied), () => setSaid(t.task.copyByHand));
   return <button className="link" onClick={copy} aria-live="polite">{said || label}</button>;
 }
 
@@ -22,9 +19,9 @@ function Letter({ contract }: { contract: Contract }) {
   const email = contract.contact.email && text && mailLink(contract.contact.email, text.split('\n').find((line) => line.startsWith('Kündigung:')) ?? 'Kündigung', text);
   return (
     <>
-      <textarea className="letter" aria-label="Your letter" value={text} onChange={(e) => setText(e.target.value)} rows={12} />
-      <CopyButton text={text} label="Copy the letter" />
-      {email && <a className="link" href={email}>Open as email</a>}
+      <textarea className="letter" aria-label={t.task.letter} value={text} onChange={(e) => setText(e.target.value)} rows={12} />
+      <CopyButton text={text} label={t.task.copyLetter} />
+      {email && <a className="link" href={email}>{t.task.asEmail}</a>}
     </>
   );
 }
@@ -53,10 +50,10 @@ export function TaskView({ task, contract, onDone }: { task: Task; contract: Con
       </div>
       {task.type === 'send' && <Letter contract={contract} />}
       <div className="answers">
-        {task.type === 'decide' && <>{button('keep', 'Keep it')}{button('cancel', 'Cancel it')}</>}
-        {task.type === 'send' && <>{button('sent', 'I’ve sent it')}{button('undo', 'Keep it after all', 'link')}</>}
-        {task.type === 'rate' && button('keep', 'Got it')}
-        {task.type !== 'send' && task.canSnooze && button('later', 'Ask me next week', 'link')}
+        {task.type === 'decide' && <>{button('keep', t.task.keep)}{button('cancel', t.cancelIt)}</>}
+        {task.type === 'send' && <>{button('sent', t.task.sent)}{button('undo', t.task.keepAfterAll, 'link')}</>}
+        {task.type === 'rate' && button('keep', t.task.gotIt)}
+        {task.type !== 'send' && task.canSnooze && button('later', t.task.later, 'link')}
       </div>
     </>
   );

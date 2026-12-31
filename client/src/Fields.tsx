@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from 'react';
 import { CATEGORIES, type Draft } from './draft.ts';
+import { t } from './i18n/index.ts';
 import type { Member } from './types.ts';
 
 export interface FieldsProps {
@@ -32,13 +33,13 @@ export function Select({ label, value, onChange, options }: { label: string; val
 }
 const Row = ({ children }: { children: ReactNode }) => <div className="field-row">{children}</div>;
 
-export const CategoryField = ({ draft, set }: FieldsProps) => <Select label="Filed under" value={draft.category} onChange={(category) => set({ category })} options={CATEGORIES} />;
+export const CategoryField = ({ draft, set }: FieldsProps) => <Select label={t.fields.category} value={draft.category} onChange={(category) => set({ category })} options={CATEGORIES.map((key) => [key, t.categories[key]])} />;
 
 export const CostFields = ({ draft, set }: FieldsProps) => (
   <Row>
-    <Field label="Cost in €" money value={draft.amount} onChange={(amount) => set({ amount })} />
-    <Select label="How often" value={draft.frequency} onChange={(f) => set({ frequency: f as Draft['frequency'] })}
-      options={[['monthly', 'Monthly'], ['quarterly', 'Quarterly'], ['yearly', 'Yearly'], ['weekly', 'Weekly'], ['bi-weekly', 'Every two weeks'], ['one-time', 'Once']]} />
+    <Field label={t.fields.cost} money value={draft.amount} onChange={(amount) => set({ amount })} />
+    <Select label={t.fields.often} value={draft.frequency} onChange={(f) => set({ frequency: f as Draft['frequency'] })}
+      options={Object.entries(t.fields.frequency)} />
   </Row>
 );
 
@@ -48,12 +49,12 @@ export function KindFields({ draft, set }: FieldsProps) {
     return (
       <>
         <Row>
-          <Field label="Amount borrowed in €" money value={draft.principal} onChange={(principal) => set({ principal })} />
-          <Field label="Interest rate in %" money value={draft.rate} onChange={(rate) => set({ rate })} />
+          <Field label={t.fields.borrowed} money value={draft.principal} onChange={(principal) => set({ principal })} />
+          <Field label={t.fields.rate} money value={draft.rate} onChange={(rate) => set({ rate })} />
         </Row>
         <Row>
-          <Field label="Started on" type="date" value={draft.start} onChange={(start) => set({ start })} />
-          <Field label="Rate fixed until" type="date" value={draft.fixedUntil} onChange={(fixedUntil) => set({ fixedUntil })} hint="Leave empty if it’s fixed to the end" />
+          <Field label={t.fields.started} type="date" value={draft.start} onChange={(start) => set({ start })} />
+          <Field label={t.fields.fixedUntil} type="date" value={draft.fixedUntil} onChange={(fixedUntil) => set({ fixedUntil })} hint={t.fields.fixedHint} />
         </Row>
       </>
     );
@@ -62,30 +63,30 @@ export function KindFields({ draft, set }: FieldsProps) {
     return (
       <>
         <Row>
-          <Field label="Pays out from" type="date" value={draft.payoutDate} onChange={(payoutDate) => set({ payoutDate })} />
-          <Select label="Paid out" value={draft.payoutType} onChange={(t) => set({ payoutType: t as Draft['payoutType'] })} options={[['monthly', 'Every month'], ['once', 'All at once']]} />
+          <Field label={t.fields.paysFrom} type="date" value={draft.payoutDate} onChange={(payoutDate) => set({ payoutDate })} />
+          <Select label={t.fields.paidOut} value={draft.payoutType} onChange={(t) => set({ payoutType: t as Draft['payoutType'] })} options={Object.entries(t.fields.payout)} />
         </Row>
         <Row>
-          <Field label="Expected in €" money value={draft.expected} onChange={(expected) => set({ expected })} />
-          <Field label="Guaranteed in €" money value={draft.guaranteed} onChange={(guaranteed) => set({ guaranteed })} />
+          <Field label={t.fields.expected} money value={draft.expected} onChange={(expected) => set({ expected })} />
+          <Field label={t.fields.guaranteed} money value={draft.guaranteed} onChange={(guaranteed) => set({ guaranteed })} />
         </Row>
-        <Field label="Paid in so far in €" money value={draft.paidIn} onChange={(paidIn) => set({ paidIn })} hint="You find all this in your yearly statement" />
+        <Field label={t.fields.paidIn} money value={draft.paidIn} onChange={(paidIn) => set({ paidIn })} hint={t.fields.paidInHint} />
       </>
     );
   }
   return (
     <>
-      <Select label="When can you cancel?" value={draft.cancel} onChange={(c) => set({ cancel: c as Draft['cancel'] })}
-        options={[['unknown', 'Not sure'], ['any-time', 'Any time'], ['term', 'At the end of a term']]} />
+      <Select label={t.fields.whenCancel} value={draft.cancel} onChange={(c) => set({ cancel: c as Draft['cancel'] })}
+        options={Object.entries(t.fields.cancel)} />
       {draft.cancel === 'term' && (
         <>
-          <Field label="Current term ends on" type="date" value={draft.termEnd} onChange={(termEnd) => set({ termEnd })} />
+          <Field label={t.fields.termEnd} type="date" value={draft.termEnd} onChange={(termEnd) => set({ termEnd })} />
           <Row>
-            <Field label="Notice" money value={draft.noticeValue} onChange={(noticeValue) => set({ noticeValue })} />
-            <Select label="Counted in" value={draft.noticeUnit} onChange={(u) => set({ noticeUnit: u as Draft['noticeUnit'] })} options={[['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']]} />
+            <Field label={t.fields.notice} money value={draft.noticeValue} onChange={(noticeValue) => set({ noticeValue })} />
+            <Select label={t.fields.countedIn} value={draft.noticeUnit} onChange={(u) => set({ noticeUnit: u as Draft['noticeUnit'] })} options={Object.entries(t.fields.units)} />
           </Row>
-          <Field label="Then it runs on for (months)" money value={draft.renewalMonths} onChange={(renewalMonths) => set({ renewalMonths })} hint="0 if you can cancel any time after that" />
-          <Select label="Remind you before it renews?" value={draft.remind ? 'yes' : 'no'} onChange={(v) => set({ remind: v === 'yes' })} options={[['no', 'No, let it run'], ['yes', 'Yes, ask me first']]} />
+          <Field label={t.fields.renewal} money value={draft.renewalMonths} onChange={(renewalMonths) => set({ renewalMonths })} hint={t.fields.renewalHint} />
+          <Select label={t.fields.remind} value={draft.remind ? 'yes' : 'no'} onChange={(v) => set({ remind: v === 'yes' })} options={[['no', t.fields.remindNo], ['yes', t.fields.remindYes]]} />
         </>
       )}
     </>
@@ -94,7 +95,7 @@ export function KindFields({ draft, set }: FieldsProps) {
 
 export function MemberPicker({ draft, set, members }: FieldsProps & { members: Member[] }) {
   return (
-    <div className="picker" role="group" aria-label="Who or what is it for?">
+    <div className="picker" role="group" aria-label={t.fields.who}>
       {members.map((m) => {
         const on = draft.memberIds.includes(m.id);
         return (

@@ -51,7 +51,7 @@ after(() => {
 });
 
 /** Opens the app like a browser with its own cookies. */
-function open(path = '/') {
+function open(path = '/', language = 'en') {
   const w = new JSDOM('<div id="root"></div>', { url: base + path, runScripts: 'outside-only', pretendToBeVisual: true }).window;
   windows.push(w);
   let cookie = '';
@@ -65,6 +65,7 @@ function open(path = '/') {
   w.HTMLDialogElement.prototype.showModal ??= function (this: any) { this.open = true; };
   w.HTMLDialogElement.prototype.close ??= function (this: any) { this.open = false; };
   w.console.error = (...args: unknown[]) => errors.push(args.join(' '));
+  w.localStorage.setItem('pacts-language', language);
   w.eval(code);
 
   const d = w.document;
@@ -337,6 +338,31 @@ test('linking documents from Paperless', async () => {
   await page.click('Back');
   await page.see('Contract, 1 May 2024');
   assert.equal(page.d.querySelector('a[target="_blank"]').href, 'https://docs.example.com/documents/7/details');
+});
+
+test('everything in German, and switching the language', async () => {
+  const page = open('/', 'de');
+  await page.type('Benutzername', 'lena');
+  await page.type('Passwort', 'wrong');
+  await page.click('Anmelden');
+  await page.see('Benutzername oder Passwort ist falsch'); // comes from the API
+  await page.type('Passwort', 'a-better-password');
+  await page.click('Anmelden');
+  await page.until(() => page.d.querySelector('.top-links')?.textContent.startsWith('JetztWas kommtAlle Verträge'), 'Expected a German menu');
+  assert.equal(page.d.documentElement.lang, 'de');
+  page.nav('Alle Verträge');
+  await page.see('Wird abbezahlt');
+  await page.click('Mortgage');
+  await page.see('Zinssatz');
+  await page.see('1,9 %');
+  await page.click('Angaben ändern');
+  await page.click('Speichern'); // "1,9" is read back as it was shown
+  await page.see('1,9 %');
+  page.nav('Haushalt');
+  await page.click('English');
+  await page.see('Add someone or something');
+  assert.equal(page.d.defaultView.localStorage.getItem('pacts-language'), 'en');
+  await page.see('Household'); // still on the same page
 });
 
 test('none of this caused an error in the console', () => assert.deepEqual(errors, []));
