@@ -17,7 +17,7 @@ export const de: Messages = {
   remove: 'Entfernen',
   search: 'Suchen',
   allContracts: 'Alle Verträge',
-  seeContract: 'Zum Vertrag',
+  open: 'Öffnen', openNamed: (name) => `${name} öffnen`, seeContract: 'Zum Vertrag',
   addOne: 'Neuer Vertrag',
   cancelIt: 'Kündigen',
   keeping: 'Den behalte ich',
@@ -77,7 +77,6 @@ export const de: Messages = {
     monthlyFrom: (amount, year) => `Etwa ${amount} im Monat ab ${year}.`,
     onceIn: (amount, year) => `Etwa ${amount} im Jahr ${year}.`,
     estimate: (name, amount) => `${name}. Das ist eine Schätzung.${guaranteed(amount)}`,
-    facts: (company, cost, names) => `${[[company, cost].filter(Boolean).join(', '), names && `Für ${names}`].filter(Boolean).map((part) => `${part}.`).join(' ')}`,
   },
   when: {
     ends: (date) => `endet am ${date}`, cancelled: 'gekündigt', until: (date) => `bis ${date}`, in: (year) => `${year}`, from: (year) => `ab ${year}`,

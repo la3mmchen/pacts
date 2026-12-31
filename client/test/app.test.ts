@@ -273,6 +273,9 @@ test('choosing which contracts ask first', async () => {
 
   await page.click('Done');
   await page.see('Next up');
+  const up = page.d.querySelector('.say p a');
+  assert.match(up.getAttribute('href'), /^\/contracts\/\d+$/);
+  assert.match(up.parentElement.textContent, /^Next up: .+, in \w+ \d{4}\.$/);
   assert.equal(page.d.querySelector('main a[href="/ask"]'), null); // only offered while nothing asks
   for (const c of before) db.prepare('UPDATE contracts SET remind = ?, terms = ? WHERE id = ?').run(c.remind, c.terms, c.id);
 });
@@ -311,11 +314,12 @@ test('keeping a contract stops the questions about its date', async () => {
   await page.see('old@example.com'); // among the details, although only the notes know it
   await page.click('Edit', '.my-notes');
   const area = page.d.querySelector('.my-notes textarea');
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(area), 'value')!.set!.call(area, 'See https://example.com/a.');
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(area), 'value')!.set!.call(area, 'See https://example.com/a. Ask me@example.com.');
   area.dispatchEvent(new page.d.defaultView.Event('input', { bubbles: true }));
   await page.click('Save', '.my-notes');
   await page.until(() => page.d.querySelector('.notes a')?.getAttribute('href') === 'https://example.com/a', 'Expected the note with a link');
-  assert.equal((db.prepare('SELECT notes FROM contracts WHERE id = ?').get(id) as any).notes, 'See https://example.com/a.\n\nFrom the contracts app:\nemail: old@example.com\nTags: power');
+  assert.equal(page.d.querySelectorAll('.notes a')[1].getAttribute('href'), 'mailto:me@example.com');
+  assert.equal((db.prepare('SELECT notes FROM contracts WHERE id = ?').get(id) as any).notes, 'See https://example.com/a. Ask me@example.com.\n\nFrom the contracts app:\nemail: old@example.com\nTags: power');
   await page.click('Add a date');
   await page.see('Current term ends on');
   await page.click('Back', '.panel');
@@ -353,6 +357,30 @@ test('linking documents from Paperless', async () => {
   await page.click('Back');
   await page.see('Contract, 1 May 2024');
   assert.equal(page.d.querySelector('a[target="_blank"]').href, 'https://docs.example.com/documents/7/details');
+});
+
+test('every contract a page names can be opened from there', async () => {
+  const page = open();
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.until(() => page.d.querySelector('.top-links'), 'Expected to be signed in');
+  const w = page.d.defaultView;
+  const all = db.prepare("SELECT id, name FROM contracts").all() as { id: number; name: string }[];
+  const { contracts } = await (await w.fetch('/api/state')).json();
+  for (const path of ['/', '/ahead', '/ask', '/tired', '/contracts', '/contracts?by=company']) {
+    w.history.pushState({}, '', path);
+    w.dispatchEvent(new w.PopStateEvent('popstate'));
+    await new Promise((r) => setTimeout(r, 100));
+    for (const d of page.d.querySelectorAll('main details:not([open])')) d.open = true;
+    await new Promise((r) => setTimeout(r, 50));
+    const main = page.d.querySelector('main');
+    const named = all.filter((c) => main.textContent.includes(c.name));
+    assert.ok(named.length > 0 && contracts.length === all.length, path);
+    const line = [...page.d.querySelectorAll('.line')].map((x: any) => x.textContent).join(''); // the timeline opens what is picked
+    const lost = named.filter((c) => !main.querySelector(`a[href="/contracts/${c.id}"]`) && !line.includes(c.name));
+    assert.deepEqual(lost.map((c) => c.name), [], path);
+  }
 });
 
 test('found documents, links to related contracts and the switch', async () => {

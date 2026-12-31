@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { eventLine, eventMessage, facts, longDay, monthYear } from '../copy.ts';
+import { eventLine, eventMessage, longDay, monthYear } from '../copy.ts';
+import { About, Sentence } from '../About.tsx';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
 import { TaskView } from '../TaskView.tsx';
@@ -9,7 +10,7 @@ import type { Choice, Task } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
 export function Now() {
-  const { today, tasks, contracts, events, members, me, change } = useHousehold();
+  const { today, tasks, contracts, events, me, change } = useHousehold();
   const [last, setLast] = useState<{ id: number; text: string } | null>(null);
   const [place, setPlace] = useState<Place>({});
   const contract = (id: number) => contracts.find((c) => c.id === id)!;
@@ -32,10 +33,11 @@ export function Now() {
     if (task) return ask(task);
     const c = contract(event.contractId);
     const { title, text } = eventMessage(event, c, today);
-    return <div className="say" aria-live="polite"><h1 className="huge">{title}</h1><p>{text}</p><p className="muted">{facts(c, members)}</p><Link className="link" to={`/contracts/${c.id}`}>{t.seeContract}</Link></div>;
+    return <div className="say" aria-live="polite"><h1 className="huge">{title}</h1><p>{text}</p><About contract={c} withCost /><Link className="link" to={`/contracts/${c.id}`}>{t.seeContract}</Link></div>;
   };
 
   const next = events[0];
+  const upNext = next ? eventLine(next, contract(next.contractId)) : '';
   const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !c.keep);
   const nobodyAsks = running.length > 0 && !running.some((c) => c.remind && c.deadline?.cancelBy);
   let body;
@@ -48,7 +50,7 @@ export function Now() {
   else if (!contracts.length) {
     body = <><div className="say"><h1 className="huge">{t.now.hello(me.name)}</h1><p>{t.now.first}</p></div><div className="answers"><Link className="solid" to="/add">{t.addOne}</Link></div></>;
   } else {
-    body = <div className="say" aria-live="polite"><h1 className="huge">{t.now.nothing}</h1><p>{next ? t.now.next(eventLine(next, contract(next.contractId)), monthYear(next.date)) : t.now.justRuns}</p>{nobodyAsks && <Link className="link" to="/ask">{t.whichAsk}</Link>}</div>;
+    body = <div className="say" aria-live="polite"><h1 className="huge">{t.now.nothing}</h1><p>{next ? <Sentence text={t.now.next(upNext, monthYear(next.date))} part={upNext} to={`/contracts/${next.contractId}`} /> : t.now.justRuns}</p>{nobodyAsks && <Link className="link" to="/ask">{t.whichAsk}</Link>}</div>;
   }
 
   return (

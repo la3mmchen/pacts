@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.ts';
-import { facts, mailLink, taskMessage } from './copy.ts';
+import { mailLink, taskMessage } from './copy.ts';
+import { About } from './About.tsx';
+import { Link } from 'react-router';
 import { useHousehold } from './household.tsx';
 import type { Choice, Contract, Task } from './types.ts';
 import { t } from './i18n/index.ts';
@@ -26,10 +28,9 @@ function Letter({ contract }: { contract: Contract }) {
   );
 }
 
-/** One question and its answers. */
-/** `bare`: the page already shows company, cost and people. */
+/** One question and its answers. `bare`: on the contract's own page, which shows the rest itself. */
 export function TaskView({ task, contract, bare, onDone }: { task: Task; contract: Contract; bare?: boolean; onDone: (choice: Choice | 'undo') => void }) {
-  const { today, members, change } = useHousehold();
+  const { today, change } = useHousehold();
   const [busy, setBusy] = useState(false);
   const { title, text } = taskMessage(task, contract, today);
   const run = async (choice: Choice | 'undo') => {
@@ -47,7 +48,7 @@ export function TaskView({ task, contract, bare, onDone }: { task: Task; contrac
       <div className="say" aria-live="polite">
         <h1 className="huge">{title}</h1>
         <p>{text}</p>
-        {task.type !== 'send' && !bare && <p className="muted">{facts(contract, members)}</p>}
+        {!bare && <><About contract={contract} withCost /><Link className="link" to={`/contracts/${contract.id}`}>{t.seeContract}</Link></>}
       </div>
       {task.type === 'send' && <Letter contract={contract} />}
       <div className="answers">

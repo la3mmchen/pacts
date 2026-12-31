@@ -1,8 +1,8 @@
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
-import { companyKey } from '../companies.ts';
-import { cost, costSoFar, euro, eventMessage, mailLink, mapLink, membersOf, monthYear, roundEuro, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { About } from '../About.tsx';
+import { cost, costSoFar, euro, eventMessage, mailLink, mapLink, monthYear, roundEuro, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -62,21 +62,6 @@ export function ContractPage() {
         {paperless && <Documents key={`documents${id}`} contract={c} />}
       </div>
     </main>
-  );
-}
-
-/** Company and people, each leading to everything else of theirs. */
-function About({ contract: c }: { contract: Contract }) {
-  const { members } = useHousehold();
-  const who = membersOf(c, members);
-  if (!c.company && !who.length) return null;
-  let next = 0;
-  return (
-    <p className="about">
-      {c.company && <Link to={`/contracts?company=${encodeURIComponent(companyKey(c.company))}`}>{c.company}</Link>}
-      {who.length > 0 && <>{c.company && ', '}{t.contract.for} {new Intl.ListFormat(t.locale).formatToParts(who.map((m) => m.name)).map((part, i) =>
-        part.type === 'element' ? <Link key={i} to={`/contracts?for=${who[next++].id}`}>{part.value}</Link> : part.value)}</>}
-    </p>
   );
 }
 

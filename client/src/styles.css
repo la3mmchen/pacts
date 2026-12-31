@@ -128,7 +128,10 @@ summary::after { content: '+'; margin-left: auto; width: 16px; text-align: cente
 .member summary::after { margin-left: 0; }
 details[open] > summary::after { content: '–'; }
 .tired { padding-bottom: 12px; }
+.tired .link { margin-right: 24px; }
 .row.check { justify-content: flex-start; cursor: pointer; }
+.with-link { display: flex; align-items: center; gap: 16px; }
+.with-link .row { flex: 1; min-width: 0; }
 .check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--blue); }
 .row a { color: var(--blue); font-weight: 600; overflow-wrap: anywhere; }
 .notes { max-width: 640px; white-space: pre-line; overflow-wrap: anywhere; }

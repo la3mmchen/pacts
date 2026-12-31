@@ -13,8 +13,8 @@ export function Ask() {
   const dated = running.filter((c) => c.deadline?.cancelBy).sort((a, b) => a.deadline!.cancelBy!.localeCompare(b.deadline!.cancelBy!));
   const undated = running.filter((c) => !c.deadline || c.deadline.overdue);
   const missing = undated.filter((c) => !c.keep).sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);
-  const anyTime = running.length - dated.length - undated.length;
-  const kept = undated.length - missing.length;
+  const anyTime = running.filter((c) => !dated.includes(c) && !undated.includes(c));
+  const kept = undated.filter((c) => c.keep);
   return (
     <main className="page">
       <h1>{t.whichAsk}</h1>
@@ -22,11 +22,12 @@ export function Ask() {
       {dated.length > 0 && (
         <ul className="rows">
           {dated.map((c) => (
-            <li key={c.id}>
+            <li key={c.id} className="with-link">
               <label className="row check">
                 <input type="checkbox" checked={c.remind} onChange={(e) => change('PATCH', `/contracts/${c.id}`, { remind: e.target.checked, keep: false })} />
                 <span>{c.name}<small>{t.ask.cancelBy(shortDate(c.deadline!.cancelBy!, today))}{c.amount > 0 && `, ${cost(c)}`}</small></span>
               </label>
+              <Link className="link" aria-label={t.openNamed(c.name)} to={`/contracts/${c.id}`}>{t.open}</Link>
             </li>
           ))}
         </ul>
@@ -38,11 +39,21 @@ export function Ask() {
           <ul className="rows">{missing.map((c) => <li key={c.id}><Missing contract={c} /></li>)}</ul>
         </section>
       )}
-      {kept > 0 && <p className="muted">{t.ask.kept(kept)}</p>}
-      {anyTime > 0 && <p className="muted">{t.ask.anyTime(anyTime)}</p>}
+      {kept.length > 0 && <Others text={t.ask.kept(kept.length)} contracts={kept} />}
+      {anyTime.length > 0 && <Others text={t.ask.anyTime(anyTime.length)} contracts={anyTime} />}
       {!running.length && <p>{t.nothingRuns}</p>}
       <Link className="link" to="/">{t.done}</Link>
     </main>
+  );
+}
+
+/** Contracts with nothing to choose, one tap away. */
+function Others({ text, contracts }: { text: string; contracts: Contract[] }) {
+  return (
+    <details>
+      <summary className="row small muted"><span>{text}</span></summary>
+      <ul className="rows">{contracts.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}>{c.name}</Link></li>)}</ul>
+    </details>
   );
 }
 

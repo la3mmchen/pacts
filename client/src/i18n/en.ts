@@ -18,7 +18,7 @@ export const en = {
   remove: 'Remove',
   search: 'Search',
   allContracts: 'All contracts',
-  seeContract: 'See the contract',
+  open: 'Open', openNamed: (name: string) => `Open ${name}`, seeContract: 'See the contract',
   addOne: 'Add one',
   cancelIt: 'Cancel it',
   keeping: 'I’m keeping this',
@@ -78,7 +78,6 @@ export const en = {
     monthlyFrom: (amount: string, year: string) => `About ${amount} a month from ${year}.`,
     onceIn: (amount: string, year: string) => `About ${amount} in ${year}.`,
     estimate: (name: string, amount: string) => `${name}. This is an estimate.${guaranteed(amount)}`,
-    facts: (company: string, cost: string, names: string) => `${[[company, cost].filter(Boolean).join(', '), names && `For ${names}`].filter(Boolean).map((part) => `${part}.`).join(' ')}`,
   },
   when: {
     ends: (date: string) => `ends ${date}`, cancelled: 'cancelled', until: (date: string) => `until ${date}`, in: (year: string) => `in ${year}`, from: (year: string) => `from ${year}`,

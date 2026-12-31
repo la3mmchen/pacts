@@ -38,11 +38,6 @@ export function costSoFar(c: Contract, today: string): number {
   const months = (Number(year(end)) - Number(year(c.since))) * 12 + Number(end.slice(5, 7)) - Number(c.since.slice(5, 7));
   return Math.max(0, months) * c.monthly;
 }
-export function facts(c: Contract, members: Member[]) {
-  const names = membersOf(c, members).map((m) => m.name);
-  return t.messages.facts(c.company, c.amount ? cost(c) : '', list(names));
-}
-
 export interface Message {
   title: string;
   text: string;

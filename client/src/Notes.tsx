@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { webLink } from './copy.ts';
+import { mailLink, webLink } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import { joinNotes, splitNotes } from './notes.ts';
 import type { Contract } from './types.ts';
@@ -26,10 +26,13 @@ export function Notes({ contract }: { contract: Contract }) {
   );
 }
 
-/** Text with its web addresses as links. */
+/** Text with its web and email addresses as links. */
 function Linked({ text }: { text: string }) {
-  return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/).map((part, i) => {
-    const url = i % 2 ? webLink(part) : null;
+  return text.split(/((?:https?:\/\/|www\.)[^\s<>"]*[^\s<>".,;:!?)]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const mail = mailLink(part);
+    if (mail) return <a key={i} href={mail}>{part}</a>;
+    const url = webLink(part);
     return url ? <a key={i} href={url} target="_blank" rel="noreferrer">{part}</a> : part;
   });
 }

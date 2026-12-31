@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { euro, shortDate } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { t } from '../i18n/index.ts';
@@ -28,6 +28,7 @@ export function Tired() {
               <div className="tired">
                 <p className="muted">{c.deadline?.endsOn && c.deadline.cancelBy ? t.tiredPage.endsOn(shortDate(c.deadline.endsOn, today)) : c.deadline?.anyTime ? t.anyTime : t.tiredPage.unknown}</p>
                 <button className="link" disabled={busy} onClick={() => cancel(c.id)}>{t.cancelIt}</button>
+                <Link className="link" to={`/contracts/${c.id}`}>{t.seeContract}</Link>
               </div>
             </details>
           </li>
