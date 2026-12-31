@@ -107,5 +107,7 @@ export function webLink(website: string): string | null {
     return null;
   }
 }
+/** Only opened when someone taps it. */
+export const mapLink = (address: string) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(address.replace(/\s*\n\s*/g, ', '))}`;
 export const mailLink = (email: string, subject = '', body = ''): string | null =>
   !/^[^\s@?&]+@[^\s@?&]+$/.test(email) ? null : `mailto:${email}${subject && `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll('\n', '\r\n'))}`}`;

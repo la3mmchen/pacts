@@ -163,9 +163,18 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   });
   /** Without a search text: what may belong to this contract. */
   app.get('/api/contracts/:id/documents/search', async (req, res) => {
-    const { company, name } = store.contract(id(req));
+    const { id: contractId, company, name } = store.contract(id(req));
     const q = z.string().trim().max(200).default('').parse(req.query.q);
-    res.json(await (q ? documents().search(q) : documents().suggest(company, name)));
+    res.json(await (q ? documents().search(q) : documents().suggest(company, name, { without: store.rejectedIds(contractId) })));
+  });
+  /** What the contract's page offers by itself: nothing linked, nothing turned down, and only good matches. */
+  app.get('/api/contracts/:id/documents/suggested', async (req, res) => {
+    const { id: contractId, company, name } = store.contract(id(req));
+    res.json(await documents().suggest(company, name, { without: [...store.documentIds(contractId), ...store.rejectedIds(contractId)], sure: true }));
+  });
+  app.put('/api/contracts/:id/documents/:documentId/rejected', (req, res) => {
+    store.rejectDocument(store.contract(id(req)).id, documentId(req));
+    res.json({ ok: true });
   });
   app.put('/api/contracts/:id/documents/:documentId', async (req, res) => {
     const contract = store.contract(id(req));

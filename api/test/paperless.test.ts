@@ -98,6 +98,14 @@ test('the API links documents, and survives without Paperless', async (t) => {
   assert.equal((await call('GET', `${docs}/search`)).body.length, 3);
   assert.deepEqual((await call('GET', '/export')).body.contracts[0].documentIds, [2]);
 
+  const ids = async (path: string) => (await call('GET', `${docs}/${path}`)).body.map((d: any) => d.id).sort();
+  assert.deepEqual(await ids('suggested'), [1]); // 2 is linked, and nothing in 3 fits
+  assert.equal((await call('PUT', `${docs}/1/rejected`)).status, 200);
+  assert.deepEqual([await ids('suggested'), await ids('search'), await ids('search?q=x')], [[], [2, 3], [1, 2, 3]]); // still found by searching
+  assert.equal((await call('PUT', `${docs}/1`)).status, 200);
+  assert.equal((await call('DELETE', `${docs}/1`)).status, 200);
+  assert.deepEqual(await ids('suggested'), [1]); // linking it takes the no back
+
   for (const broken of ['down', 'login'] as const) {
     mode = broken;
     assert.deepEqual((await call('GET', docs)).body.map((d: any) => [d.id, d.state]), [[2, 'unknown']]);

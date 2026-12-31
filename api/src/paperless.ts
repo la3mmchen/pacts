@@ -87,12 +87,13 @@ export function createPaperless({ url, publicUrl, token }: { url?: string; publi
       const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 10);
       return words.length ? (await find(words.map((word) => `${word.toLowerCase()}*`).join(' '))).slice(0, SUGGESTIONS) : [];
     },
-    /** What may belong to a contract: any of its words, best match in title and sender first. */
-    async suggest(company: string, name: string): Promise<Doc[]> {
+    /** What may belong to a contract: any of its words, best match in title and sender first. `sure`: only with a match there. */
+    async suggest(company: string, name: string, { without = [], sure = false }: { without?: number[]; sure?: boolean } = {}): Promise<Doc[]> {
       const words = wordsOf(`${company} ${name}`);
       if (!words.length) return [];
       const score = (d: Doc) => words.filter((word) => `${d.title} ${d.from ?? ''}`.toLowerCase().includes(word)).length;
-      return (await find(words.map((word) => (word.length > 3 ? `${word}*` : word)).join(' OR '))).sort((a, b) => score(b) - score(a) || newestFirst(a, b)).slice(0, SUGGESTIONS);
+      const found = (await find(words.map((word) => (word.length > 3 ? `${word}*` : word)).join(' OR '))).filter((d) => !without.includes(d.id) && (!sure || score(d) > 0));
+      return found.sort((a, b) => score(b) - score(a) || newestFirst(a, b)).slice(0, SUGGESTIONS);
     },
     /** The numbers of all documents with one of these tags. */
     async byTag(tags: string[]): Promise<Map<string, number[]>> {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
 import { costOf, costSoFar, facts, mailLink, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
-import { splitNotes } from '../src/notes.ts';
+import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
 
 test('numbers as people type them', () => {
@@ -54,13 +54,26 @@ test('what someone or something costs', () => {
   assert.equal(said(1, []), 'No contracts yet');
 });
 
-test('notes from the import are tidied up for showing', () => {
-  const notes = 'Excess 250\n\nFrom the contracts app:\nCat surgery cover\nSince: 2024-01-01\nemail: a@example.com\nphone: 123\naddress: Street 1\n10115 Berlin\npolicy number: 4711\nPaperless documents: 12, 13';
-  const c = { notes, since: '2024-01-01', contact: { email: 'a@example.com', phone: '999', address: 'Street 1\n10115 Berlin' } };
-  assert.deepEqual(splitNotes(c, true), { own: 'Excess 250', text: 'Cat surgery cover', rows: [['Phone', '123'], ['Policy number', '4711']] }); // another phone number stays visible
-  assert.equal(splitNotes(c, false).rows.at(-1)![0], 'Paperless documents');
-  assert.deepEqual(splitNotes({ notes: 'Call: Monday\nSee https://example.com', since: null, contact: {} }, true), { own: 'Call: Monday\nSee https://example.com', text: '', rows: [] });
-  assert.deepEqual(splitNotes({ notes: 'From the contracts app:\nTags: a', since: null, contact: {} }, true), { own: '', text: '', rows: [['Tags', 'a']] });
+test('notes from the import read like normal notes', () => {
+  const notes = 'Excess 250\n\nFrom the contracts app:\nCat surgery cover\nSince: 2024-01-01\nemail: a@example.com\nphone: 123\naddress: Street 1\n10115 Berlin\npolicy number: 4711\nTags: cat, vet\nPaperless documents: 12, 13';
+  const c = { notes, since: null, contact: { phone: '999' } };
+  const { shown, known } = splitNotes(c);
+  assert.equal(shown, 'Excess 250\n\nCat surgery cover\nPhone: 123\nPolicy number: 4711'); // another phone number stays visible
+  assert.deepEqual(known, { since: '2024-01-01', contact: { phone: '999', email: 'a@example.com', address: 'Street 1\n10115 Berlin' } });
+
+  assert.equal(joinNotes(shown, c), notes); // nothing changed
+  const saved = { ...c, notes: joinNotes('Excess 300', c) };
+  assert.equal(saved.notes, 'Excess 300\n\nFrom the contracts app:\nSince: 2024-01-01\nemail: a@example.com\naddress: Street 1\n10115 Berlin\nTags: cat, vet\nPaperless documents: 12, 13');
+  assert.deepEqual([splitNotes(saved).shown, splitNotes(saved).known], ['Excess 300', known]);
+  assert.equal(splitNotes({ ...c, notes: joinNotes('', c) }).shown, '');
+
+  assert.equal(splitNotes({ notes: 'Call: Monday\nSee https://example.com', since: null, contact: {} }).shown, 'Call: Monday\nSee https://example.com');
+  assert.deepEqual(splitNotes({ notes: 'From the contracts app:\nTags: a\nSince: soon', since: null, contact: {} }), { shown: 'Since: soon', hidden: ['Tags: a'], known: { since: null, contact: {} } });
+
+  const contract = { ...toInput({ ...emptyDraft('running'), name: 'Cat' }, '2027-03-02'), ...c } as Contract;
+  const draft = toDraft(contract);
+  assert.equal(toInput(draft, '2027-03-02', contract).notes, notes);
+  assert.equal(toInput({ ...draft, notes: 'Excess 300' }, '2027-03-02', contract).notes, saved.notes);
 });
 
 test('what a contract has cost so far', () => {

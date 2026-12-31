@@ -27,7 +27,8 @@ function Letter({ contract }: { contract: Contract }) {
 }
 
 /** One question and its answers. */
-export function TaskView({ task, contract, onDone }: { task: Task; contract: Contract; onDone: (choice: Choice | 'undo') => void }) {
+/** `bare`: the page already shows company, cost and people. */
+export function TaskView({ task, contract, bare, onDone }: { task: Task; contract: Contract; bare?: boolean; onDone: (choice: Choice | 'undo') => void }) {
   const { today, members, change } = useHousehold();
   const [busy, setBusy] = useState(false);
   const { title, text } = taskMessage(task, contract, today);
@@ -46,7 +47,7 @@ export function TaskView({ task, contract, onDone }: { task: Task; contract: Con
       <div className="say" aria-live="polite">
         <h1 className="huge">{title}</h1>
         <p>{text}</p>
-        {task.type !== 'send' && <p className="muted">{facts(contract, members)}</p>}
+        {task.type !== 'send' && !bare && <p className="muted">{facts(contract, members)}</p>}
       </div>
       {task.type === 'send' && <Letter contract={contract} />}
       <div className="answers">

@@ -1,23 +1,35 @@
+import { useState } from 'react';
 import { webLink } from './copy.ts';
 import { useHousehold } from './household.tsx';
-import { splitNotes } from './notes.ts';
+import { joinNotes, splitNotes } from './notes.ts';
 import type { Contract } from './types.ts';
 import { t } from './i18n/index.ts';
 
-/** Your own notes first. What the import added is tidied up and one tap away. */
+/** Always in view, and changed right where they are. Takes the contract as it is stored. */
 export function Notes({ contract }: { contract: Contract }) {
-  const { paperless } = useHousehold();
-  const { own, text, rows } = splitNotes(contract, paperless);
+  const { change } = useHousehold();
+  const { shown } = splitNotes(contract);
+  const [draft, setDraft] = useState<string | null>(null); // null: just reading
+  const save = async () => {
+    if (await change('PATCH', `/contracts/${contract.id}`, { notes: joinNotes(draft!, contract) })) setDraft(null);
+  };
   return (
-    <>
-      {own && <section><h2>{t.contract.notes}</h2><p className="notes">{own}</p></section>}
-      {(text || rows.length > 0) && (
-        <details className="old-notes">
-          <summary className="row"><span>{t.contract.oldApp}</span></summary>
-          {text && <p className="notes">{text}</p>}
-          {rows.length > 0 && <dl className="facts">{rows.map(([key, value], i) => <div key={i}><dt>{key}</dt><dd>{/^https?:\/\/\S+$/.test(value) && webLink(value) ? <a href={webLink(value)!}>{value}</a> : value}</dd></div>)}</dl>}
-        </details>
-      )}
-    </>
+    <section className="my-notes">
+      <div className="bar"><h2>{t.contract.notes}</h2>{draft === null && shown && <button className="link" onClick={() => setDraft(shown)}>{t.contract.edit}</button>}</div>
+      {draft !== null ? (
+        <>
+          <textarea aria-label={t.contract.notes} autoFocus rows={Math.max(5, draft.split('\n').length + 2)} maxLength={5000} value={draft} onChange={(e) => setDraft(e.target.value)} />
+          <div className="choices-row"><button className="link" onClick={save}>{t.save}</button><button className="link quiet" onClick={() => setDraft(null)}>{t.household.cancel}</button></div>
+        </>
+      ) : shown ? <p className="notes"><Linked text={shown} /></p> : <button className="link" onClick={() => setDraft('')}>{t.contract.writeNote}</button>}
+    </section>
   );
+}
+
+/** Text with its web addresses as links. */
+function Linked({ text }: { text: string }) {
+  return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/).map((part, i) => {
+    const url = i % 2 ? webLink(part) : null;
+    return url ? <a key={i} href={url} target="_blank" rel="noreferrer">{part}</a> : part;
+  });
 }

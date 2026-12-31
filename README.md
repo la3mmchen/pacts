@@ -73,7 +73,7 @@ GitHub Actions tests every push and pull request, and publishes the images for `
 
 ## Documents from Paperless
 
-With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, and you can search for more. It stores only the document numbers and never changes anything in Paperless.
+With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, and you can search for more. It stores only the document numbers, also of those you turned down, and never changes anything in Paperless.
 
 **Everyone with a Pacts login can find the titles of all documents this token can see.** Opening one needs a Paperless login. Best use a Paperless user of its own that may only view what the household should see.
 
@@ -93,7 +93,7 @@ You can repeat it: contracts that are already in Pacts are skipped, never overwr
 
 If Paperless is connected, documents with the contract's tag there (its own one, or `c:` and the start of its ID) are linked too. Documents that were only matched by correspondent are not.
 
-Pacts has no fields for tags and custom fields, so they end up in the notes. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
+Pacts has no fields for tags and custom fields, so they end up in the notes. Tags are kept there but not shown. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
 
 ## Backup
 

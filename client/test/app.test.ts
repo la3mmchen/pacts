@@ -187,7 +187,7 @@ test('adding a contract and changing it', async () => {
   await page.see('That’s it.');
   await page.click('See it');
   await page.see('€12.50 a month');
-  await page.click('Change details');
+  await page.click('Edit all');
   await page.type('Cost in €', '1.250');
   await page.click('Save');
   await page.see('€1,250.00 a month');
@@ -288,22 +288,34 @@ test('contact details become links', async () => {
   await page.type('Website', 'example.com');
   await page.click('Save');
   await page.see('May 2020');
-  const links = () => [...page.d.querySelectorAll('.reach a')].map((a: any) => a.getAttribute('href'));
+  const links = () => [...page.d.querySelectorAll('.details .wide a')].map((a: any) => a.getAttribute('href'));
   assert.deepEqual(links(), ['mailto:service@example.com', 'https://example.com/']);
-  await page.click('Cancel it');
+  await page.click('Add phone or address');
+  await page.type('Address', 'Street 1, Berlin');
+  await page.click('Save', '.details');
+  await page.until(() => links().at(-1) === 'https://www.openstreetmap.org/search?query=Street%201%2C%20Berlin', 'Expected the address on a map');
+  assert.equal(links().length, 3); // the others are still there
+  await page.click('Cancel this contract');
   await page.until(() => page.d.querySelector('a[href^="mailto:service@example.com?subject=K%C3%BCndigung"]'), 'Expected to open the letter as an email');
 });
 
 test('keeping a contract stops the questions about its date', async () => {
   const { id, terms, remind } = db.prepare("SELECT id, terms, remind FROM contracts WHERE name = 'Electricity'").get() as { id: number; terms: string; remind: number };
-  db.prepare("UPDATE contracts SET terms = '{}', remind = 0, notes = ? WHERE id = ?").run('Green power\n\nFrom the contracts app:\nmeter: 4711', id);
+  db.prepare("UPDATE contracts SET terms = '{}', remind = 0, notes = ? WHERE id = ?").run('Green power\n\nFrom the contracts app:\nmeter: 4711\nemail: old@example.com\nTags: power', id);
   const page = open(`/contracts/${id}`);
   await page.type('Username', 'lena');
   await page.type('Password', 'a-better-password');
   await page.click('Sign in');
   await page.see('Add when you can cancel');
-  assert.equal(page.d.querySelector('.notes').textContent, 'Green power');
-  assert.equal(page.d.querySelector('.old-notes dl').textContent, 'Meter4711');
+  assert.equal(page.d.querySelector('.notes').textContent, 'Green power\n\nMeter: 4711');
+  await page.see('old@example.com'); // among the details, although only the notes know it
+  await page.click('Edit', '.my-notes');
+  const area = page.d.querySelector('.my-notes textarea');
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(area), 'value')!.set!.call(area, 'See https://example.com/a.');
+  area.dispatchEvent(new page.d.defaultView.Event('input', { bubbles: true }));
+  await page.click('Save', '.my-notes');
+  await page.until(() => page.d.querySelector('.notes a')?.getAttribute('href') === 'https://example.com/a', 'Expected the note with a link');
+  assert.equal((db.prepare('SELECT notes FROM contracts WHERE id = ?').get(id) as any).notes, 'See https://example.com/a.\n\nFrom the contracts app:\nemail: old@example.com\nTags: power');
   await page.click('Add a date');
   await page.see('Current term ends on');
   await page.click('Back', '.panel');
@@ -327,7 +339,7 @@ test('linking documents from Paperless', async () => {
   await page.type('Username', 'lena');
   await page.type('Password', 'a-better-password');
   await page.click('Sign in');
-  await page.click('Find documents');
+  await page.click('Search in Paperless');
   await page.see('Gas contract');
   await page.see('Gas invoice');
   const button = (label: string) => page.d.querySelector(`button[aria-label="${label}"]`);
@@ -341,6 +353,40 @@ test('linking documents from Paperless', async () => {
   await page.click('Back');
   await page.see('Contract, 1 May 2024');
   assert.equal(page.d.querySelector('a[target="_blank"]').href, 'https://docs.example.com/documents/7/details');
+});
+
+test('found documents, links to related contracts and the switch', async () => {
+  const gas = db.prepare("SELECT id, company, category, remind FROM contracts WHERE name = 'Gas heating'").get() as { id: number; company: string; category: string; remind: number };
+  db.prepare("DELETE FROM decisions WHERE contract_id = ?").run(gas.id);
+  const page = open(`/contracts/${gas.id}`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see('Do they belong here?');
+  page.d.querySelector('button[aria-label="Add Gas contract"]').click();
+  await page.see('Does it belong here?');
+  page.d.querySelector('button[aria-label="Not this one: Gas invoice"]').click();
+  await page.until(() => !page.d.querySelector('.found'), 'Expected nothing more to be offered');
+  assert.equal(page.d.querySelectorAll('.documents .row').length, 1);
+  assert.equal((db.prepare('SELECT document_id AS id FROM rejected_documents WHERE contract_id = ?').get(gas.id) as any).id, 8);
+
+  const toggle = () => page.d.querySelector('[role="switch"]');
+  const before = toggle().getAttribute('aria-checked');
+  toggle().click();
+  await page.until(() => toggle().getAttribute('aria-checked') !== before, 'Expected the switch to change');
+  db.prepare('UPDATE contracts SET remind = ? WHERE id = ?').run(gas.remind, gas.id);
+
+  const names = () => [...page.d.querySelectorAll('.group li a span:first-child')].map((x: any) => x.firstChild.textContent).sort();
+  const expected = (column: string, value: string) => (db.prepare(`SELECT name FROM contracts WHERE ${column} = ? ORDER BY name`).all(value) as { name: string }[]).map((x) => x.name);
+  await page.click(gas.company, '.about');
+  await page.see(`Only ${gas.company}`);
+  assert.deepEqual(names(), expected('company', gas.company));
+  await page.click('Gas heating');
+  await page.click(gas.category, '.details');
+  await page.see(`Only ${gas.category}`);
+  assert.deepEqual(names(), expected('category', gas.category));
+  await page.click(`Only ${gas.category}`);
+  await page.until(() => page.d.defaultView.location.search === '', 'Expected all contracts again');
 });
 
 test('everything in German, and switching the language', async () => {
@@ -358,7 +404,7 @@ test('everything in German, and switching the language', async () => {
   await page.click('Mortgage');
   await page.see('Zinssatz');
   await page.see('1,9 %');
-  await page.click('Angaben ändern');
+  await page.click('Alles bearbeiten');
   await page.click('Speichern'); // "1,9" is read back as it was shown
   await page.see('1,9 %');
   page.nav('Haushalt');

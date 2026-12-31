@@ -26,7 +26,7 @@ test('no English text was left in the German file', () => {
     if (typeof a === 'string') { if (a === b) same.push(path); } else if (typeof a === 'object') for (const key of Object.keys(a)) walk(a[key], b[key], `${path}.${key}`);
   };
   walk(en, de, '');
-  assert.deepEqual(same, ['.task.done.cancel', '.contract.website', '.fields.name', '.fields.contact.website', '.household.person']);
+  assert.deepEqual(same, ['.task.done.cancel', '.fields.name', '.fields.contact.website', '.household.person']);
 });
 
 test('German dates, amounts and sentences', () => {

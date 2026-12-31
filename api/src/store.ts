@@ -61,7 +61,14 @@ export function createStore(db: Db) {
 
     documentIds: (contractId: number): number[] =>
       (db.prepare('SELECT document_id FROM contract_documents WHERE contract_id = ? ORDER BY document_id').all(contractId) as Row[]).map((row) => row.document_id),
-    linkDocument: (contractId: number, documentId: number) => void db.prepare('INSERT OR IGNORE INTO contract_documents VALUES (?, ?)').run(contractId, documentId),
+    linkDocument: (contractId: number, documentId: number) =>
+      transaction(db, () => {
+        db.prepare('INSERT OR IGNORE INTO contract_documents VALUES (?, ?)').run(contractId, documentId);
+        db.prepare('DELETE FROM rejected_documents WHERE contract_id = ? AND document_id = ?').run(contractId, documentId);
+      }),
+    rejectDocument: (contractId: number, documentId: number) => void db.prepare('INSERT OR IGNORE INTO rejected_documents VALUES (?, ?)').run(contractId, documentId),
+    rejectedIds: (contractId: number): number[] =>
+      (db.prepare('SELECT document_id FROM rejected_documents WHERE contract_id = ?').all(contractId) as Row[]).map((row) => row.document_id),
     unlinkDocument: (contractId: number, documentId: number) => void db.prepare('DELETE FROM contract_documents WHERE contract_id = ? AND document_id = ?').run(contractId, documentId),
 
     /** The latest decision per contract. */

@@ -73,6 +73,12 @@ export const MIGRATIONS = [
     PRIMARY KEY (contract_id, document_id)
   ) STRICT;`,
   'ALTER TABLE contracts ADD COLUMN keep INTEGER NOT NULL DEFAULT 0',
+  // Documents someone said do not belong to a contract, so they are not suggested again.
+  `CREATE TABLE rejected_documents (
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    document_id INTEGER NOT NULL,
+    PRIMARY KEY (contract_id, document_id)
+  ) STRICT;`,
 ];
 
 export type Db = DatabaseSync;

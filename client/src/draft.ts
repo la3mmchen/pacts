@@ -1,6 +1,7 @@
 // The contract form works on plain text. This turns contracts into text and back.
 import type { Contact, Contract, ContractInput, Frequency, Kind, Terms } from './types.ts';
 import { language, t } from './i18n/index.ts';
+import { joinNotes, splitNotes } from './notes.ts';
 
 export interface Draft {
   kind: Kind;
@@ -48,9 +49,10 @@ const cancelMode = (terms: Terms): Draft['cancel'] =>
   terms.noticeTo !== 'any-time' && (terms.termEnd || terms.noticeTo === 'year-end') ? 'term' : terms.noticeTo && terms.noticeTo !== 'term-end' ? 'any-time' : 'unknown';
 
 export function toDraft(c: Contract): Draft {
+  const { shown, known } = splitNotes(c);
   return {
     ...emptyDraft(c.kind),
-    name: c.name, company: c.company, reference: c.reference, category: c.category, amount: show(c.amount), frequency: c.frequency, notes: c.notes, contact: c.contact, since: c.since ?? '', memberIds: c.memberIds,
+    name: c.name, company: c.company, reference: c.reference, category: c.category, amount: show(c.amount), frequency: c.frequency, notes: shown, contact: known.contact, since: known.since ?? '', memberIds: c.memberIds,
     cancel: cancelMode(c.terms), termEnd: c.terms.termEnd ?? '', noticeValue: show(c.terms.noticeValue), noticeUnit: c.terms.noticeUnit ?? 'months', renewalMonths: show(c.terms.renewalMonths), remind: c.remind, keep: c.keep,
     principal: show(c.loan?.principal), rate: show(c.loan?.rate), start: c.loan?.start ?? '', fixedUntil: c.loan?.fixedUntil ?? '',
     payoutDate: c.saving?.payoutDate ?? '', payoutType: c.saving?.payoutType ?? 'monthly', expected: show(c.saving?.expected), guaranteed: show(c.saving?.guaranteed), paidIn: show(c.saving?.paidIn),
@@ -100,7 +102,7 @@ export function toInput(d: Draft, today: string, original?: Contract): ContractI
   if (!d.name.trim()) throw new Error(t.problems.needName);
   return {
     kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, labels.cost) ?? 0,
-    frequency: d.frequency, notes: d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
+    frequency: d.frequency, notes: original ? joinNotes(d.notes, original) : d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
     remind: d.kind === 'running' && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
     keep: d.keep && !d.remind, // being asked and being left alone exclude each other
     terms, loan, saving,

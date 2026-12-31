@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
-import { byCompany } from '../companies.ts';
+import { byCompany, companyKey } from '../companies.ts';
 import { euro, when } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
@@ -25,7 +25,14 @@ export function All() {
   const [params, setParams] = useSearchParams();
   const who = Number(params.get('for')) || 0;
   const by = params.get('by') === 'company' ? 'company' : 'kind';
-  const shown = contracts.filter((c) => !who || c.memberIds.includes(who));
+  const company = params.get('company') ?? '';
+  const category = params.get('category') ?? '';
+  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category));
+  // Set by links on a contract's page
+  const only = [
+    company && { key: 'company', name: byCompany(contracts).find((x) => x.key === company)?.name ?? company },
+    category && { key: 'category', name: t.categories[category as keyof typeof t.categories] ?? category },
+  ].filter((x) => x !== '');
   const groups = by === 'company' ? companyGroups(shown) : GROUPS.map(([name, test]): Group => {
     const items = shown.filter(test);
     return { key: name, title: t.all[name], about: String(items.length), items, small: (c) => t.categories[c.category] };
@@ -51,10 +58,11 @@ export function All() {
           </select>
         </div>
       </div>
+      {only.length > 0 && <div className="filters">{only.map(({ key, name }) => <button key={key} className="chip" aria-label={t.all.showAll(name)} onClick={() => choose(key, '', '')}>{t.all.only(name)}<span aria-hidden="true">×</span></button>)}</div>}
       <Link className="link" to="/tired">{t.tired}</Link>
       {!filled.length && <p className="muted">{t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p>}
       {filled.map((g, i) => (
-        <details key={`${who}${g.key}`} className="group" open={i === 0 || filled.length < 3}>
+        <details key={`${who}${company}${category}${g.key}`} className="group" open={i === 0 || filled.length < 3 || only.length > 0}>
           <summary><h2>{g.title}</h2><span className="muted">{g.about}</span></summary>
           <ul>{g.items.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}><span>{c.name}<small>{g.small(c)}</small></span><span className="muted">{when(c, today)}</span></Link></li>)}</ul>
         </details>
