@@ -63,6 +63,8 @@ export const MIGRATIONS = [
   CREATE INDEX decisions_by_contract ON decisions(contract_id, id);
   `,
   'ALTER TABLE contracts ADD COLUMN remind INTEGER NOT NULL DEFAULT 0',
+  // Where an imported contract came from, so importing twice does not make doubles.
+  'ALTER TABLE contracts ADD COLUMN source_id TEXT; CREATE UNIQUE INDEX contracts_by_source ON contracts(source_id);',
 ];
 
 export type Db = DatabaseSync;
@@ -78,8 +80,9 @@ export function openDb(dir: string | null): Db {
   return db;
 }
 
-/** All or nothing. */
+/** All or nothing. Inside another transaction, it becomes part of that one. */
 export function transaction<T>(db: Db, run: () => T): T {
+  if (db.isTransaction) return run();
   db.exec('BEGIN IMMEDIATE');
   try {
     const result = run();

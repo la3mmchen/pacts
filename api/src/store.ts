@@ -65,7 +65,7 @@ export function createStore(db: Db) {
     /** The latest decision per contract. */
     decisions: (): Decision[] =>
       (db.prepare('SELECT * FROM decisions WHERE id IN (SELECT MAX(id) FROM decisions GROUP BY contract_id)').all() as Row[]).map(toDecision),
-    decide: (d: { contractId: number; userId: number; choice: Choice; deadline: string | null; endsOn: string | null; until: string | null }) =>
+    decide: (d: { contractId: number; userId: number | null; choice: Choice; deadline: string | null; endsOn: string | null; until: string | null }) =>
       transaction(db, () => {
         db.prepare('INSERT INTO decisions (contract_id, user_id, choice, deadline, ends_on, until) VALUES (?, ?, ?, ?, ?, ?)')
           .run(d.contractId, d.userId, d.choice, d.deadline, d.endsOn, d.until);

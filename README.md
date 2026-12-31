@@ -66,6 +66,20 @@ GitHub Actions tests every push and pull request, and publishes the images for `
 | `APP_BIND` | `127.0.0.1` | `0.0.0.0` opens the app to your network |
 | `TZ` | `Europe/Berlin` | Decides when a new day starts |
 
+## Move over from the contracts app
+
+The import reads a backup file of the older [contracts](https://github.com/la3mmchen/contracts) app. It never connects to that app, so nothing there is changed or deleted.
+
+1. Create the people's logins in Pacts first, with the same names as in contracts. Missing people are added without a login.
+2. Get the backup: `curl -fsS http://localhost:3001/api/contracts/export/json -o contracts-backup.json` (add `-H "X-API-Key: <API_TOKEN>"` if contracts has a login).
+3. See what would happen: `task import-contracts FILE=/full/path/contracts-backup.json`
+4. Do it: the same with `WRITE=yes`. A database backup is written first.
+
+You can repeat it: contracts that are already in Pacts are skipped, never overwritten. On a server, pipe the file in:
+`docker-compose -f docker-compose.prod.yml exec -T api node src/import-contracts.ts --write < contracts-backup.json`
+
+Pacts has no fields for contact details, tags, custom fields and Paperless links, so they end up in the notes. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
+
 ## Backup
 
 `task backup` copies the database to `data/backups`. On a server, run `docker-compose -f docker-compose.prod.yml exec -T api node src/backup.ts` every night and copy that folder somewhere else. "Download all data" on the Household page gives you the contracts and people as JSON.

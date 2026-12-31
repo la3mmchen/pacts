@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { type Draft, toDraft, toInput } from '../draft.ts';
-import { CategoryField, CostFields, Field, KindFields, MemberPicker } from '../Fields.tsx';
+import { CategoryField, CostFields, Field, KindFields, MemberPicker, Select } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 
@@ -41,6 +41,7 @@ function Form({ contract }: { contract: Contract }) {
       <form className="form" onSubmit={save}>
         <Field label="Name" value={draft.name} onChange={(name) => set({ name })} />
         <Field label="With" value={draft.company} onChange={(company) => set({ company })} />
+        <Select label="This is something" value={draft.kind} onChange={(kind) => set({ kind: kind as Draft['kind'] })} options={[['running', 'I use'], ['loan', 'I owe'], ['saving', 'I’m saving for']]} />
         <CostFields draft={draft} set={set} />
         <KindFields draft={draft} set={set} />
         <CategoryField draft={draft} set={set} />

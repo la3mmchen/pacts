@@ -1,0 +1,182 @@
+// Brings over contracts from the older "contracts" app. Reads its JSON backup, never the app itself.
+//   node src/import-contracts.ts [--write] [file.json] [--everyone=Name,Name]
+// Without a file it reads from standard input. Without --write it only shows what would happen.
+import { readFileSync } from 'node:fs';
+import { z } from 'zod';
+import { backup } from './backup.ts';
+import { type Db, openDb, transaction } from './db.ts';
+import { createStore } from './store.ts';
+import { type CATEGORIES, type ContractInput, newContractSchema, termsSchema } from './types.ts';
+
+const text = z.string().nullish().transform((value) => value?.trim() ?? '');
+const texts = z.array(z.string()).nullish().transform((value) => value ?? []);
+const oldSchema = z.object({
+  id: text, contractId: text, reference: text, name: text, company: text, description: text, startDate: text, endDate: text,
+  amount: z.number().nullish(), currency: text, frequency: text, status: text, category: text, notes: text, familyMember: text,
+  contactInfo: z.record(z.string(), z.unknown()).nullish(), customFields: z.record(z.string(), z.unknown()).nullish(),
+  tags: texts, needs: texts, coveredPersons: texts, connections: texts,
+  attachments: z.array(z.object({ name: text })).nullish(), documents: z.array(z.object({ documentId: z.number() })).nullish(),
+  documentLink: text, paperlessTag: text, direction: text, draft: z.boolean().nullish(), needsMoreInfo: z.boolean().nullish(),
+  terms: z.record(z.string(), z.unknown()).nullish(),
+});
+type Old = z.infer<typeof oldSchema>;
+type Category = (typeof CATEGORIES)[number];
+
+const BY_NEED: Record<string, Category> = {
+  retirement: 'Retirement', housing: 'Home', electricity: 'Home', heating: 'Home', water: 'Home', broadcasting: 'Home',
+  internet: 'Phone & Internet', mobile: 'Phone & Internet', transit: 'Mobility',
+  health: 'Insurance', liability: 'Insurance', disability: 'Insurance', life: 'Insurance', accident: 'Insurance', 'supplementary-health': 'Insurance',
+  contents: 'Insurance', legal: 'Insurance', building: 'Insurance', 'car-insurance': 'Insurance',
+};
+const BY_CATEGORY: Record<string, Category> = { subscription: 'Leisure', insurance: 'Insurance', utilities: 'Home', rent: 'Home' };
+const FREQUENCIES = ['weekly', 'bi-weekly', 'monthly', 'quarterly', 'yearly', 'one-time'];
+const ENDED = ['expired', 'cancelled', 'terminated', 'closed'];
+const EVERYONE = ['family', 'familie', 'everyone', 'alle', 'household', 'haushalt'];
+const LOAN = /kredit|darlehen|finanzierung|loan|mortgage|hypothek/i;
+const NAME_LENGTH = 80;
+const NOTES_LENGTH = 5000;
+
+const date = (value: string) => (termsSchema.shape.termEnd.safeParse(value.slice(0, 10)).success ? value.slice(0, 10) : undefined);
+
+interface Plan {
+  sourceId: string;
+  input: Omit<ContractInput, 'memberIds'>;
+  people: string[];
+  everyone: boolean;
+  ended: boolean;
+  endsOn: string | null;
+  check: string[]; // what someone should look at afterwards
+}
+
+function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan {
+  const check: string[] = [];
+  const euro = !old.currency || old.currency === 'EUR';
+  const amountIsFine = typeof old.amount === 'number' && old.amount >= 0;
+  if (!euro) check.push(`cost was ${old.amount ?? '?'} ${old.currency}, not converted`);
+  else if (!amountIsFine) check.push('has no cost');
+  const frequency = FREQUENCIES.includes(old.frequency) ? old.frequency : 'monthly';
+  if (frequency !== old.frequency) check.push(`unknown rhythm "${old.frequency}", set to monthly`);
+
+  const ended = ENDED.includes(old.status);
+  const parsed = termsSchema.safeParse(old.terms ?? {});
+  if (!parsed.success) check.push('cancellation terms could not be read');
+  const terms = parsed.success ? parsed.data : {};
+  if (!terms.termEnd && !ended && date(old.endDate)) terms.termEnd = date(old.endDate);
+  if (!ended && !(terms.noticeTo || (terms.termEnd && terms.noticeValue !== undefined && terms.noticeUnit))) check.push('does not say when it can be cancelled');
+  if (old.draft) check.push('was a draft');
+  if (old.needsMoreInfo) check.push('was marked "needs more info"');
+  if (LOAN.test(`${old.name} ${old.description}`)) check.push('looks like a loan: change it to "something I owe"');
+  if (old.attachments?.length) check.push(`attached files stay behind: ${old.attachments.map((a) => a.name || '?').join(', ')}`);
+
+  const name = old.name || old.company || old.contractId || 'Without a name';
+  const lines = (values: Record<string, unknown> | null | undefined) =>
+    Object.entries(values ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== '').map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`);
+  const more = [
+    name.length > NAME_LENGTH && `Full name: ${name}`,
+    old.description,
+    old.reference && old.contractId && `Contract ID: ${old.contractId}`,
+    date(old.startDate) && `Since: ${date(old.startDate)}`,
+    !euro && `Cost: ${old.amount ?? '?'} ${old.currency} (${old.frequency})`,
+    ...lines(old.contactInfo),
+    ...lines(old.customFields),
+    old.tags.length > 0 && `Tags: ${old.tags.join(', ')}`,
+    old.connections.length > 0 && `Belongs with: ${old.connections.map((id) => names.get(id) ?? id).join(', ')}`,
+    old.documentLink && `Document: ${old.documentLink}`,
+    old.paperlessTag && `Paperless tag: ${old.paperlessTag}`,
+    old.documents?.length && `Paperless documents: ${old.documents.map((d) => d.documentId).join(', ')}`,
+  ].filter(Boolean);
+  let notes = [old.notes, more.length ? `From the contracts app:\n${more.join('\n')}` : ''].filter(Boolean).join('\n\n');
+  if (notes.length > NOTES_LENGTH) {
+    notes = notes.slice(0, NOTES_LENGTH);
+    check.push('notes were too long, the end is cut off');
+  }
+
+  const mentioned = [old.familyMember, ...old.coveredPersons].flatMap((value) => value.split(/[,;&/]/)).map((value) => value.trim().slice(0, 60)).filter(Boolean);
+  const isEveryone = (value: string) => everyone.includes(value.toLowerCase());
+  const { memberIds: _, ...input } = newContractSchema.parse({
+    // Only a confirmed need says for sure that something is for retirement.
+    kind: old.needs.includes('retirement') ? 'saving' : 'running',
+    name: name.slice(0, NAME_LENGTH), company: old.company.slice(0, 120), reference: (old.reference || old.contractId).slice(0, 80),
+    category: old.needs.map((need) => BY_NEED[need]).find(Boolean) ?? BY_CATEGORY[old.category] ?? 'Other',
+    amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: old.direction === 'income' ? 'income' : 'expense', notes, terms,
+  });
+  return {
+    sourceId: `contracts:${old.id || old.contractId}`, input, check, ended, endsOn: ended ? (date(old.endDate) ?? null) : null,
+    people: mentioned.filter((value) => !isEveryone(value)), everyone: mentioned.some(isEveryone),
+  };
+}
+
+export interface Report {
+  added: number;
+  ended: number;
+  skipped: number;
+  newPeople: string[];
+  check: { name: string; what: string[] }[];
+}
+
+/** Adds what is not there yet, all or nothing. Existing contracts are never touched. */
+export function importContracts(db: Db, data: unknown, write: boolean, everyoneNames: string[] = []): Report {
+  const list = z.union([z.array(z.unknown()), z.object({ contracts: z.array(z.unknown()) }).transform((d) => d.contracts)], 'This is not a backup of the contracts app').parse(data);
+  const contracts = list.map((entry, i) => {
+    const result = oldSchema.safeParse(entry);
+    if (!result.success) throw new Error(`Contract ${i + 1} cannot be read (${result.error.issues[0].path.join('.')}). Nothing was imported.`);
+    if (!result.data.id && !result.data.contractId) throw new Error(`Contract ${i + 1} has no ID. Nothing was imported.`);
+    return result.data;
+  });
+  const names = new Map(contracts.map((c) => [c.contractId, c.name]));
+  const everyone = [...EVERYONE, ...everyoneNames.map((name) => name.trim().toLowerCase())];
+  const store = createStore(db);
+  const known = (sourceId: string) => db.prepare('SELECT 1 FROM contracts WHERE source_id = ?').get(sourceId);
+  const plans = contracts.map((c) => planOf(c, names, everyone));
+  const doubles = plans.length - new Set(plans.map((p) => p.sourceId)).size;
+  if (doubles) throw new Error(`${doubles} contracts share an ID with another one. Nothing was imported.`);
+
+  const fresh = plans.filter((p) => !known(p.sourceId));
+  const key = (name: string) => name.toLowerCase();
+  const members = new Map(store.members().map((m) => [key(m.name), m]));
+  const newPeople = [...new Map(fresh.flatMap((p) => p.people).filter((name) => !members.has(key(name))).map((name) => [key(name), name])).values()];
+
+  if (write) {
+    transaction(db, () => {
+      for (const name of newPeople) store.addMember(name, 'person');
+      const all = store.members();
+      const idOf = (name: string) => all.find((m) => key(m.name) === key(name))!.id;
+      for (const plan of fresh) {
+        const memberIds = plan.everyone ? all.filter((m) => m.kind === 'person').map((m) => m.id) : plan.people.map(idOf);
+        const id = store.addContract({ ...plan.input, memberIds });
+        db.prepare('UPDATE contracts SET source_id = ? WHERE id = ?').run(plan.sourceId, id);
+        // Recorded like a cancellation made here, so it can be undone here too.
+        if (plan.ended) store.decide({ contractId: id, userId: null, choice: 'sent', deadline: null, endsOn: plan.endsOn, until: null });
+      }
+    });
+  }
+  return {
+    added: fresh.length, ended: fresh.filter((p) => p.ended).length, skipped: plans.length - fresh.length, newPeople,
+    check: fresh.filter((p) => p.check.length).map((p) => ({ name: p.input.name, what: p.check })),
+  };
+}
+
+if (import.meta.main) {
+  try {
+    const args = process.argv.slice(2);
+    const write = args.includes('--write');
+    const everyone = args.find((a) => a.startsWith('--everyone='))?.slice('--everyone='.length).split(',') ?? [];
+    const file = args.find((a) => !a.startsWith('--'));
+    const input = readFileSync(file ?? 0, 'utf8');
+    if (!input.trim()) throw new Error('The backup is empty.');
+    const data = JSON.parse(input);
+    const folder = process.env.DATA_DIR ?? '../data';
+    const db = openDb(folder);
+    importContracts(db, data, false, everyone); // finds problems before anything is written
+    if (write) console.log(`Backup written to ${backup(db, folder)}`);
+    const report = importContracts(db, data, write, everyone);
+    db.close();
+    console.log(`${write ? 'Imported' : 'Would import'} ${report.added} contracts (${report.ended} of them already ended), skipped ${report.skipped} that are already here.`);
+    if (report.newPeople.length) console.log(`New people: ${report.newPeople.join(', ')}`);
+    if (report.check.length) console.log(`\nWorth a look:\n${report.check.map((c) => `- ${c.name}: ${c.what.join('; ')}`).join('\n')}`);
+    if (!write) console.log('\nNothing was changed. Add --write (or WRITE=yes with task) to import.');
+  } catch (error) {
+    console.error(error instanceof SyntaxError ? 'This file is not valid JSON.' : error instanceof z.ZodError ? error.issues[0].message : (error as Error).message);
+    process.exit(1);
+  }
+}
