@@ -211,6 +211,7 @@ details[open] > summary::after { content: '–'; }
   .answers .solid { flex: 0 0 auto; min-width: 148px; }
   .form { flex: none; }
   .say p { font-size: 21px; }
+  .soon { display: none; } /* the timeline has it all */
   .line { display: block; margin-top: auto; container-type: inline-size; overflow-x: clip; }
   .line-head { min-height: 44px; display: flex; align-items: center; gap: 20px; }
   .line-head b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }

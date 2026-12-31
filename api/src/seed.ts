@@ -32,12 +32,12 @@ export async function seed(db: Db, today = realToday()) {
   run('Tom Mia', 'Climbing gym', 'Kletterhalle Süd', 'Leisure', 45, { ...decideIn(26), renewalMonths: 0 }, { remind: true });
   run('Flat', 'Electricity', 'Nordlicht', 'Home', 84, later(6), { remind: true, home: { meter: '1EMH0042', usage: 2900, unitPrice: 32.5, basePrice: 12 } });
   run('Flat', 'Gas heating', 'Stadtwärme', 'Home', 96, later(7));
-  run('Car Tom', 'Car insurance', 'Alba', 'Insurance', 738, later(8), { frequency: 'yearly', insurance: { covered: 100000000, deductible: 500 } });
-  run('Car', 'Breakdown cover', 'Pannenhilfe Nord', 'Mobility', 84, later(9), { frequency: 'yearly' });
+  run('Car Tom', 'Car insurance', 'Alba', 'Insurance', 738, later(8), { frequency: 'yearly', since: addMonths(today, -76), insurance: { covered: 100000000, deductible: 500 } });
+  run('Car', 'Breakdown cover', 'Pannenhilfe Nord', 'Mobility', 84, {}, { frequency: 'yearly', since: addMonths(today, -39) });
   run('Flat', 'Home contents', 'Hausgut', 'Insurance', 150, later(9), { frequency: 'yearly', insurance: { covered: 65000 } });
   run('Flat', 'Fibre internet', 'Glasfix', 'Phone & Internet', 39.9, anyTime);
   run('Bruno', 'Dog insurance', 'Pfotenschutz', 'Insurance', 24, anyTime);
-  run('Tom', 'Transit pass', 'Regiobahn', 'Mobility', 58, anyTime);
+  run('Tom', 'Transit pass', 'Regiobahn', 'Mobility', 58, anyTime, { since: addMonths(today, -55) });
   const streaming = run('Lena Tom Mia', 'Streaming', 'Filmhaus', 'Leisure', 15, anyTime, { since: addMonths(today, -50) });
   for (const [amount, months] of [[9.99, -31], [12.99, -14]]) db.prepare('INSERT INTO prices (contract_id, amount, frequency, until) VALUES (?, ?, ?, ?)').run(streaming, amount, 'monthly', addMonths(today, months));
   run('Lena Tom', 'Joint account', 'Kontor Bank', 'Money', 4.9, anyTime);

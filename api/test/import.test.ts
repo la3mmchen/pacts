@@ -132,5 +132,5 @@ test('a confirmed term replaces the end date of the first import, and a plain en
   old.contracts[0].terms = { termEnd: '2028-03-31', noticeValue: 1, noticeUnit: 'months' };
   fillIn(db, old, true);
   assert.equal(store.contract(1).terms.termEnd, '2028-03-31');
-  assert.deepEqual(events(), []); // it can be cancelled now, so it is silent like the others
+  assert.deepEqual(events(), [{ date: '2028-03-31', contractId: 1, type: 'ends' }]);
 });

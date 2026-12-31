@@ -125,7 +125,7 @@ test('signing in and out', async () => {
 
 test('zooming from years to months to dates and back', async () => {
   const page = await signedIn();
-  assert.deepEqual(page.stops(), ['Today', '2027', '2031', '2037', '2045', '2046', '2056', '2058']);
+  assert.deepEqual(page.stops(), ['Today', '2027', '2028', '2031', '2037', '2045', '2046', '2056', '2058']);
   await page.stop('2027');
   await page.until(() => page.stops().length === 10, 'Expected March to December');
   await page.stop('2027-03');
@@ -137,6 +137,17 @@ test('zooming from years to months to dates and back', async () => {
   await page.click('Zoom out');
   await page.stop('2045');
   await page.see('Paid off in 2045.');
+});
+
+test('a busy year leads to a list for each month', async () => {
+  const page = await signedIn();
+  await page.stop('2027');
+  await page.see('Pick one on the line.');
+  const months = [...page.d.querySelectorAll('.stop button')].map((b: any) => [b.dataset.key, b.getAttribute('aria-label')]);
+  const [key, label] = months.find(([, text]) => /dates$/.test(text) && !text.startsWith('March'))!;
+  await page.stop(key);
+  await page.see(`${label.split(':')[0]}.`);
+  assert.equal(page.d.querySelectorAll('.say .rows a[href^="/contracts/"]').length, page.stops().length);
 });
 
 test('answering questions, with undo and a letter', async () => {
@@ -151,6 +162,9 @@ test('answering questions, with undo and a letter', async () => {
   await page.see('Climbing gym. Keep it?');
   await page.click('Ask me next week');
   await page.see('Nothing to do.');
+  const { n, sum } = db.prepare("SELECT COUNT(*) AS n, SUM(CASE frequency WHEN 'yearly' THEN amount / 12 ELSE amount END) AS sum FROM contracts WHERE status = 'active'").get() as any;
+  await page.see(`You have ${n} contracts, for €${Math.round(sum).toLocaleString('en-GB')} a month.`);
+  await page.see('After that');
   page.nav('All contracts');
   await page.see('Cancelled');
 });
@@ -391,7 +405,7 @@ test('choosing which contracts ask first', async () => {
 
   await page.click('Done');
   await page.see('Next up');
-  const up = page.d.querySelector('.say p a');
+  const up = page.d.querySelector('.say p a[href^="/contracts/"]');
   assert.match(up.getAttribute('href'), /^\/contracts\/\d+$/);
   assert.match(up.parentElement.textContent, /^Next up: .+, in \w+ \d{4}\.$/);
   assert.equal(page.d.querySelector('main a[href="/ask"]'), null); // only offered while nothing asks

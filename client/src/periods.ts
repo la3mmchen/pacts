@@ -39,12 +39,22 @@ export function monthsOf(items: Item[], year: string, today: string): Stop[] {
     });
 }
 
-/** One stop per date. Two on the same day stay two stops. */
-export const datesOf = (items: Item[], month: string): Stop[] =>
-  items.filter((item) => item.event.date.startsWith(month)).map((item) => {
+const ROOM = 12; // stops with a readable label
+
+/** One stop per date. Two on the same day stay two stops, unless the line gets too full. */
+export function datesOf(items: Item[], month: string): Stop[] {
+  const inside = items.filter((item) => item.event.date.startsWith(month));
+  if (inside.length > ROOM) {
+    return [...new Set(inside.map((item) => item.event.date))].map((day) => {
+      const date = shortDate(day, day);
+      return { key: day, title: date, short: date, items: inside.filter((item) => item.event.date === day) };
+    });
+  }
+  return inside.map((item) => {
     const date = shortDate(item.event.date, item.event.date);
     return { key: `${item.event.type}${item.event.contractId}`, title: date, short: date, items: [item] };
   });
+}
 
 /** Where someone has zoomed to. Empty means all years. */
 export interface Place {
@@ -52,7 +62,7 @@ export interface Place {
   month?: string;
   date?: string; // key of one stop in the month
 }
-/** A month with a single date shows it right away, so there is nothing to zoom into. */
-export const isZoomedMonth = (items: Item[], { month }: Place) => Boolean(month) && datesOf(items, month!).length > 1;
+/** A month with a single entry shows it right away, so there is nothing to zoom into. */
+export const isZoomedMonth = (items: Item[], { month }: Place) => Boolean(month) && items.filter((item) => item.event.date.startsWith(month!)).length > 1;
 
 export const summary = (stop: Stop) => (stop.items.length === 1 ? stop.items[0].text : t.timeline.dates(stop.items.length));

@@ -98,10 +98,15 @@ export function taskMessage(task: Task, c: Contract, today: string): Message {
   return { title: t.messages.keepIt(c.name), text: t.messages.decide(shortDate(task.by!, today), c.terms.renewalMonths) };
 }
 
+const yearsUntil = (event: Event, c: Contract) => Number(year(event.date)) - Number(year(c.since!));
+
 /** One line for lists. */
 export function eventLine(event: Event, c: Contract): string {
   switch (event.type) {
     case 'deadline': return t.events.deadline(c.name);
+    case 'renews': return t.events.renews(c.name);
+    case 'payment': return t.events.payment(c.name, euro(c.amount));
+    case 'anniversary': return t.events.anniversary(c.name, yearsUntil(event, c));
     case 'ends': return c.status === 'cancelled' ? t.events.ends(c.name) : t.events.termEnds(c.name);
     case 'rate': return t.events.rate(c.name);
     case 'payoff': return t.events.payoff(c.name);
@@ -113,7 +118,15 @@ export function eventMessage(event: Event, c: Contract, today: string): Message 
   const date = shortDate(event.date, today);
   switch (event.type) {
     case 'deadline': return { title: m.keepIt(c.name), text: `${m.decide(date, c.terms.renewalMonths)} ${m.askBefore}` };
-    case 'ends': return c.status === 'cancelled' ? { title: m.ends(c.name), text: m.cancelledUntil(date) } : { title: m.termEnds(c.name), text: m.runsUntil(date, c.keep) };
+    case 'renews': return { title: m.renews(c.name), text: isKept(c) ? t.contract.keeping : t.contract.by(shortDate(c.deadline!.cancelBy!, today), c.terms.renewalMonths) };
+    case 'payment': return { title: m.payment(euro(c.amount), c.name), text: m.due(date) };
+    case 'anniversary': {
+      const soFar = costSoFar(c, today);
+      return { title: m.anniversary(yearsUntil(event, c), c.name), text: soFar ? t.contract.soFar(roundEuro(soFar), monthYear(c.since!)) : t.contract.since(monthYear(c.since!)) };
+    }
+    case 'ends':
+      if (c.status === 'cancelled') return { title: m.ends(c.name), text: m.cancelledUntil(date) };
+      return { title: m.termEnds(c.name), text: c.deadline?.cancelBy && !isKept(c) ? t.contract.by(shortDate(c.deadline.cancelBy, today), c.terms.renewalMonths) : m.runsUntil(date, c.keep || Boolean(c.deadline)) };
     case 'rate': return { title: m.newRate(year(event.date)), text: m.rateEnds(c.name, monthYear(event.date), roundEuro(c.leftAtFixedUntil ?? 0)) };
     case 'payoff': return { title: m.paidOff(year(event.date)), text: `${m.sameRate(c.name)} ${m.lessToPay(euro(c.monthly))}` };
     case 'payout': return savingMessage(c);

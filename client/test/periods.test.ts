@@ -22,3 +22,9 @@ test('only a month with several dates can be zoomed into', () => {
   assert.equal(isZoomedMonth(items, { year: '2027', month: '2027-10' }), false);
   assert.equal(isZoomedMonth(items, { year: '2027' }), false);
 });
+
+test('a very full month has one stop per day', () => {
+  const full = Array.from({ length: 13 }, (_, i) => item(i < 11 ? '2027-01-01' : `2027-01-1${i - 10}`));
+  assert.deepEqual(datesOf(full, '2027-01').map((s) => [s.key, s.items.length]), [['2027-01-01', 11], ['2027-01-11', 1], ['2027-01-12', 1]]);
+  assert.equal(isZoomedMonth(Array(13).fill(item('2027-01-01')), { year: '2027', month: '2027-01' }), true);
+});

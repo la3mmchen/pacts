@@ -45,6 +45,8 @@ export const de: Messages = {
     nothing: 'Nichts zu tun.',
     next: (what, when) => `Als Nächstes: ${what}, im ${when}.`,
     justRuns: 'Alles läuft einfach.',
+    contracts: (n) => (n === 1 ? 'einen Vertrag' : lower(count(n, '', 'Verträge'))), have: (contracts, amount) => `Du hast ${contracts}${amount && ` für ${amount} im Monat`}.`,
+    soon: 'Danach',
     undo: 'Rückgängig',
   },
   ahead: { nothing: 'Nichts. Alles läuft einfach.', open: (n) => count(n, 'Frage', 'Fragen').replace(/^Ein /, 'Eine ') + ' offen', choose: 'Auswählen, wo Pacts vorher fragt' },
@@ -53,6 +55,9 @@ export const de: Messages = {
 
   events: {
     deadline: (name) => `${name}: behalten oder kündigen`,
+    renews: (name) => `${name} verlängert sich`,
+    payment: (name, amount) => `${name}: ${amount} fällig`,
+    anniversary: (name, years) => `${name}: ${years} Jahre`,
     ends: (name) => `${name} endet`,
     termEnds: (name) => `${name}: Laufzeit endet`,
     rate: (name) => `${name} braucht einen neuen Zins`,
@@ -65,6 +70,9 @@ export const de: Messages = {
     keepIt: (name) => `${name}. Behalten?`,
     decide: (by, months) => `Entscheide dich bis zum ${by}${otherwise(months)}.`,
     askBefore: 'Wir fragen dich einen Monat vorher.',
+    renews: (name) => `${name} verlängert sich.`,
+    payment: (amount, name) => `${amount} für ${name}.`, due: (date) => `Fällig um den ${date}. Pacts richtet sich nach dem Vertragsbeginn.`,
+    anniversary: (years, name) => `${count(years, 'Jahr', 'Jahre')} ${name}.`,
     ends: (name) => `${name} endet.`,
     cancelledUntil: (date) => `Der Vertrag ist gekündigt und läuft bis zum ${date}.`,
     termEnds: (name) => `${name}. Laufzeit endet.`,

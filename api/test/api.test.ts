@@ -60,12 +60,42 @@ test('contracts just run unless someone wants to be asked', async () => {
   const open = async () => (await state()).tasks.some((t: any) => t.contractId === id);
   await call('PATCH', `/contracts/${id}`, { remind: false });
   assert.equal(await open(), false);
-  assert.ok(!(await state()).events.some((e: any) => e.contractId === id));
+  assert.deepEqual((await state()).events.filter((e: any) => e.contractId === id).map((e: any) => [e.type, e.date]), [['renews', '2027-04-13']]); // on the timeline, but no question
   for (let i = 0; i < 2; i++) await call('POST', `/contracts/${id}/decisions`, { choice: 'cancel' }); // a started cancellation is never silent, and undone in one go
   assert.equal(await open(), true);
   await call('DELETE', `/contracts/${id}/decisions/latest`);
   await call('PATCH', `/contracts/${id}`, { remind: true });
   assert.equal(await open(), true);
+});
+
+test('the timeline knows renewals, yearly payments and round anniversaries', async () => {
+  const eventsFor = async (contract: object) => {
+    const { id } = (await call('POST', '/contracts', { kind: 'subscription', name: 'Paper', amount: 30, memberIds: [], ...contract })).body;
+    const events = (await state()).events.filter((e: any) => e.contractId === id).map((e: any) => `${e.type} ${e.date}`);
+    await call('DELETE', `/contracts/${id}`);
+    return events;
+  };
+  const terms = { termEnd: '2027-06-30', noticeValue: 1, noticeUnit: 'months', renewalMonths: 12 };
+  assert.deepEqual(await eventsFor({ terms }), ['renews 2027-06-30']);
+  assert.deepEqual(await eventsFor({ terms, keep: true }), ['renews 2027-06-30']);
+  assert.deepEqual(await eventsFor({ terms, remind: true }), ['deadline 2027-05-31']);
+  assert.deepEqual(await eventsFor({ terms: { ...terms, renewalMonths: 0 } }), ['ends 2027-06-30']);
+  assert.deepEqual(await eventsFor({ terms: { noticeTo: 'any-time' } }), []);
+  assert.deepEqual(await eventsFor({}), []);
+
+  const yearly = { frequency: 'yearly' };
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2024-05-31' }), ['payment 2027-05-31']);
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2024-03-02' }), ['payment 2027-03-02']); // today
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2024-03-01' }), ['payment 2028-03-01']);
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2027-08-01' }), []); // has not begun
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2024-06-15', terms }), ['renews 2027-06-30']); // one entry is enough for that month
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2024-05-31', amount: 0 }), []);
+  assert.deepEqual(await eventsFor({ ...yearly, since: '2022-05-31' }), ['payment 2027-05-31']); // five years, too, but one line a day
+
+  assert.deepEqual(await eventsFor({ since: '2022-07-01' }), ['anniversary 2027-07-01']);
+  assert.deepEqual(await eventsFor({ since: '2007-07-01' }), ['anniversary 2027-07-01']);
+  assert.deepEqual(await eventsFor({ since: '2023-07-01' }), []); // over a year away
+  assert.deepEqual(await eventsFor({ since: '2012-02-29' }), []); // the 15th was days ago
 });
 
 test('keep, undo, later', async () => {

@@ -107,7 +107,7 @@ export interface Task {
 export interface Event {
   date: string;
   contractId: number;
-  type: 'deadline' | 'ends' | 'rate' | 'payoff' | 'payout';
+  type: 'deadline' | 'renews' | 'ends' | 'payment' | 'anniversary' | 'rate' | 'payoff' | 'payout';
 }
 export interface Doc {
   id: number;

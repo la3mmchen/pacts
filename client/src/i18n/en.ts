@@ -45,6 +45,8 @@ export const en = {
     nothing: 'Nothing to do.',
     next: (what: string, when: string) => `Next up: ${what}, in ${when}.`,
     justRuns: 'Everything just runs.',
+    contracts: (n: number) => count(n, 'contract').toLowerCase(), have: (contracts: string, amount: string) => `You have ${contracts}${amount && `, for ${amount} a month`}.`,
+    soon: 'After that',
     undo: 'Undo',
   },
   ahead: { nothing: 'Nothing. Everything just runs.', open: (n: number) => `${count(n, 'question')} open`, choose: 'Choose what asks you first' },
@@ -53,6 +55,9 @@ export const en = {
 
   events: {
     deadline: (name: string) => `${name}: keep or cancel`,
+    renews: (name: string) => `${name} renews`,
+    payment: (name: string, amount: string) => `${name}: ${amount} due`,
+    anniversary: (name: string, years: number) => `${name}: ${years} years`,
     ends: (name: string) => `${name} ends`,
     termEnds: (name: string) => `${name}: term ends`,
     rate: (name: string) => `${name} needs a new rate`,
@@ -65,6 +70,9 @@ export const en = {
     keepIt: (name: string) => `${name}. Keep it?`,
     decide: (by: string, months?: number) => `Decide by ${by}${otherwise(months)}.`,
     askBefore: 'We’ll ask you a month before.',
+    renews: (name: string) => `${name} renews.`,
+    payment: (amount: string, name: string) => `${amount} for ${name}.`, due: (date: string) => `Due around ${date}. Pacts goes by the start of the contract.`,
+    anniversary: (years: number, name: string) => `${count(years, 'year')} of ${name}.`,
     ends: (name: string) => `${name} ends.`,
     cancelledUntil: (date: string) => `It’s cancelled and runs until ${date}.`,
     termEnds: (name: string) => `${name}. Term ends.`,

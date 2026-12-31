@@ -68,8 +68,14 @@ export function tasksOf(contracts: ContractView[], decisions: Decision[], today:
 export interface Event {
   date: string;
   contractId: number;
-  type: 'deadline' | 'ends' | 'rate' | 'payoff' | 'payout';
+  type: 'deadline' | 'renews' | 'ends' | 'payment' | 'anniversary' | 'rate' | 'payoff' | 'payout';
 }
+
+const next = (since: string, years: number, today: string) => {
+  let date = addMonths(since, 12 * years);
+  for (let i = 2; date < today; i++) date = addMonths(since, 12 * years * i);
+  return date;
+};
 
 /** Everything with a date ahead, except what is already asked now. */
 export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: Decision[], today: string): Event[] {
@@ -85,9 +91,22 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     const asked = tasks.some((t) => t.contractId === c.id);
     const last = decisions.find((d) => d.contractId === c.id);
     const kept = last?.choice === 'keep' && last.deadline === c.deadline?.cancelBy;
-    if (c.remind && !asked && !kept) add('deadline', c.deadline?.cancelBy);
-    // The end is known, but not how to cancel. Contracts that can be cancelled show the last day for that instead.
-    if (!asked && runs(c) && !c.deadline) add('ends', c.terms.termEnd);
+    const { deadline, since } = c;
+    let term: string | null | undefined; // when the current term is over
+    if (!asked && runs(c)) {
+      if (c.remind && !kept && deadline?.cancelBy) add('deadline', deadline.cancelBy);
+      else {
+        term = deadline ? deadline.endsOn : c.terms.termEnd;
+        add(deadline && c.terms.renewalMonths ? 'renews' : 'ends', term);
+      }
+    }
+    // Known only roughly, from the day the contract began. The end of a term says more than either of these.
+    if (since && since <= today) {
+      const payment = c.frequency === 'yearly' && c.amount && c.direction === 'expense' ? next(since, 1, today) : null;
+      const round = next(since, 5, today);
+      if (payment && payment.slice(0, 7) !== term?.slice(0, 7)) add('payment', payment);
+      if (payment !== round && round !== term && round <= addMonths(today, 12)) add('anniversary', round);
+    }
     if (!asked) add('rate', c.rateEnd);
     add('payoff', c.payoff);
     add('payout', c.saving?.payoutDate);
