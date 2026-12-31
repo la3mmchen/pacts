@@ -14,7 +14,7 @@ export function Layout() {
     window.scrollTo(0, 0);
   }, [pathname]);
   const users = members.filter((m) => m.access === 'login').map((m) => m.name);
-  const pages = [['/', t.nav.now], ['/ahead', t.nav.ahead], ['/contracts', t.allContracts], ['/household', t.nav.household], ['/add', t.addOne]];
+  const pages = [['/', t.nav.now], ['/ahead', t.nav.ahead], ['/contracts', t.allContracts], ['/overview', t.nav.overview], ['/household', t.nav.household], ['/add', t.addOne]];
   const links = pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={() => menu.current?.close()}>{label}</NavLink>);
 
   return (

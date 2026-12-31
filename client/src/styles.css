@@ -189,13 +189,23 @@ details[open] > summary::after { content: '–'; }
 .types label { min-width: 0; overflow-wrap: anywhere; }
 .types select { flex: 0 1 auto; min-width: 0; max-width: 52%; height: 44px; border: 0; border-bottom: 2px solid var(--blue); background: #fff; color: var(--blue); font-weight: 600; }
 
+/* Parts of a whole, as bars. One color, because the length says it all. */
+.bars > li { border-top: 1px solid var(--line); }
+.bars summary { padding: 14px 0; display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 8px 12px; align-items: center; }
+.bars summary::after { grid-area: 1 / 2; }
+.bar-text { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.bar-text b { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.bar-text > span { flex: none; font-variant-numeric: tabular-nums; }
+.bar-text small { display: inline-block; min-width: 54px; font-size: 16px; color: var(--muted); text-align: right; }
+.bar-line { grid-column: 1 / -1; height: 14px; }
+.bar-line i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--blue); }
+@media (forced-colors: active) { .bar-line i { background: Highlight; forced-color-adjust: none; } }
+.bars details ul { padding-bottom: 16px; }
+
 /* The timeline is for wide screens; phones have "What's ahead" */
 .line { display: none; }
 
 @media (min-width: 960px) {
-  .top { justify-content: flex-start; gap: 48px; }
-  .menu-button { display: none; }
-  .top-links { flex: 1; display: flex; gap: 36px; }
   .top-links a { min-height: 44px; display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; }
   .top-links a:hover, .top-links a[aria-current] { color: var(--blue); }
   .top-links .quiet { margin-left: auto; }
@@ -234,6 +244,12 @@ details[open] > summary::after { content: '–'; }
   .stop.quiet::before { content: ''; position: absolute; top: 106px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #b4bac4; }
   .stop.quiet .stop-text { top: 122px; width: auto; }
   .stop.quiet b { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+}
+/* All pages side by side need more room than the rest of the wide layout. */
+@media (min-width: 1200px) {
+  .top { justify-content: flex-start; gap: 48px; }
+  .menu-button { display: none; }
+  .top-links { flex: 1; display: flex; gap: clamp(20px, 2.200vw, 36px); white-space: nowrap; }
 }
 @keyframes zoom { from { transform: translateX(var(--from)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

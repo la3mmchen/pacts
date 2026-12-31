@@ -13,7 +13,7 @@ task load-test-data   # sign in as lena or tom, password pacts-demo
 
 Without the example data, the first visit asks you to create the first login. `task` lists everything else.
 
-Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking about a contract or offering to cancel it. "Tired of something?" lists everything else that runs, most expensive first.
+Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking about a contract or offering to cancel it. "Tired of something?" lists everything else that runs, most expensive first. "Overview" shows where the money goes: by category, type, person or company.
 
 There are five types of contracts:
 

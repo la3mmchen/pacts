@@ -35,7 +35,7 @@ export const de: Messages = {
 
   kinds: { subscription: 'Abo oder Dienst', insurance: 'Versicherung', home: 'Wohnen & Energie', loan: 'Kredit', saving: 'Rente oder Sparen' },
 
-  nav: { now: 'Jetzt', ahead: 'Was kommt', household: 'Haushalt', main: 'Hauptmenü', menu: 'Menü', close: 'Schließen', signOut: 'Abmelden', sharedBy: (names) => `Gemeinsam genutzt von ${names}`, signedInAs: (name) => `Angemeldet als ${name}` },
+  nav: { now: 'Jetzt', ahead: 'Was kommt', overview: 'Überblick', household: 'Haushalt', main: 'Hauptmenü', menu: 'Menü', close: 'Schließen', signOut: 'Abmelden', sharedBy: (names) => `Gemeinsam genutzt von ${names}`, signedInAs: (name) => `Angemeldet als ${name}` },
 
   now: {
     openQuestions: (n) => `${n} offene Fragen`,
@@ -142,6 +142,12 @@ export const de: Messages = {
   },
 
   all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  overview: {
+    title: 'Wohin es geht', sum: (contracts, month, year) => `Du hast ${contracts}${month && ` für ${month} im Monat. Das sind ${year} im Jahr`}.`,
+    measures: { cost: 'Kosten im Monat', number: 'Anzahl' }, by: 'nach', dimensions: { category: 'Bereich', kind: 'Art', who: 'Person oder Ding', company: 'Firma' },
+    shared: 'Mehrere Personen', things: 'Mehrere Dinge', nobody: 'Niemandem zugeordnet', rest: (n) => `${n} weitere`,
+    noCost: (n) => `Bei ${n === 1 ? 'einem Vertrag' : `${n} Verträgen`} fehlen die Kosten.`,
+  },
   types: {
     title: 'Stimmen die Arten?', check: (n) => `Art von ${n} ${n === 1 ? 'Vertrag' : 'Verträgen'} prüfen`, intro: 'Pacts hat hier geraten. Ändere, was nicht stimmt, und bestätige dann den Rest.',
     rest: 'Der Rest stimmt', done: 'Alle Arten sind geprüft.',

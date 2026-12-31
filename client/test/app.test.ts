@@ -306,6 +306,22 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.see('Covers up to €100,000,000. You pay the first €500 yourself.');
 });
 
+test('the overview shows where the contracts are', async () => {
+  const page = await signedIn('Nothing to do.');
+  page.nav('Overview');
+  await page.see('Where it goes');
+  const bars = () => [...page.d.querySelectorAll('.bars summary')].map((s: any) => [s.querySelector('b').textContent, parseFloat(s.querySelector('i').style.width)]) as [string, number][];
+  assert.deepEqual(bars()[0], ['Home', 100]);
+  assert.ok(bars().every(([, width], i, all) => !i || width <= all[i - 1][1]));
+  await page.type('by', 'who');
+  await page.until(() => bars().some(([name]) => name === 'Several people'), 'Expected bars for people');
+  await page.type('Showing', 'number');
+  await page.until(() => page.d.defaultView.location.search === '?by=who&show=number', 'Expected both choices to stay');
+  await page.click('Tom');
+  await page.click('Transit pass');
+  await page.see('Regiobahn');
+});
+
 test('checking the types Pacts guessed', async () => {
   db.prepare("UPDATE contracts SET kind_guessed = 1 WHERE name IN ('Streaming', 'Transit pass', 'Joint account')").run();
   const kindOf = (name: string) => (db.prepare('SELECT kind || kind_guessed AS k FROM contracts WHERE name = ?').get(name) as any).k;
@@ -500,7 +516,7 @@ test('every contract a page names can be opened from there', async () => {
   const w = page.d.defaultView;
   const all = db.prepare("SELECT id, name FROM contracts").all() as { id: number; name: string }[];
   const { contracts } = await (await w.fetch('/api/state')).json();
-  for (const path of ['/', '/ahead', '/ask', '/tired', '/contracts', '/contracts?by=company']) {
+  for (const path of ['/', '/ahead', '/ask', '/tired', '/overview', '/overview?by=who&show=number', '/contracts', '/contracts?by=company']) {
     w.history.pushState({}, '', path);
     w.dispatchEvent(new w.PopStateEvent('popstate'));
     await new Promise((r) => setTimeout(r, 100));

@@ -35,7 +35,7 @@ export const en = {
 
   kinds: { subscription: 'Subscription or service', insurance: 'Insurance', home: 'Home & energy', loan: 'Loan', saving: 'Pension or savings' } as Record<Kind, string>,
 
-  nav: { now: 'Now', ahead: 'What’s ahead', household: 'Household', main: 'Main', menu: 'Menu', close: 'Close', signOut: 'Sign out', sharedBy: (names: string) => `Shared by ${names}`, signedInAs: (name: string) => `Signed in as ${name}` },
+  nav: { now: 'Now', ahead: 'What’s ahead', overview: 'Overview', household: 'Household', main: 'Main', menu: 'Menu', close: 'Close', signOut: 'Sign out', sharedBy: (names: string) => `Shared by ${names}`, signedInAs: (name: string) => `Signed in as ${name}` },
 
   now: {
     openQuestions: (n: number) => `${n} questions open`,
@@ -143,6 +143,12 @@ export const en = {
   },
 
   all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
+  overview: {
+    title: 'Where it goes', sum: (contracts: string, month: string, year: string) => `You have ${contracts}${month && `, for ${month} a month. That’s ${year} a year`}.`,
+    measures: { cost: 'the cost a month', number: 'how many there are' }, by: 'by', dimensions: { category: 'category', kind: 'type', who: 'person or thing', company: 'company' },
+    shared: 'Several people', things: 'Several things', nobody: 'Not assigned', rest: (n: number) => `${n} more`,
+    noCost: (n: number) => `${count(n, 'contract')} ${n === 1 ? 'has' : 'have'} no cost entered.`,
+  },
   types: {
     title: 'Are the types right?', check: (n: number) => `Check the types of ${n} contract${n === 1 ? '' : 's'}`, intro: 'Pacts guessed these. Change what’s wrong, then confirm the rest.',
     rest: 'The rest is right', done: 'All types are checked.',
