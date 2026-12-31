@@ -43,6 +43,15 @@ test('says why, if the name does not tell', () => {
   assert.equal(look('disney').hits[0].why, '');
 });
 
+test('imported notes: only what the app shows', () => {
+  const imported = [contract('Cat food', { notes: 'Every second week\n\nFrom the contracts app:\nTags: pets, monthly\nPaperless documents: 12\nphone: 0800 123456\nContract ID: K-77' })];
+  const hits = (query: string) => find(query, { contracts: imported, members, events, today: '2026-12-31' }).hits.map((h) => h.why);
+  for (const query of ['app', 'tags', 'pets', 'paperless']) assert.deepEqual(hits(query), [], query);
+  assert.deepEqual(hits('second'), ['Every second week Contract ID: K-77']);
+  assert.equal(hits('k-77').length, 1);
+  assert.deepEqual(hits('0800'), ['0800 123456']); // a phone number like any other
+});
+
 test('umlauts and typos', () => {
   assert.equal(fold('Müll'), fold('Muell'));
   for (const query of ['munchen', 'muenchen', 'MÜNCHEN', 'gruene', 'joerg', 'Jorg']) assert.equal(names(query).length, 1, query);

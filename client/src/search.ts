@@ -5,6 +5,7 @@ import { parseNumber } from './draft.ts';
 import { de } from './i18n/de.ts';
 import { en } from './i18n/en.ts';
 import { t } from './i18n/index.ts';
+import { splitNotes } from './notes.ts';
 import { type Contract, type Event, type Member, runs } from './types.ts';
 
 export interface Hit {
@@ -63,7 +64,7 @@ interface Field {
   weight: number;
   why?: string; // shown if this is what matched
 }
-function fieldsOf(c: Contract, members: Member[]): Field[] {
+function fieldsOf(c: Contract, contact: Contract['contact'], members: Member[]): Field[] {
   const labels = [en, de].map((l) => `${l.categories[c.category] ?? ''} ${l.kinds[c.kind]}`).join(' ');
   const who = members.filter((m) => c.memberIds.includes(m.id));
   return [
@@ -71,7 +72,7 @@ function fieldsOf(c: Contract, members: Member[]): Field[] {
     ...who.map((m) => ({ text: m.name, weight: 7, why: `${t.contract.for} ${m.name}` })),
     { text: labels, weight: 5, why: t.categories[c.category] },
     ...[c.reference, c.home?.meter].map((text) => ({ text: text ?? '', weight: 6, why: text })),
-    ...Object.values(c.contact).map((text) => ({ text: text ?? '', weight: 4, why: text })),
+    ...Object.values(contact).map((text) => ({ text: text ?? '', weight: 4, why: text })),
   ];
 }
 /** The words around a match in the notes. */
@@ -85,7 +86,7 @@ function snippet(notes: string, token: string): string {
 
 type Mode = 'text' | 'also' | 'close';
 /** How well one word fits a contract, 0 if not at all. */
-function fit(c: Contract, fields: Field[], token: string, mode: Mode): { score: number; why: string } {
+function fit({ c, fields, notes }: { c: Contract; fields: Field[]; notes: string }, token: string, mode: Mode): { score: number; why: string } {
   let best = { score: 0, why: '' };
   const offer = (score: number, why = '') => { if (score > best.score) best = { score, why }; };
   for (const { text, weight, why } of fields) {
@@ -101,7 +102,7 @@ function fit(c: Contract, fields: Field[], token: string, mode: Mode): { score: 
       if (words.some((w) => typos(token, w, limit) <= limit || (w.length > token.length && typos(token, w.slice(0, token.length), limit) <= limit))) offer(weight * 0.3, why);
     }
   }
-  if (token.length > 2 && fold(c.notes).includes(token)) offer(2, snippet(c.notes, token));
+  if (token.length > 2 ? fold(notes).includes(token) : !FILLER.has(token) && wordsIn(notes).includes(token)) offer(2, snippet(notes, token));
   if (mode === 'also' && token.length > 1) for (const key of [c.category, c.kind]) {
     if (wordsIn(ALSO[key] ?? '').some((w) => w === token || (token.length > 3 && (w.startsWith(token) || token.startsWith(w) && w.length > 3)))) offer(3, t.categories[c.category]);
   }
@@ -182,13 +183,16 @@ export function find(query: string, household: Household): Found {
   // If there is nothing else, they count: "all contracts" is a page, and "in" may become "insurance".
   const tokens = telling.length || tests.length ? telling : words;
   if (!tokens.length && !tests.length) return { understood: [], hits: [], pages: [] };
-  const possible = contracts.filter((c) => tests.every((test) => test(c))).map((c) => ({ c, fields: fieldsOf(c, members) }));
-  const search = (mode: Mode) => possible.flatMap(({ c, fields }) => {
-    const fits = tokens.map((token) => fit(c, fields, token, mode));
+  const possible = contracts.filter((c) => tests.every((test) => test(c))).map((c) => {
+    const { shown, known } = splitNotes(c); // without the lines of the import that the app hides
+    return { c, fields: fieldsOf(c, known.contact, members), notes: shown };
+  });
+  const search = (mode: Mode) => possible.flatMap((one) => {
+    const fits = tokens.map((token) => fit(one, token, mode));
     if (fits.some((f) => !f.score)) return [];
     // The reason that is least obvious
     const why = [...fits].sort((a, b) => a.score - b.score).find((f) => f.why)?.why ?? '';
-    return [{ contract: c, why, score: fits.reduce((sum, f) => sum + f.score, 0) }];
+    return [{ contract: one.c, why, score: fits.reduce((sum, f) => sum + f.score, 0) }];
   });
   // First what is written there, then what it is about, and only then what looks similar.
   let hits = search('text');
