@@ -25,6 +25,7 @@ export function Ahead() {
           </li>
         ))}
       </ol>
+      {contracts.some((c) => c.kind === 'running' && c.status === 'active') && <Link className="link" to="/ask">Choose what asks you first</Link>}
     </main>
   );
 }

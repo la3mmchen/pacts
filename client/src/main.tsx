@@ -8,6 +8,7 @@ import { HouseholdProvider } from './household.tsx';
 import { Layout } from './Layout.tsx';
 import { Add } from './pages/Add.tsx';
 import { Ahead } from './pages/Ahead.tsx';
+import { Ask } from './pages/Ask.tsx';
 import { All } from './pages/All.tsx';
 import { ContractPage } from './pages/Contract.tsx';
 import { Edit } from './pages/Edit.tsx';
@@ -36,6 +37,7 @@ function App() {
           <Route path="/contracts" element={<All />} />
           <Route path="/contracts/:id" element={<ContractPage />} />
           <Route path="/contracts/:id/edit" element={<Edit />} />
+          <Route path="/ask" element={<Ask />} />
           <Route path="/tired" element={<Tired />} />
           <Route path="/password" element={<Password />} />
           <Route path="/household" element={<HouseholdPage />} />

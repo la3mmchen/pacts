@@ -81,6 +81,9 @@ summary::after { content: '+'; margin-left: auto; width: 16px; text-align: cente
 .member summary::after { margin-left: 0; }
 details[open] > summary::after { content: '–'; }
 .tired { padding-bottom: 12px; }
+.row.check { justify-content: flex-start; cursor: pointer; }
+.check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--blue); }
+.form.terms { padding: 8px 0 24px; }
 .rows details ul { padding: 0 0 12px 94px; }
 .group summary { min-height: 72px; display: flex; align-items: center; gap: 12px; }
 .group ul { padding-bottom: 16px; }

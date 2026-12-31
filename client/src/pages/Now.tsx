@@ -35,6 +35,8 @@ export function Now() {
   };
 
   const next = events[0];
+  const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active');
+  const nobodyAsks = running.length > 0 && !running.some((c) => c.remind);
   let body;
   if (shown.length === 1) body = milestone(shown[0]);
   else if (shown.length) {
@@ -45,7 +47,7 @@ export function Now() {
   else if (!contracts.length) {
     body = <><div className="say"><h1 className="huge">Hello {me.name}.</h1><p>Add your first contract, and Pacts tells you when it needs you.</p></div><div className="answers"><Link className="solid" to="/add">Add one</Link></div></>;
   } else {
-    body = <div className="say" aria-live="polite"><h1 className="huge">Nothing to do.</h1><p>{next ? `Next up: ${eventLine(next, contract(next.contractId))}, in ${monthYear(next.date)}.` : 'Everything just runs.'}</p></div>;
+    body = <div className="say" aria-live="polite"><h1 className="huge">Nothing to do.</h1><p>{next ? `Next up: ${eventLine(next, contract(next.contractId))}, in ${monthYear(next.date)}.` : 'Everything just runs.'}</p>{nobodyAsks && <Link className="link" to="/ask">Which ones should ask you first?</Link>}</div>;
   }
 
   return (

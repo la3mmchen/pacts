@@ -13,7 +13,7 @@ task load-test-data   # sign in as lena or tom, password pacts-demo
 
 Without the example data, the first visit asks you to create the first login. `task` lists everything else.
 
-Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". "Tired of something?" lists everything that runs, most expensive first.
+Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "Tired of something?" lists everything that runs, most expensive first.
 
 ## How it is built
 

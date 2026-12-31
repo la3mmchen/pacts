@@ -225,4 +225,40 @@ test('changing the password', async () => {
   await page.see('Your password is changed.');
 });
 
+test('choosing which contracts ask first', async () => {
+  // Like after an import: nothing asks, and one has no date yet.
+  const before = db.prepare('SELECT id, remind, terms FROM contracts').all() as { id: number; remind: number; terms: string }[];
+  db.exec("UPDATE contracts SET remind = 0; UPDATE contracts SET terms = '{}' WHERE name = 'Gas heating'");
+  const stored = (name: string) => db.prepare('SELECT remind, terms FROM contracts WHERE name = ?').get(name) as { remind: number; terms: string };
+
+  const page = open();
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.click('Which ones should ask you first?');
+  await page.see('Date missing');
+  const box = (name: string) => [...page.d.querySelectorAll('.check')].find((l: any) => l.textContent.startsWith(name))?.querySelector('input') as any;
+  assert.equal(box('Electricity').checked, false);
+  box('Electricity').click();
+  await page.until(() => box('Electricity').checked && stored('Electricity').remind, 'Expected Electricity to ask');
+
+  assert.equal(box('Gas heating'), undefined);
+  await page.click('Gas heating');
+  await page.click('Save');
+  await page.see('Please add when the term ends');
+  await page.type('Current term ends on', '2027-12-31');
+  await page.type('Notice', '');
+  await page.click('Save');
+  await page.see('Please add the notice');
+  await page.type('Notice', '3');
+  await page.click('Save');
+  await page.until(() => box('Gas heating')?.checked, 'Expected Gas heating with a date, set to ask');
+  assert.deepEqual(JSON.parse(stored('Gas heating').terms), { termEnd: '2027-12-31', noticeValue: 3, noticeUnit: 'months' }); // left empty: not known, so not made up
+
+  await page.click('Done');
+  await page.see('Next up');
+  assert.equal(page.d.querySelector('main a[href="/ask"]'), null); // only offered while nothing asks
+  for (const c of before) db.prepare('UPDATE contracts SET remind = ?, terms = ? WHERE id = ?').run(c.remind, c.terms, c.id);
+});
+
 test('none of this caused an error in the console', () => assert.deepEqual(errors, []));
