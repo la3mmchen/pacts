@@ -119,7 +119,7 @@ export const de: Messages = {
     foundFor: (text) => `Gefunden für „${text}“`, suggested: 'Könnte dazugehören', nothing: 'Nichts gefunden. Versuch ein anderes Wort.',
   },
 
-  all: { showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', running: 'Läuft', cancelled: 'Gekündigt' },
+  all: { showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', running: 'Läuft', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
   tiredPage: {
     sum: (amount) => `Das alles läuft einfach, für ${amount} im Monat.`,
     endsOn: (date) => `Wenn du heute kündigst, endet der Vertrag am ${date}.`,

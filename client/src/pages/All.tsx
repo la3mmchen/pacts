@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router';
-import { when } from '../copy.ts';
+import { byCompany } from '../companies.ts';
+import { euro, when } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
@@ -11,30 +12,66 @@ const GROUPS: ['loans' | 'savings' | 'running' | 'cancelled', (c: Contract) => b
   ['cancelled', (c) => c.status === 'cancelled'],
 ];
 
+interface Group {
+  key: string;
+  title: string;
+  about: string;
+  items: Contract[];
+  small: (c: Contract) => string; // below each name
+}
+
 export function All() {
   const { contracts, members, today } = useHousehold();
   const [params, setParams] = useSearchParams();
   const who = Number(params.get('for')) || 0;
+  const by = params.get('by') === 'company' ? 'company' : 'kind';
   const shown = contracts.filter((c) => !who || c.memberIds.includes(who));
-  const groups = GROUPS.map(([name, test]) => ({ name, items: shown.filter(test) })).filter((g) => g.items.length);
+  const groups = by === 'company' ? companyGroups(shown) : GROUPS.map(([name, test]): Group => {
+    const items = shown.filter(test);
+    return { key: name, title: t.all[name], about: String(items.length), items, small: (c) => t.categories[c.category] };
+  });
+  const filled = groups.filter((g) => g.items.length);
+  const choose = (key: string, value: string, standard: string) =>
+    setParams((old) => { if (value === standard) old.delete(key); else old.set(key, value); return old; }, { replace: true });
   return (
     <main className="page">
       <h1>{t.allContracts}</h1>
-      <div className="filter">
-        <label htmlFor="who">{t.all.showing}</label>
-        <select id="who" value={who} onChange={(e) => setParams(e.target.value === '0' ? {} : { for: e.target.value }, { replace: true })}>
-          <option value={0}>{t.all.everything}</option>
-          {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-        </select>
+      <div className="filters">
+        <div className="filter">
+          <label htmlFor="who">{t.all.showing}</label>
+          <select id="who" value={who} onChange={(e) => choose('for', e.target.value, '0')}>
+            <option value={0}>{t.all.everything}</option>
+            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </div>
+        <div className="filter">
+          <label htmlFor="by">{t.all.groupedBy}</label>
+          <select id="by" value={by} onChange={(e) => choose('by', e.target.value, 'kind')}>
+            {Object.entries(t.all.by).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </div>
       </div>
       <Link className="link" to="/tired">{t.tired}</Link>
-      {!groups.length && <p className="muted">{t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p>}
-      {groups.map((g, i) => (
-        <details key={`${who}${g.name}`} className="group" open={i === 0 || groups.length < 3}>
-          <summary><h2>{t.all[g.name]}</h2><span className="muted">{g.items.length}</span></summary>
-          <ul>{g.items.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}><span>{c.name}<small>{t.categories[c.category]}</small></span><span className="muted">{when(c, today)}</span></Link></li>)}</ul>
+      {!filled.length && <p className="muted">{t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p>}
+      {filled.map((g, i) => (
+        <details key={`${who}${g.key}`} className="group" open={i === 0 || filled.length < 3}>
+          <summary><h2>{g.title}</h2><span className="muted">{g.about}</span></summary>
+          <ul>{g.items.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}><span>{c.name}<small>{g.small(c)}</small></span><span className="muted">{when(c, today)}</span></Link></li>)}</ul>
         </details>
       ))}
     </main>
   );
+}
+
+/** One group per company with several contracts. The others share a group, or the list would be mostly headings. */
+function companyGroups(contracts: Contract[]): Group[] {
+  const companies = byCompany(contracts);
+  const singles = companies.filter((x) => x.contracts.length === 1).sort((a, b) => a.name.localeCompare(b.name)).flatMap((x) => x.contracts);
+  const none = contracts.filter((c) => !c.company.trim());
+  const category = (c: Contract) => t.categories[c.category];
+  return [
+    ...companies.filter((x) => x.contracts.length > 1).map((x) => ({ key: `company ${x.key}`, title: x.name, about: [x.contracts.length, x.monthly > 0 && t.a(euro(x.monthly))].filter(Boolean).join(' · '), items: x.contracts, small: category })),
+    { key: 'single', title: t.all.single, about: String(singles.length), items: singles, small: (c) => c.company },
+    { key: 'none', title: t.all.noCompany, about: String(none.length), items: none, small: category },
+  ];
 }

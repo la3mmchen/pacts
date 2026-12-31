@@ -121,7 +121,7 @@ export const en = {
     foundFor: (text: string) => `Found for “${text}”`, suggested: 'Could belong here', nothing: 'Nothing found. Try another word.',
   },
 
-  all: { showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', running: 'Running', cancelled: 'Cancelled' },
+  all: { showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', running: 'Running', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
   tiredPage: {
     sum: (amount: string) => `This all just runs, for ${amount} a month.`,
     endsOn: (date: string) => `Cancel today, and it ends on ${date}.`,

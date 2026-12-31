@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { byCompany, companyKey } from '../src/companies.ts';
 import { costOf, costSoFar, facts, mailLink, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { splitNotes } from '../src/notes.ts';
@@ -68,4 +69,13 @@ test('what a contract has cost so far', () => {
   assert.equal(costSoFar({ ...c, endsOn: '2024-07-31' }, '2026-12-31'), 36); // not after it ended
   for (const none of [{ since: null }, { since: '2027-05-01' }, { direction: 'income' as const }, { kind: 'loan' as const }]) assert.equal(costSoFar({ ...c, ...none }, '2026-12-31'), 0);
   assert.equal(facts({ company: '', amount: 0, memberIds: [] } as unknown as Contract, []), '');
+});
+
+test('contracts by company', () => {
+  for (const same of ['Alba', ' ALBA ', 'Alba AG', 'Alba GmbH & Co. KG', 'alba  e.V.']) assert.equal(companyKey(same), 'alba', same);
+  assert.equal(companyKey('AG'), 'ag');
+  assert.equal(companyKey('Alba Bank'), 'alba bank');
+  const contract = (company: string, monthly: number, more = {}) => ({ company, monthly, status: 'active', direction: 'expense', ...more }) as Contract;
+  const found = byCompany([contract('Zeta', 5), contract('Alba AG', 10), contract('', 1), contract('Alba', 20), contract('alba', 99, { status: 'cancelled' }), contract('Alba', 7, { direction: 'income' })]);
+  assert.deepEqual(found.map((x) => [x.name, x.contracts.length, x.monthly]), [['Alba', 4, 30], ['Zeta', 1, 5]]);
 });

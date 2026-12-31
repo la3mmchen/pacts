@@ -368,4 +368,21 @@ test('everything in German, and switching the language', async () => {
   await page.see('Household'); // still on the same page
 });
 
+test('all contracts by company', async () => {
+  const page = open('/contracts');
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see('Paying off');
+  await page.type('Grouped by', 'company');
+  await page.see('Only one contract');
+  const { company, n } = db.prepare("SELECT company, COUNT(*) AS n FROM contracts WHERE company <> '' GROUP BY company ORDER BY n DESC, company LIMIT 1").get() as { company: string; n: number };
+  assert.ok(n > 1);
+  const first = page.d.querySelector('.group');
+  assert.equal(first.querySelector('h2').textContent, company);
+  assert.equal(first.querySelectorAll('li').length, n);
+  await page.type('Showing', '1');
+  await page.until(() => page.d.defaultView.location.search === '?by=company&for=1', 'Expected both choices to stay');
+});
+
 test('none of this caused an error in the console', () => assert.deepEqual(errors, []));
