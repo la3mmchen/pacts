@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { costOf, mailLink, webLink } from '../src/copy.ts';
+import { costOf, costSoFar, facts, mailLink, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -60,4 +60,12 @@ test('notes from the import are tidied up for showing', () => {
   assert.equal(splitNotes(c, false).rows.at(-1)![0], 'Paperless documents');
   assert.deepEqual(splitNotes({ notes: 'Call: Monday\nSee https://example.com', since: null, contact: {} }, true), { own: 'Call: Monday\nSee https://example.com', text: '', rows: [] });
   assert.deepEqual(splitNotes({ notes: 'From the contracts app:\nTags: a', since: null, contact: {} }, true), { own: '', text: '', rows: [['Tags', 'a']] });
+});
+
+test('what a contract has cost so far', () => {
+  const c = { kind: 'running', direction: 'expense', monthly: 3, since: '2023-07-31', endsOn: null } as Contract;
+  assert.equal(costSoFar(c, '2026-12-31'), 123);
+  assert.equal(costSoFar({ ...c, endsOn: '2024-07-31' }, '2026-12-31'), 36); // not after it ended
+  for (const none of [{ since: null }, { since: '2027-05-01' }, { direction: 'income' as const }, { kind: 'loan' as const }]) assert.equal(costSoFar({ ...c, ...none }, '2026-12-31'), 0);
+  assert.equal(facts({ company: '', amount: 0, memberIds: [] } as unknown as Contract, []), '');
 });

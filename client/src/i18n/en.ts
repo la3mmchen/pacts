@@ -78,7 +78,7 @@ export const en = {
     monthlyFrom: (amount: string, year: string) => `About ${amount} a month from ${year}.`,
     onceIn: (amount: string, year: string) => `About ${amount} in ${year}.`,
     estimate: (name: string, amount: string) => `${name}. This is an estimate.${guaranteed(amount)}`,
-    facts: (company: string, cost: string, names: string) => `${[company, cost].filter(Boolean).join(', ')}.${names && ` For ${names}.`}`,
+    facts: (company: string, cost: string, names: string) => `${[[company, cost].filter(Boolean).join(', '), names && `For ${names}`].filter(Boolean).map((part) => `${part}.`).join(' ')}`,
   },
   when: {
     ends: (date: string) => `ends ${date}`, cancelled: 'cancelled', until: (date: string) => `until ${date}`, in: (year: string) => `in ${year}`, from: (year: string) => `from ${year}`,
@@ -103,8 +103,11 @@ export const en = {
     termOver: (date: string) => `The term ended on ${date}. Please add how it goes on.`,
     willAsk: (date: string) => `Nothing to do. You can cancel until ${date}.`,
     silent: (by: string, ends: string) => `It just runs. If you cancel by ${by}, it ends on ${ends}.`,
-    borrowed: (amount: string, year: string) => `${amount} in ${year}`,
-    facts: { with: 'With', payIn: 'You pay in', cost: 'Cost', thats: 'That’s', for: 'For', category: 'Filed under', number: 'Number', borrowed: 'Borrowed', rate: 'Interest rate', starts: 'Starts', since: 'Since', contact: 'Contact', email: 'Email', phone: 'Phone', website: 'Website', address: 'Address' },
+    addDate: 'Add a date',
+    for: (names: string) => `for ${names}`,
+    soFar: (amount: string, since: string) => `About ${amount} since ${since}.`, since: (date: string) => `Since ${date}.`,
+    loan: (amount: string, year: string, rate: string) => `${amount} borrowed in ${year}, at ${rate} interest.`,
+    website: 'Website', email: 'Email', call: (phone: string) => `Call ${phone}`, number: 'Number', copy: 'Copy',
     change: 'Change details', stopAsking: 'Stop asking, let it run', askMe: 'Ask me before it renews', notSure: 'Not sure I’m keeping this', undoCancel: 'Undo cancellation',
     notes: 'Notes', oldApp: 'From the old app',
     /** Lines the import wrote into the notes. Everything else is shown as it is. */

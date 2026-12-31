@@ -31,6 +31,13 @@ export function costOf(member: Member, contracts: Contract[], members: Member[])
   const sum = own.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
   return [own.length && t.household.own(own.length, member.kind === 'person' ? member.name : '', sum ? euro(sum) : ''), shared && t.household.shared(shared)].filter(Boolean).join(' ');
 }
+/** Roughly what a contract has cost so far. Older prices are not known, so today's price counts for all months. */
+export function costSoFar(c: Contract, today: string): number {
+  if (!c.since || c.kind !== 'running' || c.direction !== 'expense') return 0;
+  const end = c.endsOn && c.endsOn < today ? c.endsOn : today;
+  const months = (Number(year(end)) - Number(year(c.since))) * 12 + Number(end.slice(5, 7)) - Number(c.since.slice(5, 7));
+  return Math.max(0, months) * c.monthly;
+}
 export function facts(c: Contract, members: Member[]) {
   const names = membersOf(c, members).map((m) => m.name);
   return t.messages.facts(c.company, c.amount ? cost(c) : '', list(names));

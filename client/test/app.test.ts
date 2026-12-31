@@ -288,7 +288,7 @@ test('contact details become links', async () => {
   await page.type('Website', 'example.com');
   await page.click('Save');
   await page.see('May 2020');
-  const links = () => [...page.d.querySelectorAll('.facts a')].map((a: any) => a.getAttribute('href'));
+  const links = () => [...page.d.querySelectorAll('.reach a')].map((a: any) => a.getAttribute('href'));
   assert.deepEqual(links(), ['mailto:service@example.com', 'https://example.com/']);
   await page.click('Cancel it');
   await page.until(() => page.d.querySelector('a[href^="mailto:service@example.com?subject=K%C3%BCndigung"]'), 'Expected to open the letter as an email');
@@ -304,6 +304,9 @@ test('keeping a contract stops the questions about its date', async () => {
   await page.see('Add when you can cancel');
   assert.equal(page.d.querySelector('.notes').textContent, 'Green power');
   assert.equal(page.d.querySelector('.old-notes dl').textContent, 'Meter4711');
+  await page.click('Add a date');
+  await page.see('Current term ends on');
+  await page.click('Back', '.panel');
   await page.click('I’m keeping this');
   await page.see('You’re keeping this. It just runs.');
   await page.click('Not sure I’m keeping this');

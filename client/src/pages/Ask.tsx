@@ -1,11 +1,10 @@
-import { type FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { cost, shortDate } from '../copy.ts';
-import { type Draft, toDraft, toInput } from '../draft.ts';
-import { KindFields } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
+import { TermsForm } from '../TermsForm.tsx';
 
 /** One place to choose which contracts ask before they renew, and to add the dates that are missing for it. */
 export function Ask() {
@@ -52,35 +51,7 @@ function Missing({ contract }: { contract: Contract }) {
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary className="row small"><span>{contract.name}{contract.remind && <small>{t.ask.onceDated}</small>}</span>{contract.amount > 0 && <span className="muted">{cost(contract)}</span>}</summary>
-      {open && <TermsForm contract={contract} />}
+      {open && <TermsForm contract={contract}><Link className="link" to={`/contracts/${contract.id}`}>{t.seeContract}</Link></TermsForm>}
     </details>
-  );
-}
-
-function TermsForm({ contract }: { contract: Contract }) {
-  const { today, change } = useHousehold();
-  const [draft, setDraft] = useState<Draft>(() => {
-    const known = toDraft(contract);
-    // Whoever adds a date here most likely wants to be asked.
-    return { ...known, cancel: known.cancel === 'unknown' ? 'term' : known.cancel, remind: true };
-  });
-  const [problem, setProblem] = useState('');
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    try {
-      setProblem('');
-      const { terms, remind } = toInput(draft, today, contract);
-      if (draft.cancel === 'term' && !draft.noticeValue.trim()) throw new Error(t.ask.needNotice);
-      await change('PATCH', `/contracts/${contract.id}`, { terms, remind, keep: false });
-    } catch (error) {
-      setProblem((error as Error).message);
-    }
-  };
-  return (
-    <form className="form terms" onSubmit={save}>
-      <KindFields draft={draft} set={(part) => setDraft((d) => ({ ...d, ...part }))} />
-      {problem && <p role="alert" className="problem">{problem}</p>}
-      <div className="answers"><button className="solid">{t.save}</button><button type="button" className="link" onClick={() => change('PATCH', `/contracts/${contract.id}`, { keep: true, remind: false })}>{t.keeping}</button><Link className="link" to={`/contracts/${contract.id}`}>{t.seeContract}</Link></div>
-    </form>
   );
 }
