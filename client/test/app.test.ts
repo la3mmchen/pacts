@@ -261,4 +261,21 @@ test('choosing which contracts ask first', async () => {
   for (const c of before) db.prepare('UPDATE contracts SET remind = ?, terms = ? WHERE id = ?').run(c.remind, c.terms, c.id);
 });
 
+test('contact details become links', async () => {
+  const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Gas heating'").get() as { id: number };
+  const page = open(`/contracts/${id}/edit`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.type('Since', '2020-05-01');
+  await page.type('Email', 'service@example.com');
+  await page.type('Website', 'example.com');
+  await page.click('Save');
+  await page.see('May 2020');
+  const links = () => [...page.d.querySelectorAll('.facts a')].map((a: any) => a.getAttribute('href'));
+  assert.deepEqual(links(), ['mailto:service@example.com', 'https://example.com/']);
+  await page.click('Cancel it');
+  await page.until(() => page.d.querySelector('a[href^="mailto:service@example.com?subject=K%C3%BCndigung"]'), 'Expected to open the letter as an email');
+});
+
 test('none of this caused an error in the console', () => assert.deepEqual(errors, []));

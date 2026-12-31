@@ -65,6 +65,7 @@ export const MIGRATIONS = [
   'ALTER TABLE contracts ADD COLUMN remind INTEGER NOT NULL DEFAULT 0',
   // Where an imported contract came from, so importing twice does not make doubles.
   'ALTER TABLE contracts ADD COLUMN source_id TEXT; CREATE UNIQUE INDEX contracts_by_source ON contracts(source_id);',
+  "ALTER TABLE contracts ADD COLUMN contact TEXT NOT NULL DEFAULT '{}'; ALTER TABLE contracts ADD COLUMN since TEXT;",
 ];
 
 export type Db = DatabaseSync;

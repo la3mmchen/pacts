@@ -79,7 +79,9 @@ The import reads a backup file of the older [contracts](https://github.com/la3mm
 You can repeat it: contracts that are already in Pacts are skipped, never overwritten. On a server, pipe the file in:
 `docker-compose -f docker-compose.prod.yml exec -T api node src/import-contracts.ts --write < contracts-backup.json`
 
-Pacts has no fields for contact details, tags, custom fields and Paperless links, so they end up in the notes. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
+**Fill in what is missing:** add `FILL=yes` (or `--fill`) to complete contracts that were imported before, for example after confirming cancellation terms in contracts. It only fills in empty contact details, start dates and cancellation terms, and asks first about contracts marked "could be optimized" there. What someone entered in Pacts stays, and no contracts are added.
+
+Pacts has no fields for tags, custom fields and Paperless links, so they end up in the notes. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
 
 ## Backup
 

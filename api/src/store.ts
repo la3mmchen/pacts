@@ -9,7 +9,7 @@ export interface Member {
   access: 'login' | 'invited' | 'none';
 }
 
-const COLUMNS = ['kind', 'name', 'company', 'reference', 'category', 'amount', 'frequency', 'direction', 'notes', 'remind', 'terms', 'loan', 'saving'] as const;
+const COLUMNS = ['kind', 'name', 'company', 'reference', 'category', 'amount', 'frequency', 'direction', 'notes', 'remind', 'terms', 'loan', 'saving', 'contact', 'since'] as const;
 const values = (input: ContractInput) =>
   COLUMNS.map((column) => {
     const value = input[column];
@@ -23,6 +23,7 @@ const toContract = (row: Row): Contract => ({
   id: row.id, kind: row.kind, name: row.name, company: row.company, reference: row.reference, category: row.category,
   amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
   loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving),
+  contact: JSON.parse(row.contact), since: row.since,
   status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids),
 });
 const toDecision = (row: Row): Decision => ({

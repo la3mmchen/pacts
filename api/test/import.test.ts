@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openDb } from '../src/db.ts';
-import { importContracts } from '../src/import-contracts.ts';
+import { fillIn, importContracts } from '../src/import-contracts.ts';
+import { eventsOf, viewOf } from '../src/overview.ts';
 import { createStore } from '../src/store.ts';
 
 const base = { contactInfo: {}, startDate: '2024-01-01', endDate: null, currency: 'EUR', frequency: 'monthly', status: 'active', category: 'other', tags: [], notes: '' };
@@ -45,7 +46,10 @@ test('contracts arrive with everything Pacts can hold', () => {
   assert.deepEqual([car.amount, car.frequency, car.category, car.reference, car.remind], [738, 'yearly', 'Insurance', 'V-99', false]);
   assert.deepEqual(car.terms, { termEnd: '2027-12-31', noticeValue: 1, noticeUnit: 'months', renewalMonths: 12 });
   assert.deepEqual(people('Kfz'), ['Lena', 'Tom']);
-  for (const part of ['Mine', 'KFZ-1', 'a@example.com', 'B-XY 1', 'Belongs with: Card', 'Paperless documents: 12']) assert.ok(car.notes.includes(part), part);
+  for (const part of ['Mine', 'KFZ-1', 'B-XY 1', 'Belongs with: Card', 'Paperless documents: 12']) assert.ok(car.notes.includes(part), part);
+
+  assert.deepEqual([car.contact, car.since], [{ email: 'a@example.com' }, '2024-01-01']);
+  assert.doesNotMatch(car.notes, /a@example\.com|Since/); // not twice
 
   assert.equal(get('Card').amount, 0); // never passes off dollars as euros
   assert.match(get('Card').notes, /20 USD/);
@@ -84,4 +88,48 @@ test('an ended contract can be brought back', () => {
   const { id } = store.contracts().find((c) => c.name === 'Old gym')!;
   store.undo(id);
   assert.equal(store.contract(id).status, 'active');
+});
+
+test('filling in only adds what is empty', () => {
+  const { db, store } = setUp();
+  importContracts(db, backup(), true);
+  // Like an import by the first version, which had no place for these
+  db.exec("UPDATE contracts SET contact = '{}', since = NULL");
+  const get = (name: string) => store.contracts().find((c) => c.name === name)!;
+  store.updateContract(get('Kfz').id, { ...get('Kfz'), contact: { email: 'mine@example.com' }, terms: { termEnd: '2028-06-30', noticeValue: 2, noticeUnit: 'months' } });
+  store.updateContract(get('Solar').id, { ...get('Solar'), terms: { termEnd: '2029-01-31' } });
+
+  const now: any = backup(); // meanwhile, more was confirmed in the old app
+  now.contracts[0].contactInfo = { email: 'a@example.com', phone: '123' };
+  Object.assign(now.contracts[1], { terms: { termEnd: '2027-09-30', noticeValue: 3, noticeUnit: 'months', renewalMonths: 12 }, optimizable: true });
+  now.contracts[4].terms = { termEnd: '2027-05-31', noticeValue: 1, noticeUnit: 'months' };
+  now.contracts.push({ ...base, id: 'new', contractId: 'NEW', name: 'New one' });
+
+  const before = store.contracts();
+  const trial = fillIn(db, now, false);
+  assert.deepEqual(store.contracts(), before);
+  assert.deepEqual(fillIn(db, now, true), trial);
+  assert.equal(trial.notHere, 1);
+  assert.equal(store.contracts().length, before.length);
+
+  assert.deepEqual(get('Kfz').contact, { email: 'mine@example.com', phone: '123' });
+  assert.deepEqual(get('Kfz').terms, { termEnd: '2028-06-30', noticeValue: 2, noticeUnit: 'months' });
+  assert.equal(get('Kfz').since, '2024-01-01');
+  assert.deepEqual([get('Card').terms.termEnd, get('Card').terms.noticeValue, get('Card').remind], ['2027-09-30', 3, true]);
+  assert.deepEqual(get('Solar').terms, { termEnd: '2029-01-31', noticeValue: 1, noticeUnit: 'months' }); // the date entered here stays
+  assert.equal(get('Old gym').status, 'cancelled');
+  assert.deepEqual(get('Kfz').memberIds, before.find((c) => c.name === 'Kfz')!.memberIds);
+  assert.equal(fillIn(db, now, true).filled.length, 0);
+});
+
+test('a confirmed term replaces the end date of the first import, and a plain end date is on the timeline', () => {
+  const { db, store } = setUp();
+  const old: any = { contracts: [{ ...base, id: 'x', contractId: 'X', name: 'Lease', company: '', amount: 5, endDate: '2028-01-31' }] };
+  importContracts(db, old, true);
+  const events = () => { const views = store.contracts().map((c) => viewOf(c, '2027-03-02')); return eventsOf(views, [], [], '2027-03-02'); };
+  assert.deepEqual(events(), [{ date: '2028-01-31', contractId: 1, type: 'ends' }]);
+  old.contracts[0].terms = { termEnd: '2028-03-31', noticeValue: 1, noticeUnit: 'months' };
+  fillIn(db, old, true);
+  assert.equal(store.contract(1).terms.termEnd, '2028-03-31');
+  assert.deepEqual(events(), []); // it can be cancelled now, so it is silent like the others
 });

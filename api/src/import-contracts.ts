@@ -1,5 +1,6 @@
 // Brings over contracts from the older "contracts" app. Reads its JSON backup, never the app itself.
-//   node src/import-contracts.ts [--write] [file.json] [--everyone=Name,Name]
+//   node src/import-contracts.ts [--write] [--fill] [file.json] [--everyone=Name,Name]
+// --fill adds nothing new, but fills in empty details of contracts that were imported before.
 // Without a file it reads from standard input. Without --write it only shows what would happen.
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
@@ -17,7 +18,7 @@ const oldSchema = z.object({
   tags: texts, needs: texts, coveredPersons: texts, connections: texts,
   attachments: z.array(z.object({ name: text })).nullish(), documents: z.array(z.object({ documentId: z.number() })).nullish(),
   documentLink: text, paperlessTag: text, direction: text, draft: z.boolean().nullish(), needsMoreInfo: z.boolean().nullish(),
-  terms: z.record(z.string(), z.unknown()).nullish(),
+  terms: z.record(z.string(), z.unknown()).nullish(), optimizable: z.boolean().nullish(),
 });
 type Old = z.infer<typeof oldSchema>;
 type Category = (typeof CATEGORIES)[number];
@@ -33,6 +34,7 @@ const FREQUENCIES = ['weekly', 'bi-weekly', 'monthly', 'quarterly', 'yearly', 'o
 const ENDED = ['expired', 'cancelled', 'terminated', 'closed'];
 const EVERYONE = ['family', 'familie', 'everyone', 'alle', 'household', 'haushalt'];
 const LOAN = /kredit|darlehen|finanzierung|loan|mortgage|hypothek/i;
+const CONTACT = { contactPerson: 'person', email: 'email', phone: 'phone', website: 'website', address: 'address' } as const;
 const NAME_LENGTH = 80;
 const NOTES_LENGTH = 5000;
 
@@ -45,6 +47,7 @@ interface Plan {
   everyone: boolean;
   ended: boolean;
   endsOn: string | null;
+  endDate?: string;
   check: string[]; // what someone should look at afterwards
 }
 
@@ -61,7 +64,8 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
   const parsed = termsSchema.safeParse(old.terms ?? {});
   if (!parsed.success) check.push('cancellation terms could not be read');
   const terms = parsed.success ? parsed.data : {};
-  if (!terms.termEnd && !ended && date(old.endDate)) terms.termEnd = date(old.endDate);
+  const endDate = date(old.endDate);
+  if (!terms.termEnd && !ended && endDate) terms.termEnd = endDate;
   if (!ended && !(terms.noticeTo || (terms.termEnd && terms.noticeValue !== undefined && terms.noticeUnit))) check.push('does not say when it can be cancelled');
   if (old.draft) check.push('was a draft');
   if (old.needsMoreInfo) check.push('was marked "needs more info"');
@@ -71,13 +75,21 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
   const name = old.name || old.company || old.contractId || 'Without a name';
   const lines = (values: Record<string, unknown> | null | undefined) =>
     Object.entries(values ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== '').map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`);
+  const contact: ContractInput['contact'] = {};
+  const otherContact = { ...old.contactInfo };
+  for (const [from, to] of Object.entries(CONTACT)) {
+    const value = otherContact[from];
+    if (typeof value !== 'string' || value.trim().length > 300) continue; // stays in the notes
+    if (value.trim()) contact[to] = value.trim();
+    delete otherContact[from];
+  }
   const more = [
     name.length > NAME_LENGTH && `Full name: ${name}`,
     old.description,
     old.reference && old.contractId && `Contract ID: ${old.contractId}`,
-    date(old.startDate) && `Since: ${date(old.startDate)}`,
+    !ended && endDate && terms.termEnd !== endDate && `End date: ${endDate}`,
     !euro && `Cost: ${old.amount ?? '?'} ${old.currency} (${old.frequency})`,
-    ...lines(old.contactInfo),
+    ...lines(otherContact),
     ...lines(old.customFields),
     old.tags.length > 0 && `Tags: ${old.tags.join(', ')}`,
     old.connections.length > 0 && `Belongs with: ${old.connections.map((id) => names.get(id) ?? id).join(', ')}`,
@@ -93,15 +105,17 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
 
   const mentioned = [old.familyMember, ...old.coveredPersons].flatMap((value) => value.split(/[,;&/]/)).map((value) => value.trim().slice(0, 60)).filter(Boolean);
   const isEveryone = (value: string) => everyone.includes(value.toLowerCase());
+  const kind = old.needs.includes('retirement') ? 'saving' : 'running';
   const { memberIds: _, ...input } = newContractSchema.parse({
     // Only a confirmed need says for sure that something is for retirement.
-    kind: old.needs.includes('retirement') ? 'saving' : 'running',
+    kind,
     name: name.slice(0, NAME_LENGTH), company: old.company.slice(0, 120), reference: (old.reference || old.contractId).slice(0, 80),
     category: old.needs.map((need) => BY_NEED[need]).find(Boolean) ?? BY_CATEGORY[old.category] ?? 'Other',
-    amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: old.direction === 'income' ? 'income' : 'expense', notes, terms,
+    amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: old.direction === 'income' ? 'income' : 'expense', notes, terms, contact, since: date(old.startDate) ?? null,
+    remind: kind === 'running' && !ended && Boolean(old.optimizable), // what could be better is worth a question
   });
   return {
-    sourceId: `contracts:${old.id || old.contractId}`, input, check, ended, endsOn: ended ? (date(old.endDate) ?? null) : null,
+    sourceId: `contracts:${old.id || old.contractId}`, input, check, ended, endDate, endsOn: ended ? (endDate ?? null) : null,
     people: mentioned.filter((value) => !isEveryone(value)), everyone: mentioned.some(isEveryone),
   };
 }
@@ -114,8 +128,7 @@ export interface Report {
   check: { name: string; what: string[] }[];
 }
 
-/** Adds what is not there yet, all or nothing. Existing contracts are never touched. */
-export function importContracts(db: Db, data: unknown, write: boolean, everyoneNames: string[] = []): Report {
+function plansOf(data: unknown, everyoneNames: string[] = []): Plan[] {
   const list = z.union([z.array(z.unknown()), z.object({ contracts: z.array(z.unknown()) }).transform((d) => d.contracts)], 'This is not a backup of the contracts app').parse(data);
   const contracts = list.map((entry, i) => {
     const result = oldSchema.safeParse(entry);
@@ -125,12 +138,17 @@ export function importContracts(db: Db, data: unknown, write: boolean, everyoneN
   });
   const names = new Map(contracts.map((c) => [c.contractId, c.name]));
   const everyone = [...EVERYONE, ...everyoneNames.map((name) => name.trim().toLowerCase())];
-  const store = createStore(db);
-  const known = (sourceId: string) => db.prepare('SELECT 1 FROM contracts WHERE source_id = ?').get(sourceId);
   const plans = contracts.map((c) => planOf(c, names, everyone));
   const doubles = plans.length - new Set(plans.map((p) => p.sourceId)).size;
   if (doubles) throw new Error(`${doubles} contracts share an ID with another one. Nothing was imported.`);
+  return plans;
+}
 
+/** Adds what is not there yet, all or nothing. Existing contracts are never touched. */
+export function importContracts(db: Db, data: unknown, write: boolean, everyoneNames: string[] = []): Report {
+  const plans = plansOf(data, everyoneNames);
+  const store = createStore(db);
+  const known = (sourceId: string) => db.prepare('SELECT 1 FROM contracts WHERE source_id = ?').get(sourceId);
   const fresh = plans.filter((p) => !known(p.sourceId));
   const key = (name: string) => name.toLowerCase();
   const members = new Map(store.members().map((m) => [key(m.name), m]));
@@ -156,10 +174,62 @@ export function importContracts(db: Db, data: unknown, write: boolean, everyoneN
   };
 }
 
+export interface FillReport {
+  filled: { name: string; what: string[] }[];
+  complete: number;
+  notHere: number;
+}
+
+/** Fills in empty details of contracts that were imported before, all or nothing. Never replaces what someone entered here. */
+export function fillIn(db: Db, data: unknown, write: boolean): FillReport {
+  const store = createStore(db);
+  const report: FillReport = { filled: [], complete: 0, notHere: 0 };
+  const plans = plansOf(data);
+  transaction(db, () => {
+    for (const { sourceId, input, endDate } of plans) {
+      const row = db.prepare('SELECT id FROM contracts WHERE source_id = ?').get(sourceId) as { id: number } | undefined;
+      if (!row) {
+        report.notHere++;
+        continue;
+      }
+      const c = store.contract(row.id);
+      const what: string[] = [];
+      const contact = { ...input.contact, ...c.contact };
+      if (Object.keys(contact).length > Object.keys(c.contact).length) what.push('contact details');
+      const since = c.since ?? (c.kind === 'loan' ? null : input.since);
+      if (since !== c.since) what.push('start date');
+
+      let { terms, remind } = c;
+      // Terms belong together, so they are left alone as soon as someone has said how to cancel.
+      if (c.kind === 'running' && c.status === 'active' && terms.noticeValue === undefined && !terms.noticeTo) {
+        // An end date from the first import may be replaced by the confirmed one, but not a date entered here.
+        const own = terms.termEnd !== endDate ? terms.termEnd : undefined;
+        const next = { ...input.terms, termEnd: own ?? input.terms.termEnd ?? terms.termEnd, renewalMonths: terms.renewalMonths ?? input.terms.renewalMonths };
+        if ((['termEnd', 'noticeValue', 'noticeTo', 'renewalMonths'] as const).some((k) => next[k] !== terms[k])) {
+          terms = next;
+          what.push('cancellation terms');
+        }
+        if (!remind && input.remind) {
+          remind = true;
+          what.push('ask first');
+        }
+      }
+      if (!what.length) {
+        report.complete++;
+        continue;
+      }
+      report.filled.push({ name: c.name, what });
+      if (write) store.updateContract(c.id, { ...c, contact, since, terms, remind });
+    }
+  });
+  return report;
+}
+
 if (import.meta.main) {
   try {
     const args = process.argv.slice(2);
     const write = args.includes('--write');
+    const fill = args.includes('--fill');
     const everyone = args.find((a) => a.startsWith('--everyone='))?.slice('--everyone='.length).split(',') ?? [];
     const file = args.find((a) => !a.startsWith('--'));
     const input = readFileSync(file ?? 0, 'utf8');
@@ -167,14 +237,23 @@ if (import.meta.main) {
     const data = JSON.parse(input);
     const folder = process.env.DATA_DIR ?? '../data';
     const db = openDb(folder);
-    importContracts(db, data, false, everyone); // finds problems before anything is written
+    // Finds problems before anything is written
+    if (fill) fillIn(db, data, false);
+    else importContracts(db, data, false, everyone);
     if (write) console.log(`Backup written to ${backup(db, folder)}`);
-    const report = importContracts(db, data, write, everyone);
+    if (fill) {
+      const { filled, complete, notHere } = fillIn(db, data, write);
+      console.log(`${write ? 'Filled in' : 'Would fill in'} details of ${filled.length} contracts. ${complete} have nothing to fill in, ${notHere} are not in Pacts.`);
+      for (const what of ['contact details', 'start date', 'cancellation terms', 'ask first']) console.log(`  ${what}: ${filled.filter((f) => f.what.includes(what)).length}`);
+      if (filled.length) console.log(`\n${filled.map((f) => `- ${f.name}: ${f.what.join(', ')}`).join('\n')}`);
+    } else {
+      const report = importContracts(db, data, write, everyone);
+      console.log(`${write ? 'Imported' : 'Would import'} ${report.added} contracts (${report.ended} of them already ended), skipped ${report.skipped} that are already here.`);
+      if (report.newPeople.length) console.log(`New people: ${report.newPeople.join(', ')}`);
+      if (report.check.length) console.log(`\nWorth a look:\n${report.check.map((c) => `- ${c.name}: ${c.what.join('; ')}`).join('\n')}`);
+    }
     db.close();
-    console.log(`${write ? 'Imported' : 'Would import'} ${report.added} contracts (${report.ended} of them already ended), skipped ${report.skipped} that are already here.`);
-    if (report.newPeople.length) console.log(`New people: ${report.newPeople.join(', ')}`);
-    if (report.check.length) console.log(`\nWorth a look:\n${report.check.map((c) => `- ${c.name}: ${c.what.join('; ')}`).join('\n')}`);
-    if (!write) console.log('\nNothing was changed. Add --write (or WRITE=yes with task) to import.');
+    if (!write) console.log('\nNothing was changed. Add --write (or WRITE=yes with task) to do it.');
   } catch (error) {
     console.error(error instanceof SyntaxError ? 'This file is not valid JSON.' : error instanceof z.ZodError ? error.issues[0].message : (error as Error).message);
     process.exit(1);

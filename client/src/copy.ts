@@ -55,7 +55,7 @@ export function taskMessage(task: Task, c: Contract, today: string): Message {
 export function eventLine(event: Event, c: Contract): string {
   switch (event.type) {
     case 'deadline': return `${c.name}: keep or cancel`;
-    case 'ends': return `${c.name} ends`;
+    case 'ends': return c.status === 'cancelled' ? `${c.name} ends` : `${c.name}: term ends`;
     case 'rate': return `${c.name} needs a new rate`;
     case 'payoff': return `${c.name} paid off`;
     case 'payout': return c.saving?.payoutType === 'once' ? `${c.name} pays out` : `${c.name} starts`;
@@ -65,7 +65,9 @@ export function eventMessage(event: Event, c: Contract, today: string): Message 
   const when = year(event.date);
   switch (event.type) {
     case 'deadline': return { title: `${c.name}. Keep it?`, text: `Decide by ${shortDate(event.date, today)}${otherwise(c)}. We’ll ask you a month before.` };
-    case 'ends': return { title: `${c.name} ends.`, text: `It’s cancelled and runs until ${shortDate(event.date, today)}.` };
+    case 'ends': return c.status === 'cancelled'
+      ? { title: `${c.name} ends.`, text: `It’s cancelled and runs until ${shortDate(event.date, today)}.` }
+      : { title: `${c.name}. Term ends.`, text: `It runs until ${shortDate(event.date, today)}. Add the notice period, and Pacts can ask you in time.` };
     case 'rate': return {
       title: `New rate in ${when}.`,
       text: `The fixed rate of your ${c.name} ends in ${monthYear(event.date)}, with about ${roundEuro(c.leftAtFixedUntil ?? 0)} left. We’ll remind you a year before.`,
@@ -89,7 +91,19 @@ export function when(c: Contract, today: string): string {
   if (c.status === 'cancelled') return c.endsOn ? `ends ${shortDate(c.endsOn, today)}` : 'cancelled';
   if (c.kind === 'loan') return c.payoff ? `until ${year(c.payoff)}` : '';
   if (c.kind === 'saving') return c.saving?.payoutDate ? `${c.saving.payoutType === 'once' ? 'in' : 'from'} ${year(c.saving.payoutDate)}` : '';
-  if (!c.deadline) return '';
+  if (!c.deadline) return c.terms.termEnd && c.terms.termEnd >= today ? `until ${shortDate(c.terms.termEnd, today)}` : '';
   if (c.deadline.overdue) return 'check end date';
   return c.deadline.anyTime ? 'any time' : `by ${shortDate(c.deadline.cancelBy!, today)}`;
 }
+
+/** Only real web addresses become links. */
+export function webLink(website: string): string | null {
+  try {
+    const url = new URL(/^https?:\/\//i.test(website) ? website : `https://${website}`);
+    return url.hostname.includes('.') ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+export const mailLink = (email: string, subject = '', body = ''): string | null =>
+  !/^[^\s@?&]+@[^\s@?&]+$/.test(email) ? null : `mailto:${email}${subject && `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll('\n', '\r\n'))}`}`;

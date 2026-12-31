@@ -35,6 +35,15 @@ export const savingSchema = z.object({
   paidInDate: date.optional(), // ... on this day
 });
 
+/** How to reach the company. */
+export const contactSchema = z.object({
+  person: text(300).optional(),
+  email: text(300).optional(),
+  phone: text(300).optional(),
+  website: text(300).optional(),
+  address: text(300).optional(),
+});
+
 export const contractSchema = z.object({
   kind: z.enum(['running', 'loan', 'saving']),
   name: text(80).min(1),
@@ -45,6 +54,8 @@ export const contractSchema = z.object({
   frequency: z.enum(['weekly', 'bi-weekly', 'monthly', 'quarterly', 'yearly', 'one-time']),
   direction: z.enum(['expense', 'income']),
   notes: text(5000),
+  contact: contactSchema,
+  since: date.nullable(), // when it started
   remind: z.boolean(), // ask before it renews; otherwise it just runs
   terms: termsSchema,
   loan: loanSchema.nullable(),
@@ -52,7 +63,7 @@ export const contractSchema = z.object({
   memberIds: z.array(z.number().int()).max(100),
 });
 const DEFAULTS = {
-  company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '',
+  company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '', contact: {}, since: null,
   remind: false, terms: {}, loan: null, saving: null, memberIds: [],
 };
 export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);

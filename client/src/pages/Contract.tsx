@@ -1,6 +1,7 @@
+import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
-import { cost, euro, eventMessage, list, membersOf, monthYear, roundEuro, savingMessage, shortDate, year } from '../copy.ts';
+import { cost, euro, eventMessage, list, mailLink, membersOf, monthYear, roundEuro, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { TaskView } from '../TaskView.tsx';
 import type { Contract } from '../types.ts';
@@ -13,6 +14,7 @@ function headline(c: Contract, today: string) {
     return c.payoff ? { title: `Paid off in ${year(c.payoff)}.`, text: `${c.name}, if the rate stays the same.` } : { title: c.name, text: 'At this payment it never gets paid off. Please check the details.' };
   }
   const d = c.deadline;
+  if (!d && c.terms.termEnd && c.terms.termEnd >= today) return { title: c.name, text: `It runs until ${shortDate(c.terms.termEnd, today)}. Add the notice period, and Pacts can ask you in time.` };
   if (!d) return { title: c.name, text: 'Add when you can cancel, and Pacts reminds you in time.' };
   if (d.overdue) return { title: c.name, text: `The term ended on ${shortDate(d.endsOn!, today)}. Please add how it goes on.` };
   return { title: c.name, text: d.anyTime ? 'You can cancel any time.' : c.remind ? `Nothing to do. You can cancel until ${shortDate(d.cancelBy!, today)}.` : `It just runs. If you cancel by ${shortDate(d.cancelBy!, today)}, it ends on ${shortDate(d.endsOn!, today)}.` };
@@ -27,7 +29,10 @@ export function ContractPage() {
   const { title, text } = headline(c, today);
   const names = membersOf(c, members).map((m) => m.name);
 
-  const facts: [string, string | false | null | undefined][] = [
+  const { person, email, phone, website, address } = c.contact;
+  const linked = (value: string | undefined, href: string | null | undefined) => (value && href ? <a href={href}>{value}</a> : value);
+
+  const facts: [string, ReactNode][] = [
     ['With', c.company],
     [c.kind === 'saving' ? 'You pay in' : 'Cost', c.amount > 0 && cost(c)],
     ['That’s', c.amount > 0 && c.frequency !== 'monthly' && c.frequency !== 'one-time' && `${euro(c.monthly)} a month`],
@@ -37,6 +42,12 @@ export function ContractPage() {
     ['Borrowed', c.loan && `${roundEuro(c.loan.principal)} in ${year(c.loan.start)}`],
     ['Interest rate', c.loan && `${c.loan.rate}%`],
     ['Starts', c.saving?.payoutDate && monthYear(c.saving.payoutDate)],
+    ['Since', !c.loan && c.since && monthYear(c.since)],
+    ['Contact', person],
+    ['Email', linked(email, email && mailLink(email))],
+    ['Phone', linked(phone, phone && `tel:${phone.replace(/[^+\d]/g, '')}`)],
+    ['Website', linked(website, website && webLink(website))],
+    ['Address', address],
     ['Notes', c.notes],
   ];
 

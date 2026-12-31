@@ -11,7 +11,7 @@ export function Ask() {
   const { contracts, tasks, today, change } = useHousehold();
   const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
   const dated = running.filter((c) => c.deadline?.cancelBy).sort((a, b) => a.deadline!.cancelBy!.localeCompare(b.deadline!.cancelBy!));
-  const missing = running.filter((c) => !c.deadline || c.deadline.overdue).sort((a, b) => b.monthly - a.monthly);
+  const missing = running.filter((c) => !c.deadline || c.deadline.overdue).sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);
   const anyTime = running.length - dated.length - missing.length;
   return (
     <main className="page">
@@ -47,7 +47,7 @@ function Missing({ contract }: { contract: Contract }) {
   const [open, setOpen] = useState(false);
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="row small"><span>{contract.name}</span>{contract.amount > 0 && <span className="muted">{cost(contract)}</span>}</summary>
+      <summary className="row small"><span>{contract.name}{contract.remind && <small>Asks you as soon as it has a date</small>}</span>{contract.amount > 0 && <span className="muted">{cost(contract)}</span>}</summary>
       {open && <TermsForm contract={contract} />}
     </details>
   );

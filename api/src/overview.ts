@@ -77,6 +77,8 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     const last = decisions.find((d) => d.contractId === c.id);
     const kept = last?.choice === 'keep' && last.deadline === c.deadline?.cancelBy;
     if (c.remind && !asked && !kept) add('deadline', c.deadline?.cancelBy);
+    // The end is known, but not how to cancel. Contracts that can be cancelled show the last day for that instead.
+    if (!asked && c.kind === 'running' && !c.deadline) add('ends', c.terms.termEnd);
     if (!asked) add('rate', c.rateEnd);
     add('payoff', c.payoff);
     add('payout', c.saving?.payoutDate);
@@ -90,7 +92,8 @@ const german = (date: string) => date.split('-').reverse().join('.');
 export function cancellationLetter(c: Contract, endsOn: string | null, sender: string, today: string): string {
   const reference = c.reference ? ` (Vertrags-/Kundennummer ${c.reference})` : '';
   const when = endsOn ? `fristgerecht zum ${german(endsOn)}, hilfsweise zum nächstmöglichen Zeitpunkt` : 'zum nächstmöglichen Zeitpunkt';
-  return `${c.company || '[Firma]'}
+  const address = c.contact.address ? `\n${c.contact.address.split(/\s*[,\n]\s*/).filter(Boolean).join('\n')}` : '';
+  return `${c.company || '[Firma]'}${address}
 
 ${german(today)}
 

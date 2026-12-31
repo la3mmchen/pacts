@@ -36,7 +36,7 @@ export function Now() {
 
   const next = events[0];
   const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active');
-  const nobodyAsks = running.length > 0 && !running.some((c) => c.remind);
+  const nobodyAsks = running.length > 0 && !running.some((c) => c.remind && c.deadline?.cancelBy);
   let body;
   if (shown.length === 1) body = milestone(shown[0]);
   else if (shown.length) {

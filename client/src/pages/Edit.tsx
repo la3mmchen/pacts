@@ -3,7 +3,9 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { type Draft, toDraft, toInput } from '../draft.ts';
 import { CategoryField, CostFields, Field, KindFields, MemberPicker, Select } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
-import type { Contract } from '../types.ts';
+import type { Contact, Contract } from '../types.ts';
+
+const CONTACT: [keyof Contact, string][] = [['person', 'Contact person'], ['email', 'Email'], ['phone', 'Phone'], ['website', 'Website'], ['address', 'Address']];
 
 export function Edit() {
   const { contracts } = useHousehold();
@@ -46,6 +48,9 @@ function Form({ contract }: { contract: Contract }) {
         <KindFields draft={draft} set={set} />
         <CategoryField draft={draft} set={set} />
         <Field label="Contract or customer number" value={draft.reference} onChange={(reference) => set({ reference })} />
+        {draft.kind !== 'loan' && <Field label="Since" type="date" value={draft.since} onChange={(since) => set({ since })} />}
+        <h2>How to reach them</h2>
+        {CONTACT.map(([key, label]) => <Field key={key} label={label} value={draft.contact[key] ?? ''} onChange={(value) => set({ contact: { ...draft.contact, [key]: value } })} autoComplete="off" />)}
         <div className="field"><label htmlFor="notes">Notes</label><textarea id="notes" rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} /></div>
         <div className="field"><h2>Who or what is it for?</h2><MemberPicker draft={draft} set={set} members={members} /></div>
         {problem && <p role="alert" className="problem">{problem}</p>}

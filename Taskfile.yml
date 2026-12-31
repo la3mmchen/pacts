@@ -82,11 +82,11 @@ tasks:
       - docker-compose exec -T api node src/reset-password.ts {{.CLI_ARGS}}
 
   import-contracts:
-    desc: "Import a JSON backup of the older contracts app: task import-contracts FILE=/full/path.json (only shows what would happen; add WRITE=yes to do it)"
+    desc: "Import a JSON backup of the older contracts app: task import-contracts FILE=/full/path.json (only shows what would happen; add WRITE=yes to do it, FILL=yes to only fill in empty details of contracts imported before)"
     requires:
       vars: [FILE]
     cmds:
-      - docker-compose exec -T api node src/import-contracts.ts {{if eq .WRITE "yes"}}--write{{end}} < "{{.FILE}}"
+      - docker-compose exec -T api node src/import-contracts.ts {{if eq .FILL "yes"}}--fill{{end}} {{if eq .WRITE "yes"}}--write{{end}} < "{{.FILE}}"
 
   install:
     desc: Install npm packages for local development

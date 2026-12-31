@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.ts';
-import { facts, taskMessage } from './copy.ts';
+import { facts, mailLink, taskMessage } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import type { Choice, Contract, Task } from './types.ts';
 
@@ -19,10 +19,12 @@ function Letter({ contract }: { contract: Contract }) {
   useEffect(() => {
     api<{ text: string }>('GET', `/contracts/${contract.id}/letter`).then((r) => setText(r.text), (e: Error) => setText(e.message));
   }, [contract.id]);
+  const email = contract.contact.email && text && mailLink(contract.contact.email, text.split('\n').find((line) => line.startsWith('Kündigung:')) ?? 'Kündigung', text);
   return (
     <>
       <textarea className="letter" aria-label="Your letter" value={text} onChange={(e) => setText(e.target.value)} rows={12} />
       <CopyButton text={text} label="Copy the letter" />
+      {email && <a className="link" href={email}>Open as email</a>}
     </>
   );
 }

@@ -115,6 +115,10 @@ test('contracts can be added, changed and deleted, and bad input is refused', as
   assert.equal((await call('PATCH', `/contracts/${made.body.id}`, { amount: 13 })).status, 200);
   const c = named(await state(), 'Magazine');
   assert.deepEqual([c.amount, c.memberIds, c.category], [13, [1], 'Other']);
+  assert.equal((await call('PATCH', `/contracts/${c.id}`, { company: 'Verlag', contact: { address: 'Hauptstr. 1, 10115 Berlin' }, since: '2020-05-01' })).status, 200);
+  assert.equal((await call('PATCH', `/contracts/${c.id}`, { amount: 14 })).status, 200); // leaves the rest alone
+  assert.deepEqual([named(await state(), 'Magazine').contact, named(await state(), 'Magazine').since], [{ address: 'Hauptstr. 1, 10115 Berlin' }, '2020-05-01']);
+  assert.match((await call('GET', `/contracts/${c.id}/letter`)).body.text, /^Verlag\nHauptstr\. 1\n10115 Berlin\n/);
   assert.equal((await call('PATCH', `/contracts/${c.id}`, { memberIds: [999] })).status, 400);
   assert.deepEqual(named(await state(), 'Magazine').memberIds, [1]);
   assert.equal((await call('PATCH', `/contracts/${c.id}`, { terms: { termEnd: '2027-02-30' } })).status, 400);

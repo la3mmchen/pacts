@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { mailLink, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import type { Contract, Terms } from '../src/types.ts';
 
@@ -21,10 +22,20 @@ test('a form becomes a contract', () => {
 });
 
 test('saving without changes keeps every value', () => {
+  const marked = { ...toInput({ ...emptyDraft('running'), name: 'Old' }, '2027-03-02'), remind: true, terms: { termEnd: '2027-06-30' }, since: '2020-01-01', contact: { email: 'a@example.com' } } as Contract;
+  const again = toInput(toDraft(marked), '2027-03-02', marked);
+  assert.deepEqual([again.remind, again.terms.noticeValue, again.since, again.contact], [true, undefined, '2020-01-01', { email: 'a@example.com' }]); // no made-up notice
   const all: Terms[] = [{}, { renewalMonths: 12 }, { termEnd: '2027-06-30' }, { noticeTo: 'any-time', termEnd: '2027-06-30' }, { noticeTo: 'quarter-end', noticeValue: 6, noticeUnit: 'weeks' }];
   for (const terms of all) {
     const c = { ...toInput({ ...emptyDraft('running'), name: 'Old' }, '2027-03-02'), amount: 83.333, terms } as Contract;
     const saved = JSON.parse(JSON.stringify(toInput(toDraft(c), '2027-03-02', c)));
     assert.deepEqual([saved.amount, { noticeUnit: 'months', ...saved.terms }], [83.333, { noticeUnit: 'months', ...terms }]); // a unit without a number means nothing
   }
+});
+
+test('only real addresses become links', () => {
+  assert.equal(webLink('example.com/help'), 'https://example.com/help');
+  for (const bad of ['javascript:alert(1)', 'not a site', 'data:text/html,x']) assert.equal(webLink(bad), null, bad);
+  assert.equal(mailLink('a@example.com', 'Kündigung: X & Y', 'a\nb'), 'mailto:a@example.com?subject=K%C3%BCndigung%3A%20X%20%26%20Y&body=a%0D%0Ab');
+  assert.equal(mailLink('a@example.com?bcc=x@example.com'), null);
 });

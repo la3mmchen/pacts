@@ -23,6 +23,13 @@ export interface Saving {
   paidIn?: number;
   paidInDate?: string;
 }
+export interface Contact {
+  person?: string;
+  email?: string;
+  phone?: string;
+  website?: string;
+  address?: string;
+}
 export interface ContractInput {
   kind: Kind;
   name: string;
@@ -32,6 +39,8 @@ export interface ContractInput {
   amount: number;
   frequency: Frequency;
   notes: string;
+  contact: Contact;
+  since: string | null;
   remind: boolean;
   terms: Terms;
   loan: Loan | null;
