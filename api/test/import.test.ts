@@ -46,8 +46,9 @@ test('contracts arrive with everything Pacts can hold', () => {
   assert.deepEqual([car.amount, car.frequency, car.category, car.reference, car.remind], [738, 'yearly', 'Insurance', 'V-99', false]);
   assert.deepEqual(car.terms, { termEnd: '2027-12-31', noticeValue: 1, noticeUnit: 'months', renewalMonths: 12 });
   assert.deepEqual(people('Kfz'), ['Lena', 'Tom']);
-  for (const part of ['Mine', 'KFZ-1', 'B-XY 1', 'Belongs with: Card', 'Paperless documents: 12']) assert.ok(car.notes.includes(part), part);
+  for (const part of ['Mine', 'KFZ-1', 'B-XY 1', 'Belongs with: Card']) assert.ok(car.notes.includes(part), part);
 
+  assert.deepEqual(store.documentIds(car.id), [12]);
   assert.deepEqual([car.contact, car.since], [{ email: 'a@example.com' }, '2024-01-01']);
   assert.doesNotMatch(car.notes, /a@example\.com|Since/); // not twice
 

@@ -1,5 +1,6 @@
 import { createApp } from './app.ts';
 import { openDb } from './db.ts';
+import { paperlessFromEnv } from './paperless.ts';
 
 const port = Number(process.env.PORT ?? 3011);
 const host = process.env.HOST ?? '127.0.0.1';
@@ -8,6 +9,7 @@ const app = createApp(db, {
   secureCookie: process.env.COOKIE_SECURE === 'true',
   proxyHops: Number(process.env.TRUST_PROXY_HOPS ?? 0),
   setupCode: process.env.SETUP_CODE?.trim(),
+  paperless: paperlessFromEnv(),
 });
 
 const server = app.listen(port, host, (error) => {

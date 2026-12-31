@@ -1,6 +1,7 @@
 // Clicks through the real app: the built client in a simulated page (jsdom), against the real API with its own data in memory.
 // Needs the packages of ../api as well ("task install").
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 // @ts-expect-error jsdom comes without types
@@ -8,6 +9,7 @@ import { JSDOM } from 'jsdom';
 import { build } from 'vite';
 import { createApp } from '../../api/src/app.ts';
 import { openDb } from '../../api/src/db.ts';
+import { createPaperless } from '../../api/src/paperless.ts';
 import { DEMO_PASSWORD, seed } from '../../api/src/seed.ts';
 
 const TODAY = '2027-03-02';
@@ -16,11 +18,22 @@ const errors: string[] = [];
 const windows: any[] = [];
 let code = '';
 let base = '';
+// Stands in for Paperless-ngx and knows two documents.
+const paperless = createServer((req, res) => {
+  const { pathname, searchParams } = new URL(req.url!, 'http://x');
+  const documents = [{ id: 7, title: 'Gas contract', created: '2024-05-01', correspondent: null, document_type: 3 }, { id: 8, title: 'Gas invoice', created: '2026-01-31', correspondent: null, document_type: null }];
+  const wanted = searchParams.get('id__in')?.split(',').map(Number);
+  const results = pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }]
+    : searchParams.get('query') === 'invoice*' ? [documents[1]] : documents.filter((d) => !wanted || wanted.includes(d.id));
+  res.setHeader('content-type', 'application/json').end(JSON.stringify({ next: null, results }));
+});
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
 before(async () => {
   await seed(db, TODAY);
-  server = createApp(db, { today: () => TODAY }).listen(0, '127.0.0.1');
+  await new Promise<void>((resolve) => paperless.listen(0, '127.0.0.1', resolve));
+  const url = `http://127.0.0.1:${(paperless.address() as AddressInfo).port}`;
+  server = createApp(db, { today: () => TODAY, paperless: createPaperless({ url, publicUrl: 'https://docs.example.com', token: 'x' }) }).listen(0, '127.0.0.1');
   await new Promise((resolve) => server.once('listening', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const result: any = await build({
@@ -32,6 +45,8 @@ before(async () => {
 after(() => {
   for (const w of windows) w.close();
   server.close();
+  paperless.close();
+  paperless.closeAllConnections();
   server.closeAllConnections();
 });
 
@@ -276,6 +291,28 @@ test('contact details become links', async () => {
   assert.deepEqual(links(), ['mailto:service@example.com', 'https://example.com/']);
   await page.click('Cancel it');
   await page.until(() => page.d.querySelector('a[href^="mailto:service@example.com?subject=K%C3%BCndigung"]'), 'Expected to open the letter as an email');
+});
+
+test('linking documents from Paperless', async () => {
+  const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Electricity'").get() as { id: number };
+  const page = open(`/contracts/${id}`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.click('Find documents');
+  await page.see('Gas contract');
+  await page.see('Gas invoice');
+  const button = (label: string) => page.d.querySelector(`button[aria-label="${label}"]`);
+  button('Add Gas contract').click();
+  await page.until(() => button('Remove Gas contract'), 'Expected the contract to be linked');
+  assert.equal(button('Add Gas contract'), null);
+  await page.type('Search in Paperless', 'invoice');
+  await page.click('Search');
+  await page.see('Found for “invoice”');
+  await page.until(() => button('Add Gas invoice'), 'Expected the invoice');
+  await page.click('Back');
+  await page.see('Contract, 1 May 2024');
+  assert.equal(page.d.querySelector('a[target="_blank"]').href, 'https://docs.example.com/documents/7/details');
 });
 
 test('none of this caused an error in the console', () => assert.deepEqual(errors, []));

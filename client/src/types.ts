@@ -81,8 +81,18 @@ export interface Event {
   contractId: number;
   type: 'deadline' | 'ends' | 'rate' | 'payoff' | 'payout';
 }
+export interface Doc {
+  id: number;
+  url: string;
+  title: string | null;
+  created: string | null;
+  type: string | null;
+  from: string | null;
+  state: 'ok' | 'missing' | 'unknown';
+}
 export interface State {
   today: string;
+  paperless: boolean;
   me: { id: number; memberId: number; name: string };
   members: Member[];
   contracts: Contract[];

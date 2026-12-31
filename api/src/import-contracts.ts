@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { backup } from './backup.ts';
 import { type Db, openDb, transaction } from './db.ts';
+import { paperlessFromEnv } from './paperless.ts';
 import { createStore } from './store.ts';
 import { type CATEGORIES, type ContractInput, newContractSchema, termsSchema } from './types.ts';
 
@@ -16,7 +17,7 @@ const oldSchema = z.object({
   amount: z.number().nullish(), currency: text, frequency: text, status: text, category: text, notes: text, familyMember: text,
   contactInfo: z.record(z.string(), z.unknown()).nullish(), customFields: z.record(z.string(), z.unknown()).nullish(),
   tags: texts, needs: texts, coveredPersons: texts, connections: texts,
-  attachments: z.array(z.object({ name: text })).nullish(), documents: z.array(z.object({ documentId: z.number() })).nullish(),
+  attachments: z.array(z.object({ name: text })).nullish(), documents: z.array(z.object({ documentId: z.number().int().positive() })).nullish(),
   documentLink: text, paperlessTag: text, direction: text, draft: z.boolean().nullish(), needsMoreInfo: z.boolean().nullish(),
   terms: z.record(z.string(), z.unknown()).nullish(), optimizable: z.boolean().nullish(),
 });
@@ -48,6 +49,8 @@ interface Plan {
   ended: boolean;
   endsOn: string | null;
   endDate?: string;
+  tag: string; // of its documents in Paperless
+  documentIds: number[];
   check: string[]; // what someone should look at afterwards
 }
 
@@ -95,7 +98,6 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
     old.connections.length > 0 && `Belongs with: ${old.connections.map((id) => names.get(id) ?? id).join(', ')}`,
     old.documentLink && `Document: ${old.documentLink}`,
     old.paperlessTag && `Paperless tag: ${old.paperlessTag}`,
-    old.documents?.length && `Paperless documents: ${old.documents.map((d) => d.documentId).join(', ')}`,
   ].filter(Boolean);
   let notes = [old.notes, more.length ? `From the contracts app:\n${more.join('\n')}` : ''].filter(Boolean).join('\n\n');
   if (notes.length > NOTES_LENGTH) {
@@ -117,6 +119,8 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
   return {
     sourceId: `contracts:${old.id || old.contractId}`, input, check, ended, endDate, endsOn: ended ? (endDate ?? null) : null,
     people: mentioned.filter((value) => !isEveryone(value)), everyone: mentioned.some(isEveryone),
+    // Without a tag of its own, the old app looks for the start of the ID.
+    tag: old.paperlessTag || (old.id ? `c:${old.id.slice(0, 8)}` : ''), documentIds: (old.documents ?? []).map((d) => d.documentId),
   };
 }
 
@@ -127,6 +131,11 @@ export interface Report {
   newPeople: string[];
   check: { name: string; what: string[] }[];
 }
+
+/** Documents by tag, as Paperless has them. */
+export type Tagged = Map<string, number[]>;
+const documentsOf = (plan: Plan, tagged: Tagged) => [...new Set([...plan.documentIds, ...(tagged.get(plan.tag) ?? [])])];
+export const tagsIn = (data: unknown) => plansOf(data).map((p) => p.tag).filter(Boolean);
 
 function plansOf(data: unknown, everyoneNames: string[] = []): Plan[] {
   const list = z.union([z.array(z.unknown()), z.object({ contracts: z.array(z.unknown()) }).transform((d) => d.contracts)], 'This is not a backup of the contracts app').parse(data);
@@ -145,7 +154,7 @@ function plansOf(data: unknown, everyoneNames: string[] = []): Plan[] {
 }
 
 /** Adds what is not there yet, all or nothing. Existing contracts are never touched. */
-export function importContracts(db: Db, data: unknown, write: boolean, everyoneNames: string[] = []): Report {
+export function importContracts(db: Db, data: unknown, write: boolean, everyoneNames: string[] = [], tagged: Tagged = new Map()): Report {
   const plans = plansOf(data, everyoneNames);
   const store = createStore(db);
   const known = (sourceId: string) => db.prepare('SELECT 1 FROM contracts WHERE source_id = ?').get(sourceId);
@@ -163,6 +172,7 @@ export function importContracts(db: Db, data: unknown, write: boolean, everyoneN
         const memberIds = plan.everyone ? all.filter((m) => m.kind === 'person').map((m) => m.id) : plan.people.map(idOf);
         const id = store.addContract({ ...plan.input, memberIds });
         db.prepare('UPDATE contracts SET source_id = ? WHERE id = ?').run(plan.sourceId, id);
+        for (const documentId of documentsOf(plan, tagged)) store.linkDocument(id, documentId);
         // Recorded like a cancellation made here, so it can be undone here too.
         if (plan.ended) store.decide({ contractId: id, userId: null, choice: 'sent', deadline: null, endsOn: plan.endsOn, until: null });
       }
@@ -181,12 +191,13 @@ export interface FillReport {
 }
 
 /** Fills in empty details of contracts that were imported before, all or nothing. Never replaces what someone entered here. */
-export function fillIn(db: Db, data: unknown, write: boolean): FillReport {
+export function fillIn(db: Db, data: unknown, write: boolean, tagged: Tagged = new Map()): FillReport {
   const store = createStore(db);
   const report: FillReport = { filled: [], complete: 0, notHere: 0 };
   const plans = plansOf(data);
   transaction(db, () => {
-    for (const { sourceId, input, endDate } of plans) {
+    for (const plan of plans) {
+      const { sourceId, input, endDate } = plan;
       const row = db.prepare('SELECT id FROM contracts WHERE source_id = ?').get(sourceId) as { id: number } | undefined;
       if (!row) {
         report.notHere++;
@@ -214,12 +225,18 @@ export function fillIn(db: Db, data: unknown, write: boolean): FillReport {
           what.push('ask first');
         }
       }
+      // Only if there are none yet, so removed ones do not come back.
+      const documentIds = store.documentIds(c.id).length ? [] : documentsOf(plan, tagged);
+      if (documentIds.length) what.push('documents');
+
       if (!what.length) {
         report.complete++;
         continue;
       }
       report.filled.push({ name: c.name, what });
-      if (write) store.updateContract(c.id, { ...c, contact, since, terms, remind });
+      if (!write) continue;
+      store.updateContract(c.id, { ...c, contact, since, terms, remind });
+      for (const documentId of documentIds) store.linkDocument(c.id, documentId);
     }
   });
   return report;
@@ -238,21 +255,25 @@ if (import.meta.main) {
     const folder = process.env.DATA_DIR ?? '../data';
     const db = openDb(folder);
     // Finds problems before anything is written
-    if (fill) fillIn(db, data, false);
+    const paperless = paperlessFromEnv();
+    let tagged: Tagged = new Map();
+    if (paperless) tagged = await paperless.byTag(tagsIn(data));
+    if (fill) fillIn(db, data, false, tagged);
     else importContracts(db, data, false, everyone);
     if (write) console.log(`Backup written to ${backup(db, folder)}`);
     if (fill) {
-      const { filled, complete, notHere } = fillIn(db, data, write);
+      const { filled, complete, notHere } = fillIn(db, data, write, tagged);
       console.log(`${write ? 'Filled in' : 'Would fill in'} details of ${filled.length} contracts. ${complete} have nothing to fill in, ${notHere} are not in Pacts.`);
-      for (const what of ['contact details', 'start date', 'cancellation terms', 'ask first']) console.log(`  ${what}: ${filled.filter((f) => f.what.includes(what)).length}`);
+      for (const what of ['contact details', 'start date', 'cancellation terms', 'ask first', 'documents']) console.log(`  ${what}: ${filled.filter((f) => f.what.includes(what)).length}`);
       if (filled.length) console.log(`\n${filled.map((f) => `- ${f.name}: ${f.what.join(', ')}`).join('\n')}`);
     } else {
-      const report = importContracts(db, data, write, everyone);
+      const report = importContracts(db, data, write, everyone, tagged);
       console.log(`${write ? 'Imported' : 'Would import'} ${report.added} contracts (${report.ended} of them already ended), skipped ${report.skipped} that are already here.`);
       if (report.newPeople.length) console.log(`New people: ${report.newPeople.join(', ')}`);
       if (report.check.length) console.log(`\nWorth a look:\n${report.check.map((c) => `- ${c.name}: ${c.what.join('; ')}`).join('\n')}`);
     }
     db.close();
+    if (!paperless) console.log('\nPaperless is not connected, so documents that are only tagged there were not looked up.');
     if (!write) console.log('\nNothing was changed. Add --write (or WRITE=yes with task) to do it.');
   } catch (error) {
     console.error(error instanceof SyntaxError ? 'This file is not valid JSON.' : error instanceof z.ZodError ? error.issues[0].message : (error as Error).message);

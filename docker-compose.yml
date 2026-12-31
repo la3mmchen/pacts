@@ -13,6 +13,10 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       # If set, it is asked for when the first login is created.
       SETUP_CODE: ${SETUP_CODE:-}
+      # Optional: documents from Paperless-ngx. The public address is the one your browser opens.
+      PAPERLESS_URL: ${PAPERLESS_URL:-}
+      PAPERLESS_PUBLIC_URL: ${PAPERLESS_PUBLIC_URL:-}
+      PAPERLESS_API_TOKEN: ${PAPERLESS_API_TOKEN:-}
     volumes:
       - ./data:/data
     restart: unless-stopped

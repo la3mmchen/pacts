@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
+import { Documents } from '../DocumentLink.tsx';
 import { Chart } from '../Chart.tsx';
 import { cost, euro, eventMessage, list, mailLink, membersOf, monthYear, roundEuro, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
@@ -21,7 +22,7 @@ function headline(c: Contract, today: string) {
 }
 
 export function ContractPage() {
-  const { contracts, tasks, members, today, change } = useHousehold();
+  const { contracts, tasks, members, today, paperless, change } = useHousehold();
   const id = Number(useParams().id);
   const c = contracts.find((x) => x.id === id);
   if (!c) return <Navigate to="/contracts" replace />;
@@ -58,6 +59,7 @@ export function ContractPage() {
       {c.series && <Chart series={c.series} today={today} unit={c.loan ? 'left' : 'paid in'} label={c.loan ? `What is left of ${c.name} each year` : `What is paid into ${c.name} each year`} />}
       {c.rateEnd && c.rateEnd >= today && !task && <p>{eventMessage({ type: 'rate', date: c.rateEnd, contractId: c.id }, c, today).text}</p>}
       <dl className="facts">{facts.filter(([, value]) => value).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+      {paperless && <Documents key={id} contractId={id} />}
       <div className="answers">
         <Link className="link" to={`/contracts/${id}/edit`}>Change details</Link>
         {c.kind === 'running' && c.status === 'active' && c.deadline?.cancelBy && <button className="link" onClick={() => change('PATCH', `/contracts/${id}`, { remind: !c.remind })}>{c.remind ? 'Stop asking, let it run' : 'Ask me before it renews'}</button>}

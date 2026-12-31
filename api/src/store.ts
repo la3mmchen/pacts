@@ -59,6 +59,11 @@ export function createStore(db: Db) {
       }),
     deleteContract: (id: number) => void db.prepare('DELETE FROM contracts WHERE id = ?').run(id),
 
+    documentIds: (contractId: number): number[] =>
+      (db.prepare('SELECT document_id FROM contract_documents WHERE contract_id = ? ORDER BY document_id').all(contractId) as Row[]).map((row) => row.document_id),
+    linkDocument: (contractId: number, documentId: number) => void db.prepare('INSERT OR IGNORE INTO contract_documents VALUES (?, ?)').run(contractId, documentId),
+    unlinkDocument: (contractId: number, documentId: number) => void db.prepare('DELETE FROM contract_documents WHERE contract_id = ? AND document_id = ?').run(contractId, documentId),
+
     /** The latest decision per contract. */
     decisions: (): Decision[] =>
       (db.prepare('SELECT * FROM decisions WHERE id IN (SELECT MAX(id) FROM decisions GROUP BY contract_id)').all() as Row[]).map(toDecision),

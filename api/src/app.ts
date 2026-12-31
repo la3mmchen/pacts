@@ -6,6 +6,7 @@ import { addDays, today as realToday } from './dates.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
 import { cancellationLetter, eventsOf, SNOOZE_DAYS, tasksOf, viewOf } from './overview.ts';
+import type { Paperless } from './paperless.ts';
 import { createStore } from './store.ts';
 import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema } from './types.ts';
 
@@ -17,10 +18,11 @@ interface Options {
   secureCookie?: boolean; // true when served over HTTPS
   proxyHops?: number; // reverse proxies in front, needed for the real client address
   setupCode?: string; // if set, creating the first login needs it
+  paperless?: Paperless | null; // null: not used
   today?: () => string;
 }
 
-export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCode = '', today = realToday }: Options = {}) {
+export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCode = '', paperless = null, today = realToday }: Options = {}) {
   const app = express();
   const auth = createAuth(db);
   const store = createStore(db);
@@ -105,10 +107,10 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     const contracts = store.contracts().map((c) => viewOf(c, now));
     const decisions = store.decisions();
     const tasks = tasksOf(contracts, decisions, now);
-    res.json({ today: now, me: res.locals.user, members: store.members(), contracts, tasks, events: eventsOf(contracts, tasks, decisions, now) });
+    res.json({ today: now, me: res.locals.user, paperless: Boolean(paperless), members: store.members(), contracts, tasks, events: eventsOf(contracts, tasks, decisions, now) });
   });
   app.get('/api/export', (_req, res) => {
-    res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts() });
+    res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts().map((c) => ({ ...c, documentIds: store.documentIds(c.id) })) });
   });
 
   app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body)) }));
@@ -150,6 +152,34 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     res.json({ text: cancellationLetter(contract, open?.endsOn ?? null, (res.locals.user as User).name, today()) });
   });
 
+  // --- Documents in Paperless ---
+  const documents = () => {
+    if (!paperless) throw new HttpError(404, 'Paperless is not connected');
+    return paperless;
+  };
+  const documentId = (req: Request) => z.coerce.number().int().positive().max(2 ** 31 - 1).parse(req.params.documentId);
+  app.get('/api/contracts/:id/documents', async (req, res) => {
+    res.json(await documents().documents(store.documentIds(store.contract(id(req)).id)));
+  });
+  /** Without a search text: what may belong to this contract. */
+  app.get('/api/contracts/:id/documents/search', async (req, res) => {
+    const { company, name } = store.contract(id(req));
+    const q = z.string().trim().max(200).default('').parse(req.query.q);
+    res.json(await (q ? documents().search(q) : documents().suggest(company, name)));
+  });
+  app.put('/api/contracts/:id/documents/:documentId', async (req, res) => {
+    const contract = store.contract(id(req));
+    const [doc] = await documents().documents([documentId(req)]);
+    if (doc.state === 'unknown') throw new HttpError(502, 'Paperless can’t be reached right now.');
+    if (doc.state === 'missing') throw new HttpError(404, 'Paperless does not have this document');
+    store.linkDocument(contract.id, doc.id);
+    res.json({ ok: true });
+  });
+  app.delete('/api/contracts/:id/documents/:documentId', (req, res) => {
+    store.unlinkDocument(store.contract(id(req)).id, documentId(req));
+    res.json({ ok: true });
+  });
+
   app.post('/api/members', (req, res) => {
     const { name, kind } = memberSchema.parse(req.body);
     res.status(201).json({ id: store.addMember(name, kind) });
@@ -181,8 +211,9 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
       return void res.status(400).json({ error: `${issue.path.join('.') || 'Input'}: ${issue.message}` });
     }
     const status = typeof error?.status === 'number' ? error.status : 500;
-    if (status >= 500) console.error(error);
-    res.status(status).json({ error: status >= 500 ? 'Something went wrong' : error.message });
+    const meant = error instanceof HttpError; // its message is written for people
+    if (status >= 500 && !meant) console.error(error);
+    res.status(status).json({ error: status >= 500 && !meant ? 'Something went wrong' : error.message });
   });
   return app;
 }

@@ -64,8 +64,17 @@ GitHub Actions tests every push and pull request, and publishes the images for `
 | `COOKIE_SECURE` | `false` | Set to `true` when served over HTTPS |
 | `TRUST_PROXY_HOPS` | `1` | Reverse proxies in front of the API, the app container included |
 | `SETUP_CODE` | empty | Asked for when the first login is created. Required by `docker-compose.prod.yml` |
+| `PAPERLESS_URL` | empty | Address the API uses to reach Paperless-ngx |
+| `PAPERLESS_PUBLIC_URL` | `PAPERLESS_URL` | Address your browser uses to open documents |
+| `PAPERLESS_API_TOKEN` | empty | Token of the Paperless user Pacts reads with |
 | `APP_BIND` | `127.0.0.1` | `0.0.0.0` opens the app to your network |
 | `TZ` | `Europe/Berlin` | Decides when a new day starts |
+
+## Documents from Paperless
+
+With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, and you can search for more. It stores only the document numbers and never changes anything in Paperless.
+
+**Everyone with a Pacts login can find the titles of all documents this token can see.** Opening one needs a Paperless login. Best use a Paperless user of its own that may only view what the household should see.
 
 ## Move over from the contracts app
 
@@ -79,9 +88,11 @@ The import reads a backup file of the older [contracts](https://github.com/la3mm
 You can repeat it: contracts that are already in Pacts are skipped, never overwritten. On a server, pipe the file in:
 `docker-compose -f docker-compose.prod.yml exec -T api node src/import-contracts.ts --write < contracts-backup.json`
 
-**Fill in what is missing:** add `FILL=yes` (or `--fill`) to complete contracts that were imported before, for example after confirming cancellation terms in contracts. It only fills in empty contact details, start dates and cancellation terms, and asks first about contracts marked "could be optimized" there. What someone entered in Pacts stays, and no contracts are added.
+**Fill in what is missing:** add `FILL=yes` (or `--fill`) to complete contracts that were imported before, for example after confirming cancellation terms in contracts. It only fills in empty contact details, start dates, cancellation terms and documents, and asks first about contracts marked "could be optimized" there. What someone entered in Pacts stays, and no contracts are added.
 
-Pacts has no fields for tags, custom fields and Paperless links, so they end up in the notes. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
+If Paperless is connected, documents with the contract's tag there (its own one, or `c:` and the start of its ID) are linked too. Documents that were only matched by correspondent are not.
+
+Pacts has no fields for tags and custom fields, so they end up in the notes. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
 
 ## Backup
 

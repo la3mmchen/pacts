@@ -12,6 +12,10 @@ services:
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
       # Asked for when the first login is created, so nobody else can take over a fresh server
       SETUP_CODE: ${SETUP_CODE:?Set SETUP_CODE to something long and random}
+      # Optional: documents from Paperless-ngx. The public address is the one your browser opens.
+      PAPERLESS_URL: ${PAPERLESS_URL:-}
+      PAPERLESS_PUBLIC_URL: ${PAPERLESS_PUBLIC_URL:-}
+      PAPERLESS_API_TOKEN: ${PAPERLESS_API_TOKEN:-}
     volumes:
       # Only for user 1000: mkdir -p data && sudo chown 1000:1000 data && sudo chmod 700 data
       - ./data:/data

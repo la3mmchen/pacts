@@ -66,6 +66,12 @@ export const MIGRATIONS = [
   // Where an imported contract came from, so importing twice does not make doubles.
   'ALTER TABLE contracts ADD COLUMN source_id TEXT; CREATE UNIQUE INDEX contracts_by_source ON contracts(source_id);',
   "ALTER TABLE contracts ADD COLUMN contact TEXT NOT NULL DEFAULT '{}'; ALTER TABLE contracts ADD COLUMN since TEXT;",
+  // Numbers of documents in Paperless
+  `CREATE TABLE contract_documents (
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    document_id INTEGER NOT NULL,
+    PRIMARY KEY (contract_id, document_id)
+  ) STRICT;`,
 ];
 
 export type Db = DatabaseSync;
