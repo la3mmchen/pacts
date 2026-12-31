@@ -6,7 +6,7 @@ import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
 import { TaskView } from '../TaskView.tsx';
 import { Timeline } from '../Timeline.tsx';
-import type { Choice, Task } from '../types.ts';
+import { type Choice, runs, type Task } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
 export function Now() {
@@ -38,7 +38,7 @@ export function Now() {
 
   const next = events[0];
   const upNext = next ? eventLine(next, contract(next.contractId)) : '';
-  const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !c.keep);
+  const running = contracts.filter((c) => runs(c) && c.status === 'active' && !c.keep);
   const nobodyAsks = running.length > 0 && !running.some((c) => c.remind && c.deadline?.cancelBy);
   let body;
   if (shown.length === 1) body = milestone(shown[0]);
@@ -58,7 +58,7 @@ export function Now() {
       <p className="muted">{longDay(today)}{tasks.length > 1 && `, ${t.now.openQuestions(tasks.length)}`}</p>
       {body}
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
-      {!year && contracts.some((c) => c.kind === 'running') && <Link className="link quiet" to="/tired">{t.tired}</Link>}
+      {!year && contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
       {items.length > 0 && <Timeline items={items} today={today} place={shown.length ? place : {}} onPick={setPlace} />}
     </main>
   );

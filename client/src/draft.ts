@@ -1,5 +1,5 @@
 // The contract form works on plain text. This turns contracts into text and back.
-import type { Contact, Contract, ContractInput, Frequency, Kind, Terms } from './types.ts';
+import { type Contact, type Contract, type ContractInput, type Frequency, type Kind, runs, type Terms } from './types.ts';
 import { language, t } from './i18n/index.ts';
 import { joinNotes, splitNotes } from './notes.ts';
 
@@ -31,16 +31,25 @@ export interface Draft {
   expected: string;
   guaranteed: string;
   paidIn: string;
+  covered: string;
+  deductible: string;
+  meter: string;
+  usage: string;
+  unitPrice: string;
+  basePrice: string;
+  deposit: string;
 }
 
 /** As they are stored. The words shown are in i18n/. */
+export const KINDS: Kind[] = ['subscription', 'insurance', 'home', 'loan', 'saving'];
 export const CATEGORIES = ['Home', 'Insurance', 'Phone & Internet', 'Mobility', 'Leisure', 'Money', 'Retirement', 'Other'];
-const CATEGORY_FOR: Record<Kind, string> = { running: 'Other', loan: 'Money', saving: 'Retirement' };
+const CATEGORY_FOR: Record<Kind, string> = { subscription: 'Other', insurance: 'Insurance', home: 'Home', loan: 'Money', saving: 'Retirement' };
 
 export const emptyDraft = (kind: Kind): Draft => ({
   kind, name: '', company: '', reference: '', category: CATEGORY_FOR[kind], amount: '', frequency: 'monthly', notes: '', contact: {}, since: '', memberIds: [],
   cancel: 'unknown', termEnd: '', noticeValue: '1', noticeUnit: 'months', renewalMonths: '0', remind: false, keep: false,
   principal: '', rate: '', start: '', fixedUntil: '', payoutDate: '', payoutType: 'monthly', expected: '', guaranteed: '', paidIn: '',
+  covered: '', deductible: '', meter: '', usage: '', unitPrice: '', basePrice: '', deposit: '',
 });
 
 // Three decimals get a zero added, or parseNumber would read them as thousands.
@@ -56,6 +65,8 @@ export function toDraft(c: Contract): Draft {
     cancel: cancelMode(c.terms), termEnd: c.terms.termEnd ?? '', noticeValue: show(c.terms.noticeValue), noticeUnit: c.terms.noticeUnit ?? 'months', renewalMonths: show(c.terms.renewalMonths), remind: c.remind, keep: c.keep,
     principal: show(c.loan?.principal), rate: show(c.loan?.rate), start: c.loan?.start ?? '', fixedUntil: c.loan?.fixedUntil ?? '',
     payoutDate: c.saving?.payoutDate ?? '', payoutType: c.saving?.payoutType ?? 'monthly', expected: show(c.saving?.expected), guaranteed: show(c.saving?.guaranteed), paidIn: show(c.saving?.paidIn),
+    covered: show(c.insurance?.covered), deductible: show(c.insurance?.deductible),
+    meter: c.home?.meter ?? '', usage: show(c.home?.usage), unitPrice: show(c.home?.unitPrice), basePrice: show(c.home?.basePrice), deposit: show(c.home?.deposit),
   };
 }
 
@@ -71,11 +82,14 @@ export function parseNumber(value: string, label: string, isRate = false): numbe
   return number;
 }
 
+/** Null if nothing is filled in. */
+const orNull = <T extends object>(details: T): T | null => (Object.values(details).some((value) => value !== undefined) ? details : null);
+
 export function toInput(d: Draft, today: string, original?: Contract): ContractInput {
   const number = parseNumber;
   const { labels } = t.problems;
   let terms: Terms = {};
-  if (d.kind === 'running') {
+  if (runs(d)) {
     // Imported contracts may know more than the form shows, such as "to the end of a quarter".
     const before: Terms = original && cancelMode(original.terms) === d.cancel ? original.terms : {};
     terms = d.cancel === 'unknown' ? before : d.cancel === 'any-time'
@@ -99,12 +113,16 @@ export function toInput(d: Draft, today: string, original?: Contract): ContractI
       paidIn, paidInDate: paidIn === undefined ? undefined : unchanged ? original.saving!.paidInDate : today,
     };
   }
+  const insurance = d.kind === 'insurance' ? orNull({ covered: number(d.covered, labels.covered), deductible: number(d.deductible, labels.deductible) }) : null;
+  const home = d.kind !== 'home' ? null : orNull({
+    meter: d.meter.trim() || undefined, usage: number(d.usage, labels.usage), unitPrice: number(d.unitPrice, labels.unitPrice, true), basePrice: number(d.basePrice, labels.basePrice), deposit: number(d.deposit, labels.deposit),
+  });
   if (!d.name.trim()) throw new Error(t.problems.needName);
   return {
     kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, labels.cost) ?? 0,
     frequency: d.frequency, notes: original ? joinNotes(d.notes, original) : d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
-    remind: d.kind === 'running' && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
+    remind: runs(d) && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
     keep: d.keep && !d.remind, // being asked and being left alone exclude each other
-    terms, loan, saving,
+    terms, loan, saving, insurance, home,
   };
 }

@@ -1,6 +1,6 @@
 // What the app says about a contract. The wording itself is in i18n/.
 import { t } from './i18n/index.ts';
-import type { Contract, Event, Member, Task } from './types.ts';
+import { type Contract, type Event, type Member, runs, type Task } from './types.ts';
 
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 const format = (value: string, options: Intl.DateTimeFormatOptions) => day(value).toLocaleDateString(t.locale, { ...options, timeZone: 'UTC' });
@@ -8,13 +8,15 @@ const format = (value: string, options: Intl.DateTimeFormatOptions) => day(value
 export const year = (value: string) => value.slice(0, 4);
 export const monthYear = (value: string) => format(value, { month: 'long', year: 'numeric' });
 export const longDay = (value: string) => format(value, { weekday: 'long', day: 'numeric', month: 'long' });
+export const longDate = (value: string) => format(value, { day: 'numeric', month: 'long', year: 'numeric' });
 /** "14 March", with the year only when it is not this one. */
 export const shortDate = (value: string, today: string) =>
   format(value, { day: 'numeric', month: 'long', ...(year(value) === year(today) ? {} : { year: 'numeric' }) });
 
 export const euro = (value: number) => value.toLocaleString(t.locale, { style: 'currency', currency: 'EUR' });
-export const roundEuro = (value: number) =>
-  (value >= 10000 ? Math.round(value / 1000) * 1000 : Math.round(value)).toLocaleString(t.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+export const wholeEuro = (value: number) => Math.round(value).toLocaleString(t.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+/** For estimates: large amounts only in thousands. */
+export const roundEuro = (value: number) => wholeEuro(value >= 10000 ? Math.round(value / 1000) * 1000 : value);
 
 export const list = (names: string[]) => new Intl.ListFormat(t.locale).format(names);
 
@@ -45,7 +47,7 @@ export function pricesOf(c: Contract): string {
 }
 /** Roughly what a contract has cost so far. Months before the first known price count with that one. */
 export function costSoFar(c: Contract, today: string): number {
-  if (!c.since || c.kind !== 'running' || c.direction !== 'expense') return 0;
+  if (!c.since || !runs(c) || c.direction !== 'expense') return 0;
   const end = c.endsOn && c.endsOn < today ? c.endsOn : today;
   const months = (a: string, b: string) => Math.max(0, (Number(year(b)) - Number(year(a))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)));
   let from = c.since;
@@ -58,6 +60,31 @@ export function costSoFar(c: Contract, today: string): number {
   }
   return sum + months(from, end) * c.monthly;
 }
+/** What matters about an insurance or about power, in a sentence or two. */
+export function detailsOf(c: Contract): string {
+  const w = t.contract;
+  if (c.insurance) return w.covers(c.insurance.covered ? roundEuro(c.insurance.covered) : '', c.insurance.deductible ? roundEuro(c.insurance.deductible) : '');
+  if (!c.energy || !c.amount) return '';
+  const { need, short } = c.energy;
+  const [usage, a] = [c.home!.usage!.toLocaleString(t.locale), roundEuro(need)];
+  if (Math.abs(short) < need * 12 * 0.05) return w.energyFits(usage, a);
+  return (short > 0 ? w.energyShort : w.energyOver)(usage, a, roundEuro(Math.abs(short)));
+}
+/** "Worth €21,040 in January 2027, €2,920 more than you paid in. That's 2.4% interest a year since June 2014." */
+export function growthOf({ growth: g }: Contract): string {
+  if (!g) return '';
+  const w = t.contract;
+  const more = g.paidIn === null ? 0 : Math.round(g.worth - g.paidIn);
+  return [
+    w.worth(wholeEuro(g.worth), monthYear(g.on), more ? wholeEuro(Math.abs(more)) : '', more > 0),
+    g.rate !== null && w.actualRate(t.percent(g.rate), monthYear(g.since)),
+    g.lately !== null && w.lately(t.percent(g.lately)),
+  ].filter(Boolean).join(' ');
+}
+/** Only what is really paid back completely says 100%. */
+export const progressOf = ({ left, share }: NonNullable<Contract['progress']>) =>
+  left > 0 ? t.contract.progress(t.percent(Math.min(99, Math.floor(share * 100))), roundEuro(left)) : t.contract.paidBack;
+
 export interface Message {
   title: string;
   text: string;

@@ -35,6 +35,27 @@ export const savingSchema = z.object({
   paidInDate: date.optional(), // ... on this day
 });
 
+export const insuranceSchema = z.object({
+  covered: money.optional(), // pays up to this much
+  deductible: money.optional(), // what you pay yourself first
+});
+
+/** Rent, power, gas, water. */
+export const homeSchema = z.object({
+  meter: text(80).optional(),
+  usage: money.optional(), // kWh a year
+  unitPrice: z.number().min(0).max(1000).optional(), // cents per kWh
+  basePrice: money.optional(), // euros a month, on top of the usage
+  deposit: money.optional(),
+});
+
+/** What the bank or insurer wrote: what is left of a loan, or what savings are worth. */
+export const statementSchema = z.object({
+  date,
+  value: money,
+  paidIn: money.nullable().default(null), // total so far, only for savings
+});
+
 /** How to reach the company. */
 export const contactSchema = z.object({
   person: text(300).optional(),
@@ -44,8 +65,12 @@ export const contactSchema = z.object({
   address: text(300).optional(),
 });
 
+/** The first three run until someone cancels them. Loans and savings run towards a goal. */
+export const KINDS = ['subscription', 'insurance', 'home', 'loan', 'saving'] as const;
+export const runs = (c: { kind: (typeof KINDS)[number] }) => c.kind !== 'loan' && c.kind !== 'saving';
+
 export const contractSchema = z.object({
-  kind: z.enum(['running', 'loan', 'saving']),
+  kind: z.enum(KINDS),
   name: text(80).min(1),
   company: text(120),
   reference: text(80),
@@ -61,11 +86,13 @@ export const contractSchema = z.object({
   terms: termsSchema,
   loan: loanSchema.nullable(),
   saving: savingSchema.nullable(),
+  insurance: insuranceSchema.nullable(),
+  home: homeSchema.nullable(),
   memberIds: z.array(z.number().int()).max(100),
 });
 const DEFAULTS = {
   company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '', contact: {}, since: null,
-  remind: false, keep: false, terms: {}, loan: null, saving: null, memberIds: [],
+  remind: false, keep: false, terms: {}, loan: null, saving: null, insurance: null, home: null, memberIds: [],
 };
 export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);
 export const memberSchema = z.object({ name: text(60).min(1), kind: z.enum(['person', 'thing']) });
@@ -78,9 +105,13 @@ export const choiceSchema = z.object({ choice: z.enum(['keep', 'cancel', 'later'
 export type Terms = z.infer<typeof termsSchema>;
 export type Loan = z.infer<typeof loanSchema>;
 export type Saving = z.infer<typeof savingSchema>;
+export type Home = z.infer<typeof homeSchema>;
 export type ContractInput = z.infer<typeof contractSchema>;
 export type Choice = z.infer<typeof choiceSchema>['choice'];
 
+export interface Statement extends z.infer<typeof statementSchema> {
+  id: number;
+}
 /** An earlier price of a contract. */
 export interface Price extends Pick<ContractInput, 'amount' | 'frequency'> {
   id: number;
@@ -91,6 +122,8 @@ export interface Contract extends ContractInput {
   status: 'active' | 'cancelled';
   endsOn: string | null; // set once cancelled, if known
   prices: Price[]; // newest first
+  statements: Statement[]; // oldest first
+  guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
 }
 
 export interface Decision {

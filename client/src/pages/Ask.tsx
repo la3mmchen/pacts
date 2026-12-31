@@ -3,14 +3,14 @@ import { Link } from 'react-router';
 import { cost, isKept, shortDate } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { Others } from '../Others.tsx';
-import type { Contract } from '../types.ts';
+import { type Contract, runs } from '../types.ts';
 import { t } from '../i18n/index.ts';
 import { TermsForm } from '../TermsForm.tsx';
 
 /** One place to choose which contracts ask before they renew, and to add the dates that are missing for it. */
 export function Ask() {
   const { contracts, tasks, today, change } = useHousehold();
-  const all = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
+  const all = contracts.filter((c) => runs(c) && c.status === 'active' && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
   const kept = all.filter(isKept);
   const running = all.filter((c) => !isKept(c));
   const dated = running.filter((c) => c.deadline?.cancelBy).sort((a, b) => a.deadline!.cancelBy!.localeCompare(b.deadline!.cancelBy!));

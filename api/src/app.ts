@@ -8,7 +8,7 @@ import { HttpError } from './errors.ts';
 import { cancellationLetter, eventsOf, SNOOZE_DAYS, tasksOf, viewOf } from './overview.ts';
 import type { Paperless } from './paperless.ts';
 import { createStore } from './store.ts';
-import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema } from './types.ts';
+import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema, runs, statementSchema } from './types.ts';
 
 const COOKIE = 'pacts_session';
 const id = (req: Request) => z.coerce.number().int().positive().parse(req.params.id);
@@ -116,11 +116,32 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body)) }));
   app.patch('/api/contracts/:id', (req, res) => {
     const { id: contractId, status: _status, endsOn: _endsOn, ...current } = store.contract(id(req));
-    store.updateContract(contractId, contractSchema.parse({ ...current, ...contractSchema.partial().parse(req.body) }), today());
+    const next = contractSchema.partial().parse(req.body);
+    store.updateContract(contractId, contractSchema.parse({ ...current, ...next }), today());
+    if (next.kind) store.confirmKind(contractId);
     res.json({ ok: true });
   });
   app.delete('/api/contracts/:id', (req, res) => {
     store.deleteContract(store.contract(id(req)).id);
+    res.json({ ok: true });
+  });
+
+  /** The kinds Pacts guessed are all right as they are now. */
+  app.post('/api/kinds/confirm', (_req, res) => {
+    store.confirmKind(null);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/contracts/:id/statements', (req, res) => {
+    const contract = store.contract(id(req));
+    if (runs(contract)) throw new HttpError(400, 'Only loans and savings have statements');
+    const statement = statementSchema.parse(req.body);
+    if (statement.date > today()) throw new HttpError(400, 'A statement cannot be in the future');
+    store.addStatement(contract.id, statement);
+    res.status(201).json({ ok: true });
+  });
+  app.delete('/api/contracts/:id/statements/:statementId', (req, res) => {
+    store.deleteStatement(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.statementId));
     res.json({ ok: true });
   });
 

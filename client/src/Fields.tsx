@@ -1,5 +1,5 @@
 import { type ReactNode, useId } from 'react';
-import { CATEGORIES, type Draft } from './draft.ts';
+import { CATEGORIES, type Draft, KINDS } from './draft.ts';
 import { t } from './i18n/index.ts';
 import type { Member } from './types.ts';
 
@@ -35,6 +35,8 @@ const Row = ({ children }: { children: ReactNode }) => <div className="field-row
 
 export const CategoryField = ({ draft, set }: FieldsProps) => <Select label={t.fields.category} value={draft.category} onChange={(category) => set({ category })} options={CATEGORIES.map((key) => [key, t.categories[key]])} />;
 
+export const KindField = ({ draft, set }: FieldsProps) => <Select label={t.fields.kind} value={draft.kind} onChange={(kind) => set({ kind: kind as Draft['kind'] })} options={KINDS.map((key) => [key, t.kinds[key]])} />;
+
 export const CostFields = ({ draft, set }: FieldsProps) => (
   <Row>
     <Field label={t.fields.cost} money value={draft.amount} onChange={(amount) => set({ amount })} />
@@ -42,6 +44,33 @@ export const CostFields = ({ draft, set }: FieldsProps) => (
       options={Object.entries(t.fields.frequency)} />
   </Row>
 );
+
+/** What an insurance covers, or what power costs. The other kinds have nothing to add here. */
+export function MoreFields({ draft, set }: FieldsProps) {
+  const f = t.fields;
+  if (draft.kind === 'insurance') {
+    return (
+      <Row>
+        <Field label={f.covered} money value={draft.covered} onChange={(covered) => set({ covered })} />
+        <Field label={f.deductible} money value={draft.deductible} onChange={(deductible) => set({ deductible })} hint={f.deductibleHint} />
+      </Row>
+    );
+  }
+  if (draft.kind !== 'home') return null;
+  return (
+    <>
+      <Row>
+        <Field label={f.usage} money value={draft.usage} onChange={(usage) => set({ usage })} hint={f.usageHint} />
+        <Field label={f.unitPrice} money value={draft.unitPrice} onChange={(unitPrice) => set({ unitPrice })} />
+        <Field label={f.basePrice} money value={draft.basePrice} onChange={(basePrice) => set({ basePrice })} />
+      </Row>
+      <Row>
+        <Field label={f.meter} value={draft.meter} onChange={(meter) => set({ meter })} />
+        <Field label={f.deposit} money value={draft.deposit} onChange={(deposit) => set({ deposit })} />
+      </Row>
+    </>
+  );
+}
 
 /** The dates and figures that matter for this kind of contract. */
 export function KindFields({ draft, set }: FieldsProps) {

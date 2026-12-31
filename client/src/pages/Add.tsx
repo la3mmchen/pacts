@@ -1,18 +1,17 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { type Draft, emptyDraft, toInput } from '../draft.ts';
-import { CategoryField, CostFields, Field, KindFields, MemberPicker } from '../Fields.tsx';
+import { type Draft, emptyDraft, KINDS, toInput } from '../draft.ts';
+import { CategoryField, CostFields, Field, KindFields, MemberPicker, MoreFields } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
-import type { Kind } from '../types.ts';
+import { runs } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
-const KINDS: Kind[] = ['running', 'loan', 'saving'];
 const LAST = 6;
 
 export function Add() {
   const { members, today, change } = useHousehold();
   const [step, setStep] = useState(1);
-  const [draft, setDraft] = useState<Draft>(emptyDraft('running'));
+  const [draft, setDraft] = useState<Draft>(emptyDraft('subscription'));
   const [problem, setProblem] = useState('');
   const [saved, setSaved] = useState<number | null>(null);
   const set = (part: Partial<Draft>) => setDraft((d) => ({ ...d, ...part }));
@@ -30,7 +29,7 @@ export function Add() {
     }
   };
   const restart = () => {
-    setDraft(emptyDraft('running'));
+    setDraft(emptyDraft('subscription'));
     setSaved(null);
     setStep(1);
   };
@@ -44,7 +43,7 @@ export function Add() {
     );
   }
   const a = t.add;
-  const title = ['', a.what, a.call, a.withWhom, draft.kind === 'saving' ? a.payIn : a.cost, a.details[draft.kind], t.fields.who][step];
+  const title = ['', a.what, a.call, a.withWhom, draft.kind === 'saving' ? a.payIn : a.cost, runs(draft) ? t.fields.whenCancel : a.details[draft.kind as 'loan' | 'saving'], t.fields.who][step];
 
   return (
     <main className="page">
@@ -58,7 +57,7 @@ export function Add() {
         <form className="form" onSubmit={next} key={step}>
           {step === 2 && <Field big autoFocus label={t.fields.name} value={draft.name} onChange={(name) => set({ name })} />}
           {step === 3 && <Field big autoFocus label={t.fields.company} value={draft.company} onChange={(company) => set({ company })} />}
-          {step === 4 && <CostFields draft={draft} set={set} />}
+          {step === 4 && <><CostFields draft={draft} set={set} /><MoreFields draft={draft} set={set} /></>}
           {step === 5 && <KindFields draft={draft} set={set} />}
           {step === 6 && <><p className="muted">{a.many}</p><MemberPicker draft={draft} set={set} members={members} /><CategoryField draft={draft} set={set} /></>}
           {step > 2 && step < 6 && <p className="muted">{a.unsure}</p>}

@@ -110,7 +110,7 @@ test('a cancellation stays open until it is sent, even past the deadline', async
 });
 
 test('contracts can be added, changed and deleted, and bad input is refused', async () => {
-  const made = await call('POST', '/contracts', { kind: 'running', name: 'Magazine', amount: 12, memberIds: [1] });
+  const made = await call('POST', '/contracts', { kind: 'subscription', name: 'Magazine', amount: 12, memberIds: [1] });
   assert.equal(made.status, 201);
   assert.equal((await call('PATCH', `/contracts/${made.body.id}`, { amount: 13 })).status, 200);
   const c = named(await state(), 'Magazine');
@@ -127,7 +127,7 @@ test('contracts can be added, changed and deleted, and bad input is refused', as
 });
 
 test('an old price is kept, and a correction is not', async () => {
-  const { id } = (await call('POST', '/contracts', { kind: 'running', name: 'Paper', amount: 30, memberIds: [1] })).body;
+  const { id } = (await call('POST', '/contracts', { kind: 'subscription', name: 'Paper', amount: 30, memberIds: [1] })).body;
   const added = (date: string) => db.prepare('UPDATE contracts SET created_at = ? WHERE id = ?').run(`${date} 10:00:00`, id);
   const set = async (body: object, on: string) => {
     now = on;
@@ -160,7 +160,7 @@ test('an old price is kept, and a correction is not', async () => {
 });
 
 test('typos, contracts that end and contracts that start later leave no wrong prices', async () => {
-  const { id } = (await call('POST', '/contracts', { kind: 'running', name: 'Paper', amount: 49, memberIds: [1] })).body;
+  const { id } = (await call('POST', '/contracts', { kind: 'subscription', name: 'Paper', amount: 49, memberIds: [1] })).body;
   const set = async (body: object, on: string) => {
     now = on;
     assert.equal((await call('PATCH', `/contracts/${id}`, body)).status, 200);
@@ -184,10 +184,51 @@ test('typos, contracts that end and contracts that start later leave no wrong pr
   now = '2027-03-02';
 });
 
+test('statements of loans and savings', async () => {
+  const pension = named(await state(), 'Company pension');
+  const path = `/contracts/${pension.id}/statements`;
+  assert.deepEqual([pension.statements, pension.growth], [[], null]);
+  assert.equal((await call('POST', path, { date: '2025-12-31', value: 9000, paidIn: 8400 })).status, 201);
+  assert.equal((await call('POST', path, { date: '2026-12-31', value: 9990 })).status, 201);
+  assert.equal((await call('POST', path, { date: '2026-12-31', value: 9900, paidIn: 9600 })).status, 201); // the same day again: a correction
+  const { statements, growth } = named(await state(), 'Company pension');
+  assert.deepEqual(statements.map((s: any) => [s.date, s.value, s.paidIn]), [['2025-12-31', 9000, 8400], ['2026-12-31', 9900, 9600]]);
+  assert.deepEqual([growth.worth, growth.paidIn, growth.rate], [9900, 9600, -3.1]); // 1200 paid in, but only 900 more
+  for (const bad of [{ date: '2027-03-03', value: 1 }, { date: '2026-02-30', value: 1 }, { date: '2026-01-01', value: -1 }, { date: '2026-01-01' }]) assert.equal((await call('POST', path, bad)).status, 400);
+  assert.equal((await call('POST', `/contracts/${named(await state(), 'Streaming').id}/statements`, { date: '2026-01-01', value: 1 })).status, 400);
+  assert.equal((await call('GET', '/export')).body.contracts.find((c: any) => c.id === pension.id).statements.length, 2);
+
+  const loan = named(await state(), 'Car loan');
+  await call('POST', `/contracts/${loan.id}/statements`, { date: '2027-03-01', value: 3500 });
+  const after = named(await state(), 'Car loan');
+  assert.deepEqual([after.progress.left, after.progress.share], [3500, 0.75]);
+  assert.ok(after.payoff < loan.payoff);
+  await call('DELETE', `/contracts/${pension.id}/statements/${after.statements[0].id}`); // belongs to another contract
+  assert.equal(named(await state(), 'Car loan').statements.length, 1);
+  for (const c of [after, named(await state(), 'Company pension')]) for (const s of c.statements) assert.equal((await call('DELETE', `/contracts/${c.id}/statements/${s.id}`)).status, 200);
+  assert.deepEqual(named(await state(), 'Car loan').payoff, loan.payoff);
+});
+
+test('the kind of a contract can be changed without losing the details', async () => {
+  const { id } = named(await state(), 'Mortgage');
+  db.prepare('UPDATE contracts SET kind_guessed = 1 WHERE id = ? OR name = ?').run(id, 'Streaming');
+  await call('PATCH', `/contracts/${id}`, { notes: '' });
+  assert.equal(named(await state(), 'Mortgage').guessed, true);
+  await call('PATCH', `/contracts/${id}`, { kind: 'insurance' });
+  const wrong = named(await state(), 'Mortgage');
+  assert.deepEqual([wrong.guessed, wrong.loan, wrong.payoff, wrong.series, wrong.progress], [false, null, null, null, null]);
+  await call('PATCH', `/contracts/${id}`, { kind: 'loan' });
+  assert.equal(named(await state(), 'Mortgage').loan.principal, 300000);
+  assert.equal(named(await state(), 'Streaming').guessed, true);
+  await call('POST', '/kinds/confirm');
+  assert.equal(named(await state(), 'Streaming').guessed, false);
+  assert.equal((await call('PATCH', `/contracts/${id}`, { kind: 'running' })).status, 400);
+});
+
 test('people and things can be renamed and switched', async () => {
   const { id } = (await call('POST', '/members', { name: 'Cats', kind: 'person' })).body;
   const cats = async () => (await state()).members.find((m: any) => m.id === id);
-  const made = await call('POST', '/contracts', { kind: 'running', name: 'Cat insurance', amount: 12, memberIds: [id] });
+  const made = await call('POST', '/contracts', { kind: 'subscription', name: 'Cat insurance', amount: 12, memberIds: [id] });
   const { token } = (await call('POST', `/members/${id}/invite`)).body;
 
   assert.equal((await call('PATCH', `/members/${id}`, { name: 'cats' })).status, 200); // only the case changes

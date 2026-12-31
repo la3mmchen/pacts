@@ -1,8 +1,8 @@
 // Turns stored contracts into what the app shows: what to decide now, and what is ahead.
-import { addDays, addMonths, monthsBetween } from './dates.ts';
+import { addDays, addMonths } from './dates.ts';
 import { nextDeadline } from './deadlines.ts';
-import { balanceAfter, loanSeries, monthlyCost, payoffDate, savingSeries } from './money.ts';
-import type { Contract, Decision } from './types.ts';
+import { energyOf, growthOf, leftOn, loanEnd, loanProgress, loanSeries, monthlyCost, savingSeries } from './money.ts';
+import { type Contract, type Decision, runs } from './types.ts';
 
 const ASK_DAYS_BEFORE = 30;
 const RATE_MONTHS_BEFORE = 12;
@@ -10,18 +10,26 @@ export const SNOOZE_DAYS = 7;
 
 export function viewOf(contract: Contract, today: string) {
   const monthly = monthlyCost(contract);
-  const { loan, saving } = contract;
-  const payoff = loan && payoffDate(loan, monthly);
+  const { kind, statements } = contract;
+  // Details of another kind stay in the database, in case someone only picked the wrong one.
+  const only = <T>(own: Contract['kind'], details: T) => (kind === own ? details : null);
+  const [loan, saving, insurance, home] = [only('loan', contract.loan), only('saving', contract.saving), only('insurance', contract.insurance), only('home', contract.home)];
+  const payoff = loan && loanEnd(loan, monthly, statements);
   return {
     ...contract,
+    loan, saving, insurance, home,
+    statements: runs(contract) ? [] : statements,
     monthly,
     prices: contract.prices.map((p) => ({ ...p, monthly: monthlyCost(p) })),
-    deadline: contract.kind === 'running' && contract.status === 'active' ? nextDeadline(contract.terms, today) : null,
+    deadline: runs(contract) && contract.status === 'active' ? nextDeadline(contract.terms, today) : null,
     payoff,
     // Only if there is still something to pay by then
     rateEnd: payoff && loan?.fixedUntil && loan.fixedUntil < payoff ? loan.fixedUntil : null,
-    leftAtFixedUntil: loan?.fixedUntil ? balanceAfter(loan, monthly, monthsBetween(loan.start, loan.fixedUntil)) : null,
-    series: loan ? loanSeries(loan, monthly, today) : saving ? savingSeries(saving, monthly, today) : null,
+    leftAtFixedUntil: loan?.fixedUntil ? leftOn(loan, monthly, statements, loan.fixedUntil) : null,
+    progress: loan && payoff ? loanProgress(loan, monthly, statements, today) : null,
+    growth: kind === 'saving' ? growthOf(contract) : null,
+    energy: home && energyOf(home, monthly),
+    series: loan ? loanSeries(loan, monthly, statements, today) : kind === 'saving' ? savingSeries(contract, today) : null,
   };
 }
 export type ContractView = ReturnType<typeof viewOf>;
@@ -79,7 +87,7 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     const kept = last?.choice === 'keep' && last.deadline === c.deadline?.cancelBy;
     if (c.remind && !asked && !kept) add('deadline', c.deadline?.cancelBy);
     // The end is known, but not how to cancel. Contracts that can be cancelled show the last day for that instead.
-    if (!asked && c.kind === 'running' && !c.deadline) add('ends', c.terms.termEnd);
+    if (!asked && runs(c) && !c.deadline) add('ends', c.terms.termEnd);
     if (!asked) add('rate', c.rateEnd);
     add('payoff', c.payoff);
     add('payout', c.saving?.payoutDate);

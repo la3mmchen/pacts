@@ -1,4 +1,6 @@
-export type Kind = 'running' | 'loan' | 'saving';
+export type Kind = 'subscription' | 'insurance' | 'home' | 'loan' | 'saving';
+/** Runs until someone cancels it. Loans and savings run towards a goal instead. */
+export const runs = (c: { kind: Kind }) => c.kind !== 'loan' && c.kind !== 'saving';
 export type Choice = 'keep' | 'cancel' | 'later' | 'sent';
 export type Frequency = 'weekly' | 'bi-weekly' | 'monthly' | 'quarterly' | 'yearly' | 'one-time';
 
@@ -23,6 +25,23 @@ export interface Saving {
   paidIn?: number;
   paidInDate?: string;
 }
+export interface Insurance {
+  covered?: number;
+  deductible?: number;
+}
+export interface Home {
+  meter?: string;
+  usage?: number; // kWh a year
+  unitPrice?: number; // cents per kWh
+  basePrice?: number; // euros a month
+  deposit?: number;
+}
+export interface Statement {
+  id: number;
+  date: string;
+  value: number;
+  paidIn: number | null;
+}
 export interface Contact {
   person?: string;
   email?: string;
@@ -46,10 +65,12 @@ export interface ContractInput {
   terms: Terms;
   loan: Loan | null;
   saving: Saving | null;
+  insurance: Insurance | null;
+  home: Home | null;
   memberIds: number[];
 }
 export interface Series {
-  points: { date: string; value: number }[];
+  points: { date: string; value: number; worth?: number }[]; // worth: only on days with a statement
   now: number;
 }
 export interface Contract extends ContractInput {
@@ -64,6 +85,11 @@ export interface Contract extends ContractInput {
   rateEnd: string | null;
   leftAtFixedUntil: number | null;
   series: Series | null;
+  statements: Statement[]; // oldest first
+  guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
+  progress: { left: number; paid: number; share: number } | null; // of a loan
+  growth: { worth: number; on: string; paidIn: number | null; since: string; rate: number | null; lately: number | null } | null; // of savings
+  energy: { need: number; short: number } | null; // a month, and missing (or too much) after a year
 }
 export interface Member {
   id: number;

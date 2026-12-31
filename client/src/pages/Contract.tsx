@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
-import { cost, costSoFar, euro, eventMessage, isKept, mailLink, mapLink, monthYear, pricesOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { cost, costSoFar, detailsOf, euro, eventMessage, growthOf, isKept, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -11,7 +11,8 @@ import { Notes } from '../Notes.tsx';
 import { withOldDetails } from '../notes.ts';
 import { CopyButton, TaskView } from '../TaskView.tsx';
 import { TermsForm } from '../TermsForm.tsx';
-import type { Contact, Contract, Task } from '../types.ts';
+import { Statements } from '../Statements.tsx';
+import { type Contact, type Contract, runs, type Task } from '../types.ts';
 
 function headline(c: Contract, today: string) {
   const w = t.contract;
@@ -52,12 +53,12 @@ export function ContractPage() {
         <div className="lead">
           {task ? <><TaskView key={task.type} task={task} contract={c} bare onDone={() => {}} /><About contract={c} /></> : <header><h1>{c.name}</h1><About contract={c} /></header>}
           <Cost contract={c} today={today} />
-          {c.kind === 'running' || c.status === 'cancelled' ? <Status key={id} contract={c} today={today} asked={task?.type} /> : <Plan key={id} contract={c} today={today} asked={Boolean(task)} />}
+          {runs(c) || c.status === 'cancelled' ? <Status key={id} contract={c} today={today} asked={task?.type} /> : <Plan key={id} contract={c} today={today} asked={Boolean(task)} />}
         </div>
         <Notes key={`notes${id}`} contract={stored} />
         <aside>
           <Details key={id} contract={c} today={today} />
-          {c.kind === 'running' && c.status === 'active' && !task && <div className="last"><button className="link quiet" onClick={cancel}>{w.cancel}</button></div>}
+          {runs(c) && c.status === 'active' && !task && <div className="last"><button className="link quiet" onClick={cancel}>{w.cancel}</button></div>}
         </aside>
         {paperless && <Documents key={`documents${id}`} contract={c} />}
       </div>
@@ -73,6 +74,7 @@ function Cost({ contract: c, today }: { contract: Contract; today: string }) {
     !(c.endsOn && c.endsOn < today) && pricesOf(c),
     c.since && !c.loan && (soFar ? w.soFar(roundEuro(soFar), monthYear(c.since)) : w.since(monthYear(c.since))),
     c.loan && w.loan(roundEuro(c.loan.principal), year(c.loan.start), t.percent(c.loan.rate)),
+    c.status === 'active' && detailsOf(c),
   ].filter(Boolean).join(' ');
   if (!c.amount && !more) return null;
   return <div className="cost">{c.amount > 0 && <p className="price">{cost(c)}</p>}{more && <p className="muted">{more}</p>}</div>;
@@ -114,8 +116,11 @@ function Plan({ contract: c, today, asked }: { contract: Contract; today: string
     <section className="plan">
       {title !== c.name && <h2>{title}</h2>}
       <p>{text}</p>
+      {c.progress && <div className="progress"><p>{progressOf(c.progress)}</p><div aria-hidden="true"><i style={{ width: `${c.progress.share * 100}%` }} /></div></div>}
+      {c.growth && <p>{growthOf(c)}</p>}
       {c.series && <Chart series={c.series} today={today} unit={c.loan ? 'left' : 'paidIn'} label={c.loan ? t.chart.leftOf(c.name) : t.chart.paidInto(c.name)} />}
       {c.rateEnd && c.rateEnd >= today && !asked && <p>{eventMessage({ type: 'rate', date: c.rateEnd, contractId: c.id }, c, today).text}</p>}
+      {(c.loan || c.kind === 'saving') && <Statements contract={c} />}
     </section>
   );
 }
@@ -127,7 +132,7 @@ function Details({ contract: c, today }: { contract: Contract; today: string }) 
   const w = t.contract;
   const { person, email, phone, website, address } = c.contact;
   const { termEnd, noticeValue, noticeUnit, noticeTo, renewalMonths } = c.terms;
-  const active = c.kind === 'running' && c.status === 'active';
+  const active = runs(c) && c.status === 'active';
   const ends = c.deadline ? (c.deadline.anyTime ? null : c.deadline.endsOn) : termEnd;
   const link = (text: string | undefined, href: string | null | undefined, away = false) => text && (href ? <a href={href} {...(away && { target: '_blank', rel: 'noreferrer' })}>{text}</a> : text);
   const dial = phone?.replace(/[^+\d]/g, '');
@@ -137,8 +142,14 @@ function Details({ contract: c, today }: { contract: Contract; today: string }) 
     [renewalMonths ? w.renews : w.after, active && ends && renewalMonths !== undefined && (renewalMonths ? length(renewalMonths, 'months') : w.anyTime)],
     [t.fields.fixedUntil, c.loan?.fixedUntil && monthYear(c.loan.fixedUntil)],
     [t.fields.paysFrom, c.saving?.payoutDate && monthYear(c.saving.payoutDate)],
+    [w.meter, c.home?.meter && <>{c.home.meter} <CopyButton key={c.home.meter} text={c.home.meter} label={w.copy} /></>],
+    [w.usage, !c.energy && c.home?.usage && `${c.home.usage.toLocaleString(t.locale)} kWh`],
+    [w.unitPrice, c.home?.unitPrice && `${c.home.unitPrice.toLocaleString(t.locale)} ct`],
+    [w.basePrice, c.home?.basePrice && t.a(euro(c.home.basePrice))],
+    [w.deposit, c.home?.deposit && euro(c.home.deposit)],
     [w.sinceLabel, !c.loan && c.since && monthYear(c.since)],
     [w.number, c.reference && <>{c.reference} <CopyButton key={c.reference} text={c.reference} label={w.copy} /></>],
+    [t.fields.kind, t.kinds[c.kind]],
     [t.fields.category, c.category !== 'Other' && <Link to={`/contracts?category=${encodeURIComponent(c.category)}`}>{t.categories[c.category]}</Link>],
   ];
   const reach: [string, ReactNode][] = [

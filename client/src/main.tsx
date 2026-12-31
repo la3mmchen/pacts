@@ -17,6 +17,7 @@ import { Edit } from './pages/Edit.tsx';
 import { HouseholdPage } from './pages/Household.tsx';
 import { Now } from './pages/Now.tsx';
 import { Tired } from './pages/Tired.tsx';
+import { Types } from './pages/Types.tsx';
 import { Password } from './pages/Password.tsx';
 import { InvitePage, SignIn } from './pages/SignIn.tsx';
 
@@ -42,6 +43,7 @@ function App() {
           <Route path="/contracts/:id/documents" element={<DocumentsPage />} />
           <Route path="/ask" element={<Ask />} />
           <Route path="/tired" element={<Tired />} />
+          <Route path="/types" element={<Types />} />
           <Route path="/password" element={<Password />} />
           <Route path="/household" element={<HouseholdPage />} />
           <Route path="/add" element={<Add />} />

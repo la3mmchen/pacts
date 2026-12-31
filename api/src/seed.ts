@@ -26,15 +26,15 @@ export async function seed(db: Db, today = realToday()) {
   const later = (months: number) => ({ termEnd: addMonths(today, months + 1), noticeValue: 1, noticeUnit: 'months', renewalMonths: 12 });
   const anyTime = { noticeTo: 'any-time' };
   const run = (members: string, name: string, company: string, category: string, amount: number, terms: object, more = {}) =>
-    add(members, { kind: 'running', name, company, category, amount, terms, ...more });
+    add(members, { kind: category === 'Insurance' ? 'insurance' : category === 'Home' ? 'home' : 'subscription', name, company, category, amount, terms, ...more });
 
   run('Lena Tom Mia', 'Mobile plan', 'Funkwerk', 'Phone & Internet', 54, decideIn(12), { reference: 'FW-204418', remind: true });
   run('Tom Mia', 'Climbing gym', 'Kletterhalle Süd', 'Leisure', 45, { ...decideIn(26), renewalMonths: 0 }, { remind: true });
-  run('Flat', 'Electricity', 'Nordlicht', 'Home', 84, later(6), { remind: true });
+  run('Flat', 'Electricity', 'Nordlicht', 'Home', 84, later(6), { remind: true, home: { meter: '1EMH0042', usage: 2900, unitPrice: 32.5, basePrice: 12 } });
   run('Flat', 'Gas heating', 'Stadtwärme', 'Home', 96, later(7));
-  run('Car Tom', 'Car insurance', 'Alba', 'Insurance', 738, later(8), { frequency: 'yearly' });
+  run('Car Tom', 'Car insurance', 'Alba', 'Insurance', 738, later(8), { frequency: 'yearly', insurance: { covered: 100000000, deductible: 500 } });
   run('Car', 'Breakdown cover', 'Pannenhilfe Nord', 'Mobility', 84, later(9), { frequency: 'yearly' });
-  run('Flat', 'Home contents', 'Hausgut', 'Insurance', 150, later(9), { frequency: 'yearly' });
+  run('Flat', 'Home contents', 'Hausgut', 'Insurance', 150, later(9), { frequency: 'yearly', insurance: { covered: 65000 } });
   run('Flat', 'Fibre internet', 'Glasfix', 'Phone & Internet', 39.9, anyTime);
   run('Bruno', 'Dog insurance', 'Pfotenschutz', 'Insurance', 24, anyTime);
   run('Tom', 'Transit pass', 'Regiobahn', 'Mobility', 58, anyTime);
@@ -48,7 +48,9 @@ export async function seed(db: Db, today = realToday()) {
     loan: { principal: 14000, rate: 3.9, start: addMonths(today, -26) } });
   const saving = (members: string, name: string, company: string, amount: number, details: object) =>
     add(members, { kind: 'saving', name, company, category: 'Retirement', amount, saving: { paidInDate: today, ...details } });
-  saving('Lena', 'Private pension', 'Alba', 120, { payoutDate: addMonths(today, 376), payoutType: 'monthly', expected: 380, guaranteed: 220, paidIn: 18360 });
+  const pension = saving('Lena', 'Private pension', 'Alba', 120, { payoutDate: addMonths(today, 376), payoutType: 'monthly', expected: 380, guaranteed: 220, paidIn: 18360 });
+  db.prepare('UPDATE contracts SET since = ? WHERE id = ?').run(addMonths(today, -153), pension);
+  for (const [months, value] of [[-26, 16900], [-14, 18850], [-2, 21040]]) store.addStatement(pension, { date: addMonths(today, months), value, paidIn: null });
   saving('Tom', 'Company pension', 'Alba', 100, { payoutDate: addMonths(today, 350), payoutType: 'monthly', expected: 310, guaranteed: 190, paidIn: 9600 });
   saving('Tom', 'Life insurance', 'Hausgut', 65, { payoutDate: addMonths(today, 230), payoutType: 'once', expected: 31000, guaranteed: 26500, paidIn: 10140 });
 }

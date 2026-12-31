@@ -260,6 +260,57 @@ test('adding a contract and changing it', async () => {
   await page.see('€1,250.00 a month');
 });
 
+test('statements show how far a loan is and what a pension really earns', async () => {
+  const page = await signedIn('Nothing to do.');
+  page.nav('All contracts');
+  await page.click('Car loan');
+  await page.see('% paid back, €');
+  await page.see('Add what your bank says is left');
+  await page.click('Add a statement');
+  await page.type('Still to pay in €', '3.500');
+  await page.type('Date of the statement', '2027-03-03');
+  await page.click('Save');
+  await page.see('The date can’t be in the future.');
+  await page.type('Date of the statement', '2027-03-01');
+  await page.click('Save');
+  await page.see('75% paid back, €3,500 to go.');
+  assert.equal(page.d.querySelector('.progress i').style.width, '75%');
+  await page.click('Remove');
+  await page.click('Tap again to delete for good');
+  await page.until(() => !page.d.querySelector('main').textContent.includes('75% paid back'), 'Expected the statement to be gone');
+
+  page.nav('All contracts');
+  await page.click('Private pension');
+  await page.see('Worth €21,040 in January 2027, €2,920 more than you paid in. That’s 2.4% interest a year since June 2014.');
+  assert.equal(page.d.querySelectorAll('.chart circle.worth').length, 3);
+  page.nav('All contracts');
+  await page.click('Electricity');
+  await page.see('Expect to pay about €78 extra at the end of the year.');
+  await page.see('1EMH0042');
+  page.nav('All contracts');
+  await page.click('Car insurance');
+  await page.see('Covers up to €100,000,000. You pay the first €500 yourself.');
+});
+
+test('checking the types Pacts guessed', async () => {
+  db.prepare("UPDATE contracts SET kind_guessed = 1 WHERE name IN ('Streaming', 'Transit pass', 'Joint account')").run();
+  const kindOf = (name: string) => (db.prepare('SELECT kind || kind_guessed AS k FROM contracts WHERE name = ?').get(name) as any).k;
+  const page = await signedIn('Nothing to do.');
+  page.nav('All contracts');
+  await page.click('Check the types of 3 contracts');
+  await page.see('Are the types right?');
+  const label = [...page.d.querySelectorAll('label')].find((l: any) => l.textContent.startsWith('Joint account')) as any;
+  await page.type(label.textContent, 'saving');
+  await page.until(() => page.d.querySelectorAll('.types select').length === 2, 'Expected the corrected one to be gone');
+  await page.until(() => page.d.activeElement.tagName === 'SELECT', 'Expected the focus on the next one');
+  assert.deepEqual([kindOf('Joint account'), kindOf('Streaming')], ['saving0', 'subscription1']);
+  await page.click('The rest is right');
+  await page.see('Building up');
+  assert.equal(page.d.querySelector('main').textContent.includes('Check the types'), false);
+  assert.equal(kindOf('Streaming'), 'subscription0');
+  db.prepare("UPDATE contracts SET kind = 'subscription' WHERE name = 'Joint account'").run();
+});
+
 test('renaming someone and turning them into a thing', async () => {
   const page = await signedIn('Nothing to do.');
   page.nav('Household');

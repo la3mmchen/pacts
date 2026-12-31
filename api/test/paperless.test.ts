@@ -120,7 +120,7 @@ test('the API links documents, and survives without Paperless', async (t) => {
     };
   };
   const call = await start(paperless);
-  const docs = `/contracts/${store.addContract(newContractSchema.parse({ kind: 'running', name: 'Kfz', company: 'Alba' }))}/documents`;
+  const docs = `/contracts/${store.addContract(newContractSchema.parse({ kind: 'subscription', name: 'Kfz', company: 'Alba' }))}/documents`;
 
   for (const path of [docs, `${docs}/search`]) assert.equal((await call('GET', path, {})).status, 401);
   assert.equal((await call('GET', '/state')).body.paperless, true);

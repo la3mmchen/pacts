@@ -5,10 +5,12 @@ import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
-const GROUPS: ['loans' | 'savings' | 'running' | 'cancelled', (c: Contract) => boolean][] = [
+const GROUPS: ['loans' | 'savings' | 'home' | 'insurance' | 'subscriptions' | 'cancelled', (c: Contract) => boolean][] = [
   ['loans', (c) => c.status === 'active' && c.kind === 'loan'],
   ['savings', (c) => c.status === 'active' && c.kind === 'saving'],
-  ['running', (c) => c.status === 'active' && c.kind === 'running'],
+  ['home', (c) => c.status === 'active' && c.kind === 'home'],
+  ['insurance', (c) => c.status === 'active' && c.kind === 'insurance'],
+  ['subscriptions', (c) => c.status === 'active' && c.kind === 'subscription'],
   ['cancelled', (c) => c.status === 'cancelled'],
 ];
 
@@ -37,6 +39,7 @@ export function All() {
     const items = shown.filter(test);
     return { key: name, title: t.all[name], about: String(items.length), items, small: (c) => t.categories[c.category] };
   });
+  const guessed = contracts.filter((c) => c.guessed && c.status === 'active').length;
   const filled = groups.filter((g) => g.items.length);
   const choose = (key: string, value: string, standard: string) =>
     setParams((old) => { if (value === standard) old.delete(key); else old.set(key, value); return old; }, { replace: true });
@@ -59,6 +62,7 @@ export function All() {
         </div>
       </div>
       {only.length > 0 && <div className="filters">{only.map(({ key, name }) => <button key={key} className="chip" aria-label={t.all.showAll(name)} onClick={() => choose(key, '', '')}>{t.all.only(name)}<span aria-hidden="true">×</span></button>)}</div>}
+      {guessed > 0 && by === 'kind' && <Link className="link" to="/types">{t.types.check(guessed)}</Link>}
       <Link className="link" to="/tired">{t.tired}</Link>
       {!filled.length && <p className="muted">{t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p>}
       {filled.map((g, i) => (

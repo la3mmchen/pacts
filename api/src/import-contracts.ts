@@ -9,7 +9,7 @@ import { today } from './dates.ts';
 import { type Db, openDb, transaction } from './db.ts';
 import { paperlessFromEnv } from './paperless.ts';
 import { createStore } from './store.ts';
-import { type CATEGORIES, type ContractInput, newContractSchema, termsSchema } from './types.ts';
+import { type CATEGORIES, type ContractInput, newContractSchema, runs, termsSchema } from './types.ts';
 
 const text = z.string().nullish().transform((value) => value?.trim() ?? '');
 const texts = z.array(z.string()).nullish().transform((value) => value ?? []);
@@ -108,14 +108,15 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
 
   const mentioned = [old.familyMember, ...old.coveredPersons].flatMap((value) => value.split(/[,;&/]/)).map((value) => value.trim().slice(0, 60)).filter(Boolean);
   const isEveryone = (value: string) => everyone.includes(value.toLowerCase());
-  const kind = old.needs.includes('retirement') ? 'saving' : 'running';
+  const category = old.needs.map((need) => BY_NEED[need]).find(Boolean) ?? BY_CATEGORY[old.category] ?? 'Other';
+  const kind = old.needs.includes('retirement') ? 'saving' : category === 'Insurance' ? 'insurance' : category === 'Home' ? 'home' : 'subscription';
   const { memberIds: _, ...input } = newContractSchema.parse({
     // Only a confirmed need says for sure that something is for retirement.
     kind,
     name: name.slice(0, NAME_LENGTH), company: old.company.slice(0, 120), reference: (old.reference || old.contractId).slice(0, 80),
-    category: old.needs.map((need) => BY_NEED[need]).find(Boolean) ?? BY_CATEGORY[old.category] ?? 'Other',
+    category,
     amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: old.direction === 'income' ? 'income' : 'expense', notes, terms, contact, since: date(old.startDate) ?? null,
-    remind: kind === 'running' && !ended && Boolean(old.optimizable), // what could be better is worth a question
+    remind: runs({ kind }) && !ended && Boolean(old.optimizable), // what could be better is worth a question
   });
   return {
     sourceId: `contracts:${old.id || old.contractId}`, input, check, ended, endDate, endsOn: ended ? (endDate ?? null) : null,
@@ -172,7 +173,7 @@ export function importContracts(db: Db, data: unknown, write: boolean, everyoneN
       for (const plan of fresh) {
         const memberIds = plan.everyone ? all.filter((m) => m.kind === 'person').map((m) => m.id) : plan.people.map(idOf);
         const id = store.addContract({ ...plan.input, memberIds });
-        db.prepare('UPDATE contracts SET source_id = ? WHERE id = ?').run(plan.sourceId, id);
+        db.prepare('UPDATE contracts SET source_id = ?, kind_guessed = 1 WHERE id = ?').run(plan.sourceId, id);
         for (const documentId of documentsOf(plan, tagged)) store.linkDocument(id, documentId);
         // Recorded like a cancellation made here, so it can be undone here too.
         if (plan.ended) store.decide({ contractId: id, userId: null, choice: 'sent', deadline: null, endsOn: plan.endsOn, until: null });
@@ -213,7 +214,7 @@ export function fillIn(db: Db, data: unknown, write: boolean, tagged: Tagged = n
 
       let { terms, remind } = c;
       // Terms belong together, so they are left alone as soon as someone has said how to cancel.
-      if (c.kind === 'running' && c.status === 'active' && terms.noticeValue === undefined && !terms.noticeTo) {
+      if (runs(c) && c.status === 'active' && terms.noticeValue === undefined && !terms.noticeTo) {
         // An end date from the first import may be replaced by the confirmed one, but not a date entered here.
         const own = terms.termEnd !== endDate ? terms.termEnd : undefined;
         const next = { ...input.terms, termEnd: own ?? input.terms.termEnd ?? terms.termEnd, renewalMonths: terms.renewalMonths ?? input.terms.renewalMonths };

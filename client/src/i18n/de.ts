@@ -33,6 +33,8 @@ export const de: Messages = {
   frequency: { weekly: 'pro Woche', 'bi-weekly': 'alle zwei Wochen', monthly: 'im Monat', quarterly: 'im Quartal', yearly: 'im Jahr', 'one-time': 'einmalig' },
   categories: { Home: 'Wohnen', Insurance: 'Versicherungen', 'Phone & Internet': 'Telefon & Internet', Mobility: 'Mobilität', Leisure: 'Freizeit', Money: 'Geld', Retirement: 'Altersvorsorge', Other: 'Sonstiges' },
 
+  kinds: { subscription: 'Abo oder Dienst', insurance: 'Versicherung', home: 'Wohnen & Energie', loan: 'Kredit', saving: 'Rente oder Sparen' },
+
   nav: { now: 'Jetzt', ahead: 'Was kommt', household: 'Haushalt', main: 'Hauptmenü', menu: 'Menü', close: 'Schließen', signOut: 'Abmelden', sharedBy: (names) => `Gemeinsam genutzt von ${names}`, signedInAs: (name) => `Angemeldet als ${name}` },
 
   now: {
@@ -47,7 +49,7 @@ export const de: Messages = {
   },
   ahead: { nothing: 'Nichts. Alles läuft einfach.', open: (n) => count(n, 'Frage', 'Fragen').replace(/^Ein /, 'Eine ') + ' offen', choose: 'Auswählen, wo Pacts vorher fragt' },
   timeline: { zoomOut: 'Herauszoomen', dates: (n) => count(n, 'Termin', 'Termine') },
-  chart: { year: 'Jahr', drag: 'Zieh zu einem Jahr', left: (amount) => (amount ? `noch ${amount} offen` : 'nichts mehr offen'), paidIn: (amount) => `${amount || 'nichts'} eingezahlt`, leftOf: (name) => `Was bei ${name} jedes Jahr noch offen ist`, paidInto: (name) => `Was jedes Jahr in ${name} eingezahlt ist` },
+  chart: { year: 'Jahr', drag: 'Zieh zu einem Jahr', left: (amount) => (amount ? `noch ${amount} offen` : 'nichts mehr offen'), paidIn: (amount) => `${amount || 'nichts'} eingezahlt`, worth: (amount) => `${amount} wert`, keyPaidIn: 'Eingezahlt', keyWorth: 'Wert', leftOf: (name) => `Was bei ${name} jedes Jahr noch offen ist`, paidInto: (name) => `Was jedes Jahr in ${name} eingezahlt ist` },
 
   events: {
     deadline: (name) => `${name}: behalten oder kündigen`,
@@ -106,6 +108,15 @@ export const de: Messages = {
     soFar: (amount, since) => `Seit ${since} etwa ${amount}.`, since: (date) => `Seit ${date}.`,
     prices: (now, earlier) => `Jetzt ${now}, ${earlier.map(([price, until]) => `bis ${until} ${price}`).join(', ')}.`,
     loan: (amount, year, rate) => `${amount} geliehen im Jahr ${year}, Zinssatz ${rate}.`,
+    covers: (amount, first) => [amount && `Zahlt bis zu ${amount}.`, first && `Die ersten ${first} zahlst du selbst.`].filter(Boolean).join(' '),
+    energyFits: (usage, need) => `Deine ${usage} kWh im Jahr kosten etwa ${need} im Monat. Dein Abschlag passt.`,
+    energyShort: (usage, need, diff) => `Deine ${usage} kWh im Jahr kosten etwa ${need} im Monat. Rechne am Jahresende mit etwa ${diff} Nachzahlung.`,
+    energyOver: (usage, need, diff) => `Deine ${usage} kWh im Jahr kosten etwa ${need} im Monat. Am Jahresende bekommst du vielleicht etwa ${diff} zurück.`,
+    progress: (percent, left) => `${percent} abbezahlt, noch ${left} offen.`, paidBack: 'Alles abbezahlt.',
+    worth: (worth, when, diff, more) => `Wert im ${when}: ${worth}${diff && `, ${diff} ${more ? 'mehr' : 'weniger'}, als du eingezahlt hast`}.`,
+    actualRate: (rate, since) => `Das sind ${rate} Zinsen im Jahr seit ${since}.`,
+    lately: (rate) => `Seit der vorigen Mitteilung: ${rate} im Jahr.`,
+    meter: 'Zählernummer', usage: 'Verbrauch im Jahr', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution',
     copy: 'Kopieren', edit: 'Bearbeiten', editAll: 'Alles bearbeiten', askMe: 'Vor der Verlängerung fragen', notSure: 'Doch nicht sicher behalten', undoCancel: 'Kündigung zurücknehmen', cancel: 'Diesen Vertrag kündigen',
     notes: 'Notizen', writeNote: 'Notiz schreiben',
     details: 'Angaben', termEnds: 'Laufzeit endet', notice: 'Kündigungsfrist', noNotice: 'Keine', renews: 'Verlängert sich um', after: 'Danach', anyTime: 'Jederzeit kündbar', sinceLabel: 'Seit', number: 'Nummer',
@@ -122,7 +133,17 @@ export const de: Messages = {
     foundFor: (text) => `Gefunden für „${text}“`, suggested: 'Könnte dazugehören', nothing: 'Nichts gefunden. Versuch ein anderes Wort.',
   },
 
-  all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', running: 'Läuft', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  types: {
+    title: 'Stimmen die Arten?', check: (n) => `Art von ${n} ${n === 1 ? 'Vertrag' : 'Verträgen'} prüfen`, intro: 'Pacts hat hier geraten. Ändere, was nicht stimmt, und bestätige dann den Rest.',
+    rest: 'Der Rest stimmt', done: 'Alle Arten sind geprüft.',
+  },
+  statements: {
+    add: 'Mitteilung eintragen', count: (n) => (n === 1 ? 'Eine Mitteilung' : count(n, '', 'Mitteilungen')), remove: (date) => `Mitteilung vom ${date} entfernen`,
+    why: { loan: 'Trag ein, was laut Bank noch offen ist. Dann zählen auch Sondertilgungen und ein neuer Zins.', saving: 'Trag den Wert aus deiner jährlichen Mitteilung ein, dann rechnet Pacts den tatsächlichen Zins aus.' },
+    date: 'Datum der Mitteilung', value: { loan: 'Noch offen in €', saving: 'Wert in €' }, paidInHint: 'Leer lassen, dann rechnet Pacts mit deinen Zahlungen',
+    incomplete: 'Bitte trag Datum und Betrag ein.', future: 'Das Datum darf nicht in der Zukunft liegen.',
+  },
   tiredPage: {
     sum: (amount) => `Das alles läuft einfach${amount && `, für ${amount} im Monat`}.`,
     top: (top, all) => `Die teuersten fünf kosten ${top} von diesen ${all} im Monat.`,
@@ -143,8 +164,10 @@ export const de: Messages = {
   },
 
   fields: {
-    name: 'Name', company: 'Firma', with: 'Bei', kind: 'Das ist etwas,', kinds: { running: 'das ich nutze', loan: 'das ich abbezahle', saving: 'auf das ich spare' },
+    name: 'Name', company: 'Firma', with: 'Bei', kind: 'Art',
     category: 'Bereich', cost: 'Kosten in €', often: 'Wie oft',
+    covered: 'Zahlt bis zu (in €)', deductible: 'Selbstbeteiligung in €', deductibleHint: 'Was du zuerst selbst zahlst',
+    usage: 'Verbrauch im Jahr in kWh', usageHint: 'Steht auf deiner letzten Rechnung', unitPrice: 'Preis pro kWh in Cent', basePrice: 'Grundpreis im Monat in €', meter: 'Zählernummer', deposit: 'Kaution in €',
     earlierPrices: 'Frühere Preise', priceUntil: (price, until) => `${price}, bis ${until}`, removePrice: (price) => `Entfernen: ${price}`,
     frequency: { monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich', weekly: 'Wöchentlich', 'bi-weekly': 'Alle zwei Wochen', 'one-time': 'Einmalig' },
     borrowed: 'Geliehener Betrag in €', rate: 'Zinssatz in %', started: 'Beginn', fixedUntil: 'Zins fest bis', fixedHint: 'Leer lassen, wenn der Zins bis zum Ende fest ist',
@@ -161,14 +184,17 @@ export const de: Messages = {
     needTerm: 'Bitte trag ein, wann die Laufzeit endet, oder wähl „Weiß ich nicht“.',
     needLoan: 'Ein Kredit braucht den geliehenen Betrag, den Zinssatz und den Beginn.',
     needName: 'Bitte gib einen Namen ein.',
-    labels: { notice: 'Kündigungsfrist', renewal: 'Verlängerung', borrowed: 'Geliehener Betrag', rate: 'Zinssatz', paidIn: 'Bisher eingezahlt', expected: 'Erwartete Auszahlung', guaranteed: 'Garantiert', cost: 'Kosten' },
+    labels: { notice: 'Kündigungsfrist', renewal: 'Verlängerung', borrowed: 'Geliehener Betrag', rate: 'Zinssatz', paidIn: 'Bisher eingezahlt', expected: 'Erwartete Auszahlung', guaranteed: 'Garantiert', cost: 'Kosten', covered: 'Zahlt bis zu', deductible: 'Selbstbeteiligung', usage: 'Verbrauch', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution' },
   },
 
   add: {
-    kinds: { running: ['Etwas, das ich nutze', 'Handy, Strom, Versicherung'], loan: ['Etwas, das ich abbezahle', 'Baukredit, Autokredit'], saving: ['Etwas, auf das ich spare', 'Rente, Lebensversicherung'] },
+    kinds: {
+      subscription: ['Etwas, das ich nutze', 'Handy, Streaming, Fitnessstudio'], insurance: ['Etwas, das mich absichert', 'Haftpflicht, Kfz, Hausrat'], home: ['Etwas für mein Zuhause', 'Miete, Strom, Gas'],
+      loan: ['Etwas, das ich abbezahle', 'Baukredit, Autokredit'], saving: ['Etwas, auf das ich spare', 'Rente, Lebensversicherung'],
+    },
     step: (n, of) => `Frage ${n} von ${of}`,
     what: 'Was ist es?', call: 'Wie nennst du es?', withWhom: 'Bei wem ist der Vertrag?', payIn: 'Was zahlst du ein?', cost: 'Was kostet es?',
-    details: { running: 'Wann kannst du kündigen?', loan: 'Wie läuft der Kredit?', saving: 'Wann wird ausgezahlt?' },
+    details: { loan: 'Wie läuft der Kredit?', saving: 'Wann wird ausgezahlt?' },
     many: 'Du kannst mehrere auswählen.', unsure: 'Nicht sicher? Lass es leer, du kannst es später nachtragen.', next: 'Weiter',
     saved: 'Das war’s.', savedText: 'Wir melden uns, wenn es wichtig wird.', see: 'Ansehen', another: 'Noch einen anlegen',
   },
@@ -210,6 +236,8 @@ export const errors: Record<string, string> = {
   'Only people without a login can be invited': 'Einladen kannst du nur Personen ohne Zugang',
   'Not found': 'Nicht gefunden',
   'Unknown person or thing': 'Unbekannte Person oder unbekanntes Ding',
+  'Only loans and savings have statements': 'Mitteilungen gibt es nur bei Krediten und beim Sparen',
+  'A statement cannot be in the future': 'Eine Mitteilung kann nicht in der Zukunft liegen',
   'Contract not found': 'Diesen Vertrag gibt es nicht mehr',
   'Nothing to undo': 'Es gibt nichts rückgängig zu machen',
   'Person or thing not found': 'Diese Person oder dieses Ding gibt es nicht mehr',

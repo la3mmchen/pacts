@@ -15,6 +15,18 @@ Without the example data, the first visit asks you to create the first login. `t
 
 Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking about a contract or offering to cancel it. "Tired of something?" lists everything else that runs, most expensive first.
 
+There are five types of contracts:
+
+| Type | What it shows besides the cost |
+|---|---|
+| Subscription or service | When you can cancel |
+| Insurance | The same, plus what it covers and what you pay yourself |
+| Home & energy | The same, plus whether your payments cover the power or gas you use |
+| Loan | How much is paid back, and when it will be done |
+| Pension or savings | What it is worth, and the actual interest a year |
+
+For loans and savings, add the figures from the statement you get once a year. A loan is then counted on from there, so extra payments and a new rate are in it. For savings, Pacts compares what you paid in with what it is worth now. Contracts from before there were types got a guessed one: "All contracts" asks you to check them.
+
 When the cost of a contract changes, Pacts keeps the old price and shows it: "€54.00 now, €49.00 until March 2026." Changes within a month of adding the contract, or of the last change, count as corrections. The month is when you entered the new price, so enter it once it applies. Earlier prices can be removed under "Edit all".
 
 ## How it is built
@@ -95,7 +107,7 @@ You can repeat it: contracts that are already in Pacts are skipped, never overwr
 
 If Paperless is connected, documents with the contract's tag there (its own one, or `c:` and the start of its ID) are linked too. Documents that were only matched by correspondent are not.
 
-Pacts has no fields for tags and custom fields, so they end up in the notes. Tags are kept there but not shown. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to "something I owe".
+Pacts has no fields for tags and custom fields, so they end up in the notes. Tags are kept there but not shown. Attached files, the history of notes and answers about needs stay behind. Amounts in other currencies are not converted, but noted. Loans have to be changed by hand to the type "Loan".
 
 ## Backup
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
-import { costOf, costSoFar, mailLink, pricesOf, webLink } from '../src/copy.ts';
+import { costOf, costSoFar, detailsOf, growthOf, mailLink, pricesOf, progressOf, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -15,7 +15,7 @@ test('numbers as people type them', () => {
 });
 
 test('a form becomes a contract', () => {
-  const d = { ...emptyDraft('running'), name: 'Magazine', cancel: 'term' as const, termEnd: '2027-06-30' };
+  const d = { ...emptyDraft('subscription'), name: 'Magazine', cancel: 'term' as const, termEnd: '2027-06-30' };
   assert.deepEqual(toInput(d, '2027-03-02').terms, { termEnd: '2027-06-30', noticeValue: 1, noticeUnit: 'months', renewalMonths: 0 });
   assert.equal(toInput({ ...d, noticeValue: '' }, '2027-03-02').terms.noticeValue, 0);
   assert.throws(() => toInput({ ...d, termEnd: '' }, '2027-03-02'), /term ends/);
@@ -24,12 +24,12 @@ test('a form becomes a contract', () => {
 });
 
 test('saving without changes keeps every value', () => {
-  const marked = { ...toInput({ ...emptyDraft('running'), name: 'Old' }, '2027-03-02'), remind: true, terms: { termEnd: '2027-06-30' }, since: '2020-01-01', contact: { email: 'a@example.com' } } as Contract;
+  const marked = { ...toInput({ ...emptyDraft('subscription'), name: 'Old' }, '2027-03-02'), remind: true, terms: { termEnd: '2027-06-30' }, since: '2020-01-01', contact: { email: 'a@example.com' } } as Contract;
   const again = toInput(toDraft(marked), '2027-03-02', marked);
   assert.deepEqual([again.remind, again.terms.noticeValue, again.since, again.contact], [true, undefined, '2020-01-01', { email: 'a@example.com' }]); // no made-up notice
   const all: Terms[] = [{}, { renewalMonths: 12 }, { termEnd: '2027-06-30' }, { noticeTo: 'any-time', termEnd: '2027-06-30' }, { noticeTo: 'quarter-end', noticeValue: 6, noticeUnit: 'weeks' }];
   for (const terms of all) {
-    const c = { ...toInput({ ...emptyDraft('running'), name: 'Old' }, '2027-03-02'), amount: 83.333, terms } as Contract;
+    const c = { ...toInput({ ...emptyDraft('subscription'), name: 'Old' }, '2027-03-02'), amount: 83.333, terms } as Contract;
     const saved = JSON.parse(JSON.stringify(toInput(toDraft(c), '2027-03-02', c)));
     assert.deepEqual([saved.amount, { noticeUnit: 'months', ...saved.terms }], [83.333, { noticeUnit: 'months', ...terms }]); // a unit without a number means nothing
   }
@@ -70,14 +70,14 @@ test('notes from the import read like normal notes', () => {
   assert.equal(splitNotes({ notes: 'Call: Monday\nSee https://example.com', since: null, contact: {} }).shown, 'Call: Monday\nSee https://example.com');
   assert.deepEqual(splitNotes({ notes: 'From the contracts app:\nTags: a\nSince: soon', since: null, contact: {} }), { shown: 'Since: soon', hidden: ['Tags: a'], known: { since: null, contact: {} } });
 
-  const contract = { ...toInput({ ...emptyDraft('running'), name: 'Cat' }, '2027-03-02'), ...c } as Contract;
+  const contract = { ...toInput({ ...emptyDraft('subscription'), name: 'Cat' }, '2027-03-02'), ...c } as Contract;
   const draft = toDraft(contract);
   assert.equal(toInput(draft, '2027-03-02', contract).notes, notes);
   assert.equal(toInput({ ...draft, notes: 'Excess 300' }, '2027-03-02', contract).notes, saved.notes);
 });
 
 test('what a contract has cost so far', () => {
-  const c = { kind: 'running', direction: 'expense', monthly: 3, since: '2023-07-31', endsOn: null, prices: [] as Contract['prices'] } as Contract;
+  const c = { kind: 'subscription', direction: 'expense', monthly: 3, since: '2023-07-31', endsOn: null, prices: [] as Contract['prices'] } as Contract;
   assert.equal(costSoFar(c, '2026-12-31'), 123);
   assert.equal(costSoFar({ ...c, endsOn: '2024-07-31' }, '2026-12-31'), 36); // not after it ended
   const price = (monthly: number, until: string, frequency = 'monthly') => ({ id: 1, amount: frequency === 'yearly' ? monthly * 12 : monthly, frequency, monthly, until }) as Contract['prices'][number];
@@ -102,4 +102,33 @@ test('contracts by company', () => {
   const contract = (company: string, monthly: number, more = {}) => ({ company, monthly, status: 'active', direction: 'expense', ...more }) as Contract;
   const found = byCompany([contract('Zeta', 5), contract('Alba AG', 10), contract('', 1), contract('Alba', 20), contract('alba', 99, { status: 'cancelled' }), contract('Alba', 7, { direction: 'income' })]);
   assert.deepEqual(found.map((x) => [x.name, x.contracts.length, x.monthly]), [['Alba', 4, 30], ['Zeta', 1, 5]]);
+});
+
+test('details of insurances and power', () => {
+  const insurance = toInput({ ...emptyDraft('insurance'), name: 'Liability', covered: '10.000.000', deductible: '150' }, '2027-03-02');
+  assert.deepEqual([insurance.category, insurance.insurance, insurance.home], ['Insurance', { covered: 10000000, deductible: 150 }, null]);
+  assert.equal(toInput({ ...emptyDraft('insurance'), name: 'Liability' }, '2027-03-02').insurance, null);
+  const power = toInput({ ...emptyDraft('home'), name: 'Power', usage: '2.900', unitPrice: '32,125', meter: ' 1EMH ' }, '2027-03-02');
+  assert.deepEqual(power.home, { meter: '1EMH', usage: 2900, unitPrice: 32.125, basePrice: undefined, deposit: undefined });
+  assert.equal(toInput({ ...emptyDraft('subscription'), name: 'Power', usage: '2900' }, '2027-03-02').home, null);
+  assert.throws(() => toInput({ ...emptyDraft('home'), name: 'Power', usage: 'a lot' }, '2027-03-02'), /Usage/);
+
+  const c = { amount: 84, home: { usage: 2900, unitPrice: 32.5 }, insurance: null } as Contract;
+  assert.equal(detailsOf({ ...c, energy: { need: 90.54, short: 78.48 } }), 'Your 2,900 kWh a year cost about €91 a month. Expect to pay about €78 extra at the end of the year.');
+  assert.equal(detailsOf({ ...c, energy: { need: 70, short: -168 } }), 'Your 2,900 kWh a year cost about €70 a month. You may get about €168 back at the end of the year.');
+  assert.equal(detailsOf({ ...c, energy: { need: 85, short: 12 } }), 'Your 2,900 kWh a year cost about €85 a month, so your payments fit.');
+  assert.equal(detailsOf({ ...c, energy: null }) + detailsOf({ ...c, amount: 0, energy: { need: 85, short: 1020 } }), '');
+  assert.equal(detailsOf({ ...c, energy: null, insurance: { covered: 65000 } }), 'Covers up to €65,000.');
+});
+
+test('how far a loan is, and how savings do', () => {
+  assert.equal(progressOf({ left: 196000, paid: 104000, share: 0.3467 }), '34% paid back, €196,000 to go.');
+  assert.equal(progressOf({ left: 40, paid: 9960, share: 0.996 }), '99% paid back, €40 to go.');
+  assert.equal(progressOf({ left: 0, paid: 10000, share: 1 }), 'All paid back.');
+  const growth = { worth: 21040, on: '2027-01-02', paidIn: 18120, since: '2014-06-02', rate: 2.1, lately: 2.6 };
+  const say = (more: object) => growthOf({ growth: { ...growth, ...more } } as Contract);
+  assert.equal(say({}), 'Worth €21,040 in January 2027, €2,920 more than you paid in. That’s 2.1% interest a year since June 2014. Since the statement before: 2.6% a year.');
+  assert.equal(say({ worth: 18000, rate: -0.1, lately: null }), 'Worth €18,000 in January 2027, €120 less than you paid in. That’s -0.1% interest a year since June 2014.');
+  assert.equal(say({ paidIn: null, rate: null, lately: null }), 'Worth €21,040 in January 2027.');
+  assert.equal(growthOf({ growth: null } as Contract), '');
 });

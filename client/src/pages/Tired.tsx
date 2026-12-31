@@ -4,7 +4,7 @@ import { cost, euro, isKept, roundEuro, shortDate, willAsk } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { t } from '../i18n/index.ts';
 import { Others } from '../Others.tsx';
-import type { Contract } from '../types.ts';
+import { type Contract, runs } from '../types.ts';
 
 const TOP = 5;
 const sum = (contracts: Contract[]) => contracts.reduce((total, c) => total + c.monthly, 0);
@@ -15,7 +15,7 @@ export function Tired() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   // Those with a letter to send are on their way out already.
-  const all = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && c.direction === 'expense' && !tasks.some((x) => x.contractId === c.id && x.type === 'send'));
+  const all = contracts.filter((c) => runs(c) && c.status === 'active' && c.direction === 'expense' && !tasks.some((x) => x.contractId === c.id && x.type === 'send'));
   const kept = all.filter(isKept);
   const running = all.filter((c) => !isKept(c)).sort((a, b) => b.monthly - a.monthly || b.amount - a.amount);
   const cancel = async (id: number) => {

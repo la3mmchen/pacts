@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { cost, monthYear } from '../copy.ts';
 import { type Draft, toDraft, toInput } from '../draft.ts';
-import { CategoryField, CostFields, Field, KindFields, MemberPicker, Select } from '../Fields.tsx';
+import { CategoryField, CostFields, Field, KindField, KindFields, MemberPicker, MoreFields } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Contact, Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
@@ -49,7 +49,7 @@ function Form({ contract }: { contract: Contract }) {
       <form className="form" onSubmit={save}>
         <Field label={t.fields.name} value={draft.name} onChange={(name) => set({ name })} />
         <Field label={t.fields.with} value={draft.company} onChange={(company) => set({ company })} />
-        <Select label={t.fields.kind} value={draft.kind} onChange={(kind) => set({ kind: kind as Draft['kind'] })} options={Object.entries(t.fields.kinds)} />
+        <KindField draft={draft} set={set} />
         <CostFields draft={draft} set={set} />
         {prices.length > 0 && (
           <div>
@@ -62,6 +62,7 @@ function Form({ contract }: { contract: Contract }) {
             </ul>
           </div>
         )}
+        <MoreFields draft={draft} set={set} />
         <KindFields draft={draft} set={set} />
         <CategoryField draft={draft} set={set} />
         <Field label={t.fields.number} value={draft.reference} onChange={(reference) => set({ reference })} />

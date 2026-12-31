@@ -90,6 +90,23 @@ export const MIGRATIONS = [
   CREATE INDEX prices_by_contract ON prices(contract_id, until);`,
   // The last day someone entered a different price, to tell corrections from real changes.
   'ALTER TABLE contracts ADD COLUMN priced_on TEXT',
+  // "running" becomes three kinds. The first guess is marked, so someone can check it.
+  `ALTER TABLE contracts ADD COLUMN insurance TEXT;
+  ALTER TABLE contracts ADD COLUMN home TEXT;
+  ALTER TABLE contracts ADD COLUMN kind_guessed INTEGER NOT NULL DEFAULT 0;
+  UPDATE contracts SET kind_guessed = 1, kind = CASE
+    WHEN category = 'Insurance' OR name LIKE '%versicherung%' OR name LIKE '%insurance%' THEN 'insurance'
+    WHEN category = 'Home' THEN 'home'
+    ELSE 'subscription' END WHERE kind = 'running';`,
+  // What is left of a loan, or what savings are worth, as the bank or insurer wrote it
+  `CREATE TABLE statements (
+    id INTEGER PRIMARY KEY,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    value REAL NOT NULL,
+    paid_in REAL,
+    UNIQUE (contract_id, date)
+  ) STRICT;`,
 ];
 
 export type Db = DatabaseSync;

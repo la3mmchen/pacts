@@ -3,6 +3,7 @@ import { shortDate } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import { itemsOf, summary, yearsOf } from '../periods.ts';
 import { t } from '../i18n/index.ts';
+import { runs } from '../types.ts';
 
 export function Ahead() {
   const { today, tasks, events, contracts } = useHousehold();
@@ -26,7 +27,7 @@ export function Ahead() {
           </li>
         ))}
       </ol>
-      {contracts.some((c) => c.kind === 'running' && c.status === 'active') && <Link className="link" to="/ask">{t.ahead.choose}</Link>}
+      {contracts.some((c) => runs(c) && c.status === 'active') && <Link className="link" to="/ask">{t.ahead.choose}</Link>}
     </main>
   );
 }
