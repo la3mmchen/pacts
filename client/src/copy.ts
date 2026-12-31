@@ -23,6 +23,18 @@ const FREQUENCY = { weekly: 'a week', 'bi-weekly': 'every two weeks', monthly: '
 export const cost = (c: Pick<Contract, 'amount' | 'frequency'>) => `${euro(c.amount)} ${FREQUENCY[c.frequency]}`;
 
 export const membersOf = (c: Contract, members: Member[]) => members.filter((m) => c.memberIds.includes(m.id));
+/** What someone or something costs. Shared contracts are only counted, because nobody really pays an even part of them. */
+export function costOf(member: Member, contracts: Contract[], members: Member[]): string {
+  const all = contracts.filter((c) => c.status === 'active' && c.memberIds.includes(member.id));
+  if (!all.length) return 'No contracts yet';
+  // For a thing, everything counts. A person shares a contract only with other people, not with the car it is for.
+  const own = member.kind === 'thing' ? all : all.filter((c) => membersOf(c, members).filter((m) => m.kind === 'person').length === 1);
+  const shared = all.length - own.length;
+  const sum = own.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
+  const first = own.length && `${count(own.length, 'contract')}${member.kind === 'person' ? ` just for ${member.name}` : ''}${sum ? `, ${euro(sum)} a month` : ''}.`;
+  const amount = count(shared, 'shared contract');
+  return [first, shared && `${amount[0].toUpperCase()}${amount.slice(1)}.`].filter(Boolean).join(' ').replace(/^./, (letter) => letter.toUpperCase());
+}
 export function facts(c: Contract, members: Member[]) {
   const names = membersOf(c, members).map((m) => m.name);
   return [c.company, c.amount ? cost(c) : ''].filter(Boolean).join(', ') + '.' + (names.length ? ` For ${list(names)}.` : '');

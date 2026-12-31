@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Link } from 'react-router';
-import { count, euro } from '../copy.ts';
+import { costOf } from '../copy.ts';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import { CopyButton } from '../TaskView.tsx';
@@ -15,7 +15,6 @@ export function HouseholdPage() {
   return (
     <main className="page">
       <h1>Household</h1>
-      <p className="muted">Shared costs are split evenly.</p>
       {([['person', 'People'], ['thing', 'Things']] as const).map(([kind, title]) => {
         const own = members.filter((m) => m.kind === kind);
         return own.length > 0 && <section key={kind}><h2 className="label">{title}</h2>{own.map((m) => <MemberRow key={m.id} member={m} />)}</section>;
@@ -26,12 +25,11 @@ export function HouseholdPage() {
 }
 
 function MemberRow({ member }: { member: Member }) {
-  const { contracts, me, change } = useHousehold();
+  const { contracts, members, me, change } = useHousehold();
   const [link, setLink] = useState('');
   const [sure, setSure] = useState(false);
   const [newName, setNewName] = useState<string | null>(null); // null: not renaming
-  const own = contracts.filter((c) => c.status === 'active' && c.memberIds.includes(member.id));
-  const share = own.filter((c) => c.direction === 'expense').reduce((sum, c) => sum + c.monthly / c.memberIds.length, 0);
+  const hasContracts = contracts.some((c) => c.status === 'active' && c.memberIds.includes(member.id));
   const path = `/members/${member.id}`;
   const invite = async () => {
     const made = await change<{ token: string }>('POST', `${path}/invite`);
@@ -45,8 +43,8 @@ function MemberRow({ member }: { member: Member }) {
     <details className="member">
       <summary className="row"><b>{member.name}</b>{member.kind === 'person' && <span className="muted">{ACCESS[member.access]}</span>}</summary>
       <div className="member-body">
-        <p>{own.length ? `${count(own.length, 'contract')}, ${euro(share)} a month` : 'No contracts yet'}</p>
-        {own.length > 0 && <Link className="link" to={`/contracts?for=${member.id}`}>Show them</Link>}
+        <p>{costOf(member, contracts, members)}</p>
+        {hasContracts && <Link className="link" to={`/contracts?for=${member.id}`}>Show them</Link>}
         {member.id === me.memberId && <Link className="link" to="/password">Change password</Link>}
         {newName === null ? <button className="link" onClick={() => setNewName(member.name)}>Rename</button> : (
           <form className="form" onSubmit={rename}>

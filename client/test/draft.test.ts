@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mailLink, webLink } from '../src/copy.ts';
+import { costOf, mailLink, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
-import type { Contract, Terms } from '../src/types.ts';
+import type { Contract, Member, Terms } from '../src/types.ts';
 
 test('numbers as people type them', () => {
   for (const [text, value] of [['12.50', 12.5], ['12,50', 12.5], ['1.200,50', 1200.5], ['1,200.50', 1200.5], ['300.000', 300000], ['1,200', 1200], ['1.200.000', 1200000], ['1.9 %', 1.9], ['0.125', 0.125], ['€ 54', 54], ['', undefined]] as const)
@@ -38,4 +38,16 @@ test('only real addresses become links', () => {
   for (const bad of ['javascript:alert(1)', 'not a site', 'data:text/html,x']) assert.equal(webLink(bad), null, bad);
   assert.equal(mailLink('a@example.com', 'Kündigung: X & Y', 'a\nb'), 'mailto:a@example.com?subject=K%C3%BCndigung%3A%20X%20%26%20Y&body=a%0D%0Ab');
   assert.equal(mailLink('a@example.com?bcc=x@example.com'), null);
+});
+
+test('what someone or something costs', () => {
+  const members = [[1, 'Leni', 'person'], [2, 'Alex', 'person'], [3, 'Car', 'thing']].map(([id, name, kind]) => ({ id, name, kind, access: 'none' }) as Member);
+  const contract = (monthly: number, memberIds: number[], more = {}) => ({ monthly, memberIds, status: 'active', direction: 'expense', ...more }) as Contract;
+  const contracts = [contract(10, [1]), contract(40, [1, 2]), contract(60, [2, 3]), contract(80, [1, 2, 3]), contract(5, [1], { status: 'cancelled' }), contract(7, [1], { direction: 'income' })];
+  const said = (id: number, list = contracts) => costOf(members[id - 1], list, members);
+  assert.equal(said(1), 'Two contracts just for Leni, €10.00 a month. Two shared contracts.');
+  assert.equal(said(2), 'One contract just for Alex, €60.00 a month. Two shared contracts.');
+  assert.equal(said(3), 'Two contracts, €140.00 a month.'); // never only a part
+  assert.equal(said(1, [contract(40, [1, 2])]), 'One shared contract.');
+  assert.equal(said(1, []), 'No contracts yet');
 });
