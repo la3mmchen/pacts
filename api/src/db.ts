@@ -1,0 +1,92 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+// Each entry upgrades the database by one version. Only ever add to the end.
+export const MIGRATIONS = [
+  `
+  CREATE TABLE members (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    kind TEXT NOT NULL CHECK (kind IN ('person', 'thing'))
+  ) STRICT;
+  CREATE TABLE users (
+    id INTEGER PRIMARY KEY,
+    member_id INTEGER NOT NULL UNIQUE REFERENCES members(id),
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE invites (
+    member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL
+  ) STRICT;
+  CREATE TABLE contracts (
+    id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL,
+    company TEXT NOT NULL,
+    reference TEXT NOT NULL,
+    category TEXT NOT NULL,
+    amount REAL NOT NULL,
+    frequency TEXT NOT NULL,
+    direction TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    terms TEXT NOT NULL,
+    loan TEXT,
+    saving TEXT,
+    status TEXT NOT NULL DEFAULT 'active',
+    ends_on TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) STRICT;
+  CREATE TABLE contract_members (
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+    PRIMARY KEY (contract_id, member_id)
+  ) STRICT;
+  CREATE TABLE decisions (
+    id INTEGER PRIMARY KEY,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    choice TEXT NOT NULL,
+    deadline TEXT,
+    ends_on TEXT,
+    until TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) STRICT;
+  CREATE INDEX decisions_by_contract ON decisions(contract_id, id);
+  `,
+  'ALTER TABLE contracts ADD COLUMN remind INTEGER NOT NULL DEFAULT 0',
+];
+
+export type Db = DatabaseSync;
+
+export function openDb(dir: string | null): Db {
+  if (dir) mkdirSync(dir, { recursive: true });
+  const db = new DatabaseSync(dir ? join(dir, 'pacts.db') : ':memory:');
+  // No WAL mode: it needs shared memory, which is not reliable on folders mounted into Docker.
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  const { user_version: version } = db.prepare('PRAGMA user_version').get() as { user_version: number };
+  if (version > MIGRATIONS.length) throw new Error('This database was made by a newer version of Pacts.');
+  for (let i = version; i < MIGRATIONS.length; i++) transaction(db, () => db.exec(`${MIGRATIONS[i]}; PRAGMA user_version = ${i + 1};`));
+  return db;
+}
+
+/** All or nothing. */
+export function transaction<T>(db: Db, run: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = run();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}

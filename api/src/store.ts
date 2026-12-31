@@ -1,0 +1,104 @@
+import { type Db, transaction } from './db.ts';
+import { HttpError } from './errors.ts';
+import type { Choice, Contract, ContractInput, Decision } from './types.ts';
+
+export interface Member {
+  id: number;
+  name: string;
+  kind: 'person' | 'thing';
+  access: 'login' | 'invited' | 'none';
+}
+
+const COLUMNS = ['kind', 'name', 'company', 'reference', 'category', 'amount', 'frequency', 'direction', 'notes', 'remind', 'terms', 'loan', 'saving'] as const;
+const values = (input: ContractInput) =>
+  COLUMNS.map((column) => {
+    const value = input[column];
+    if (typeof value === 'boolean') return Number(value);
+    return typeof value === 'object' ? value && JSON.stringify(value) : value;
+  });
+
+type Row = Record<string, any>;
+const toContract = (row: Row, memberIds: number[]): Contract => ({
+  id: row.id, kind: row.kind, name: row.name, company: row.company, reference: row.reference, category: row.category,
+  amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
+  loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving),
+  status: row.status, endsOn: row.ends_on, memberIds,
+});
+const toDecision = (row: Row): Decision => ({
+  id: row.id, contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
+});
+
+export function createStore(db: Db) {
+  const setMembers = (id: number, memberIds: number[]) => {
+    db.prepare('DELETE FROM contract_members WHERE contract_id = ?').run(id);
+    for (const memberId of new Set(memberIds)) {
+      if (!db.prepare('SELECT 1 FROM members WHERE id = ?').get(memberId)) throw new HttpError(400, 'Unknown person or thing');
+      db.prepare('INSERT INTO contract_members VALUES (?, ?)').run(id, memberId);
+    }
+  };
+
+  const store = {
+    contracts(): Contract[] {
+      const links = db.prepare('SELECT contract_id, member_id FROM contract_members ORDER BY member_id').all() as Row[];
+      return (db.prepare('SELECT * FROM contracts ORDER BY id').all() as Row[]).map((row) =>
+        toContract(row, links.filter((l) => l.contract_id === row.id).map((l) => l.member_id)));
+    },
+    contract(id: number): Contract {
+      const row = db.prepare('SELECT * FROM contracts WHERE id = ?').get(id) as Row | undefined;
+      if (!row) throw new HttpError(404, 'Contract not found');
+      const links = db.prepare('SELECT member_id FROM contract_members WHERE contract_id = ? ORDER BY member_id').all(id) as Row[];
+      return toContract(row, links.map((l) => l.member_id));
+    },
+    addContract: (input: ContractInput): number =>
+      transaction(db, () => {
+        const { lastInsertRowid } = db.prepare(`INSERT INTO contracts (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`).run(...values(input));
+        setMembers(Number(lastInsertRowid), input.memberIds);
+        return Number(lastInsertRowid);
+      }),
+    updateContract: (id: number, input: ContractInput) =>
+      transaction(db, () => {
+        db.prepare(`UPDATE contracts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(...values(input), id);
+        setMembers(id, input.memberIds);
+      }),
+    deleteContract: (id: number) => void db.prepare('DELETE FROM contracts WHERE id = ?').run(id),
+
+    /** The latest decision per contract. */
+    decisions: (): Decision[] =>
+      (db.prepare('SELECT * FROM decisions WHERE id IN (SELECT MAX(id) FROM decisions GROUP BY contract_id)').all() as Row[]).map(toDecision),
+    decide: (d: { contractId: number; userId: number; choice: Choice; deadline: string | null; endsOn: string | null; until: string | null }) =>
+      transaction(db, () => {
+        db.prepare('INSERT INTO decisions (contract_id, user_id, choice, deadline, ends_on, until) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(d.contractId, d.userId, d.choice, d.deadline, d.endsOn, d.until);
+        if (d.choice === 'sent') db.prepare("UPDATE contracts SET status = 'cancelled', ends_on = ? WHERE id = ?").run(d.endsOn, d.contractId);
+      }),
+    undo: (contractId: number) =>
+      transaction(db, () => {
+        const last = db.prepare('SELECT * FROM decisions WHERE contract_id = ? ORDER BY id DESC LIMIT 1').get(contractId) as Row | undefined;
+        if (!last) throw new HttpError(404, 'Nothing to undo');
+        db.prepare('DELETE FROM decisions WHERE id = ?').run(last.id);
+        if (last.choice === 'sent') db.prepare("UPDATE contracts SET status = 'active', ends_on = NULL WHERE id = ?").run(contractId);
+      }),
+
+    members: (): Member[] =>
+      db.prepare(`
+        SELECT m.id, m.name, m.kind,
+          CASE WHEN u.id IS NOT NULL THEN 'login' WHEN i.expires_at > ? THEN 'invited' ELSE 'none' END AS access
+        FROM members m LEFT JOIN users u ON u.member_id = m.id LEFT JOIN invites i ON i.member_id = m.id ORDER BY m.id
+      `).all(Date.now()).map((row) => ({ ...row }) as unknown as Member),
+    member(id: number): Member {
+      const member = store.members().find((m) => m.id === id);
+      if (!member) throw new HttpError(404, 'Person or thing not found');
+      return member;
+    },
+    addMember(name: string, kind: Member['kind']): number {
+      if (db.prepare('SELECT 1 FROM members WHERE name = ?').get(name)) throw new HttpError(409, 'That name is already taken');
+      return Number(db.prepare('INSERT INTO members (name, kind) VALUES (?, ?)').run(name, kind).lastInsertRowid);
+    },
+    deleteMember(id: number) {
+      if (store.member(id).access === 'login') throw new HttpError(409, 'People with a login cannot be removed');
+      db.prepare('DELETE FROM members WHERE id = ?').run(id);
+    },
+  };
+  return store;
+}
+export type Store = ReturnType<typeof createStore>;

@@ -1,0 +1,114 @@
+version: '3'
+
+tasks:
+  default:
+    desc: List all tasks
+    silent: true
+    cmds:
+      - task --list
+
+  build:
+    desc: Build both frontend and backend Docker images
+    cmds:
+      - docker-compose build
+
+  run:
+    desc: Run the full application on http://localhost:3010
+    deps: [build]
+    cmds:
+      - docker-compose up -d --wait
+      - echo "Pacts is running on http://localhost:3010"
+
+  stop:
+    desc: Stop all running containers
+    cmds:
+      - docker-compose down
+
+  clean:
+    desc: Remove containers and images (keeps ./data)
+    cmds:
+      - docker-compose down --rmi local
+
+  logs:
+    desc: Show logs from all running containers
+    cmds:
+      - docker-compose logs -f
+
+  logs-api:
+    desc: Show logs from the API container
+    cmds:
+      - docker-compose logs -f api
+
+  logs-app:
+    desc: Show logs from the frontend container
+    cmds:
+      - docker-compose logs -f app
+
+  shell-api:
+    desc: Open a shell in the API container
+    cmds:
+      - docker-compose exec api sh
+
+  shell-app:
+    desc: Open a shell in the frontend container
+    cmds:
+      - docker-compose exec app sh
+
+  health:
+    desc: Check health of all services
+    cmds:
+      - curl -fsS -o /dev/null -w "Frontend %{http_code}\n" http://localhost:3010
+      - curl -fsS -w "\n" http://localhost:3011/api/health
+
+  load-test-data:
+    desc: Load example data into an empty app (sign in as lena or tom, password pacts-demo)
+    cmds:
+      - docker-compose exec -T api node src/seed.ts
+
+  reset-test-data:
+    desc: Delete EVERYTHING in the app and load fresh example data
+    prompt: This deletes all contracts, people and logins in ./data. Continue?
+    cmds:
+      - docker-compose exec -T api node src/seed.ts --reset
+
+  backup:
+    desc: Write a copy of the database to ./data/backups
+    cmds:
+      - docker-compose exec -T api node src/backup.ts
+
+  reset-password:
+    desc: "Give someone a new password: task reset-password -- lena"
+    cmds:
+      - docker-compose exec -T api node src/reset-password.ts {{.CLI_ARGS}}
+
+  install:
+    desc: Install npm packages for local development
+    cmds:
+      - npm --prefix api ci
+      - npm --prefix client ci
+
+  dev:
+    desc: Run without Docker and with live reload (own data in ./data/dev; stop "task run" first)
+    deps: [dev-api, dev-client]
+
+  dev-api:
+    internal: true
+    dir: api
+    env:
+      DATA_DIR: ../data/dev
+    cmds:
+      - npm run dev
+
+  dev-client:
+    internal: true
+    dir: client
+    cmds:
+      - npm run dev
+
+  test:
+    desc: Type checks and tests
+    cmds:
+      - npm --prefix api run typecheck
+      - npm --prefix api test
+      - npm --prefix client run typecheck
+      - npm --prefix client test

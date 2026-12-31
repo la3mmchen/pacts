@@ -1,0 +1,42 @@
+name: pacts
+
+services:
+  # Backend API. Not needed directly by the browser: the app passes /api on.
+  api:
+    build: ./api
+    container_name: pacts-api
+    ports:
+      - "127.0.0.1:3011:3011"
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      # Set to "true" once Pacts is served over HTTPS.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # Reverse proxies in front of the API. 1 is the app container below.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+      # If set, it is asked for when the first login is created.
+      SETUP_CODE: ${SETUP_CODE:-}
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3011/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Frontend
+  app:
+    build: ./client
+    container_name: pacts-app
+    ports:
+      # Only this machine. Use APP_BIND=0.0.0.0 to open it on your phone in the same network.
+      - "${APP_BIND:-127.0.0.1}:3010:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5

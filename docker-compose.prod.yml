@@ -1,0 +1,32 @@
+# Runs the published images behind your own HTTPS proxy.
+#   SETUP_CODE=<something long> docker-compose -f docker-compose.prod.yml up -d
+name: pacts
+
+services:
+  api:
+    image: ghcr.io/la3mmchen/pacts-api:${PACTS_VERSION:-latest}
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      COOKIE_SECURE: "true"
+      # Your HTTPS proxy plus the app container
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
+      # Asked for when the first login is created, so nobody else can take over a fresh server
+      SETUP_CODE: ${SETUP_CODE:?Set SETUP_CODE to something long and random}
+    volumes:
+      # Must be writable for user 1000: mkdir -p data && sudo chown 1000:1000 data
+      - ./data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3011/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    image: ghcr.io/la3mmchen/pacts-app:${PACTS_VERSION:-latest}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3010}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped

@@ -1,0 +1,178 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import type { Server } from 'node:http';
+import { createApp } from '../src/app.ts';
+import { createAuth } from '../src/auth.ts';
+import { openDb } from '../src/db.ts';
+import { seed, DEMO_PASSWORD } from '../src/seed.ts';
+
+let now = '2027-03-02';
+const db = openDb(null);
+let server: Server;
+let base: string;
+before(async () => {
+  await seed(db, now);
+  server = createApp(db, { today: () => now }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api`;
+});
+after(() => server.close());
+
+let session = '';
+async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = { cookie: session }) {
+  const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: res.status, cookie: res.headers.get('set-cookie') ?? '', body: (await res.json()) as any };
+}
+const state = async () => (await call('GET', '/state')).body;
+const named = (s: any, name: string) => s.contracts.find((c: any) => c.name === name);
+
+test('nothing is readable without a login', async () => {
+  for (const path of ['/state', '/export', '/contracts/1/letter']) assert.equal((await call('GET', path, undefined, {})).status, 401);
+  assert.equal((await call('POST', '/contracts', {}, {})).status, 401);
+  assert.equal((await call('POST', '/auth/setup', { name: 'Eve', username: 'eve', password: 'long-enough-1' }, {})).status, 409);
+});
+
+test('login needs the right password and sets a safe cookie', async () => {
+  assert.equal((await call('POST', '/auth/login', { username: 'lena', password: 'wrong' }, {})).status, 403);
+  assert.equal((await call('POST', '/auth/login', { username: 'nobody', password: 'wrong' }, {})).status, 403);
+  const ok = await call('POST', '/auth/login', { username: 'Lena', password: DEMO_PASSWORD }, {});
+  assert.equal(ok.status, 200);
+  assert.match(ok.cookie, /HttpOnly/);
+  assert.match(ok.cookie, /SameSite=Lax/);
+  session = ok.cookie.split(';')[0];
+  assert.equal((await state()).me.name, 'Lena');
+});
+
+test('other sites cannot call the API', async () => {
+  assert.equal((await call('POST', '/members', { name: 'X', kind: 'thing' }, { cookie: session, origin: 'https://evil.example' })).status, 403);
+});
+
+test('two decisions are open, and later dates are ahead', async () => {
+  const s = await state();
+  assert.deepEqual(s.tasks.map((t: any) => [t.type, t.by]), [['decide', '2027-03-14'], ['decide', '2027-03-28']]);
+  assert.equal(s.events.filter((e: any) => e.type === 'deadline').length, 1);
+  assert.deepEqual(s.events.filter((e: any) => e.type === 'payoff').map((e: any) => e.date.slice(0, 4)), ['2031', '2045']);
+  assert.equal(named(s, 'Car insurance').monthly, 61.5);
+});
+
+test('contracts just run unless someone wants to be asked', async () => {
+  const id = named(await state(), 'Mobile plan').id;
+  const open = async () => (await state()).tasks.some((t: any) => t.contractId === id);
+  await call('PATCH', `/contracts/${id}`, { remind: false });
+  assert.equal(await open(), false);
+  assert.ok(!(await state()).events.some((e: any) => e.contractId === id));
+  await call('POST', `/contracts/${id}/decisions`, { choice: 'cancel' }); // a started cancellation is never silent
+  assert.equal(await open(), true);
+  await call('DELETE', `/contracts/${id}/decisions/latest`);
+  await call('PATCH', `/contracts/${id}`, { remind: true });
+  assert.equal(await open(), true);
+});
+
+test('keep, undo, later', async () => {
+  const id = named(await state(), 'Mobile plan').id;
+  const open = async () => (await state()).tasks.some((t: any) => t.contractId === id);
+  await call('POST', `/contracts/${id}/decisions`, { choice: 'keep' });
+  assert.equal(await open(), false);
+  await call('DELETE', `/contracts/${id}/decisions/latest`);
+  assert.equal(await open(), true);
+  await call('POST', `/contracts/${id}/decisions`, { choice: 'later' });
+  assert.equal(await open(), false);
+  now = '2027-03-09';
+  assert.equal(await open(), true);
+  now = '2027-03-02';
+  await call('DELETE', `/contracts/${id}/decisions/latest`);
+});
+
+test('a kept contract is asked about again a year later', async () => {
+  const id = named(await state(), 'Mobile plan').id;
+  await call('POST', `/contracts/${id}/decisions`, { choice: 'keep' });
+  now = '2028-03-01';
+  assert.ok((await state()).tasks.some((t: any) => t.contractId === id && t.type === 'decide'));
+  now = '2027-03-02';
+  await call('DELETE', `/contracts/${id}/decisions/latest`);
+});
+
+test('a cancellation stays open until it is sent, even past the deadline', async () => {
+  const id = named(await state(), 'Mobile plan').id;
+  assert.equal((await call('POST', `/contracts/${id}/decisions`, { choice: 'sent' })).status, 409);
+  await call('POST', `/contracts/${id}/decisions`, { choice: 'cancel' });
+  assert.match((await call('GET', `/contracts/${id}/letter`)).body.text, /Funkwerk[\s\S]*FW-204418[\s\S]*zum 13\.04\.2027[\s\S]*Lena/);
+  now = '2027-05-01';
+  assert.equal((await state()).tasks.find((t: any) => t.contractId === id).type, 'send');
+  now = '2027-03-02';
+  await call('POST', `/contracts/${id}/decisions`, { choice: 'sent' });
+  let c = named(await state(), 'Mobile plan');
+  assert.deepEqual([c.status, c.endsOn], ['cancelled', '2027-04-13']);
+  await call('DELETE', `/contracts/${id}/decisions/latest`);
+  await call('DELETE', `/contracts/${id}/decisions/latest`);
+  c = named(await state(), 'Mobile plan');
+  assert.deepEqual([c.status, c.endsOn], ['active', null]);
+});
+
+test('contracts can be added, changed and deleted, and bad input is refused', async () => {
+  const made = await call('POST', '/contracts', { kind: 'running', name: 'Magazine', amount: 12, memberIds: [1] });
+  assert.equal(made.status, 201);
+  assert.equal((await call('PATCH', `/contracts/${made.body.id}`, { amount: 13 })).status, 200);
+  const c = named(await state(), 'Magazine');
+  assert.deepEqual([c.amount, c.memberIds, c.category], [13, [1], 'Other']);
+  assert.equal((await call('PATCH', `/contracts/${c.id}`, { memberIds: [999] })).status, 400);
+  assert.deepEqual(named(await state(), 'Magazine').memberIds, [1]);
+  assert.equal((await call('PATCH', `/contracts/${c.id}`, { terms: { termEnd: '2027-02-30' } })).status, 400);
+  assert.equal((await call('DELETE', `/contracts/${c.id}`)).status, 200);
+  assert.equal((await call('DELETE', `/contracts/${c.id}`)).status, 404);
+});
+
+test('an invite works once', async () => {
+  const mia = (await state()).members.find((m: any) => m.name === 'Mia');
+  const { token } = (await call('POST', `/members/${mia.id}/invite`)).body;
+  assert.equal((await call('GET', `/auth/invite/${token}`, undefined, {})).body.name, 'Mia');
+  assert.equal((await call('POST', `/auth/invite/${token}`, { username: 'mia', password: 'short' }, {})).status, 400);
+  assert.equal((await call('POST', `/auth/invite/${token}`, { username: 'mia', password: 'long-enough-1' }, {})).status, 200);
+  assert.equal((await call('POST', `/auth/invite/${token}`, { username: 'eve', password: 'long-enough-1' }, {})).status, 404);
+  assert.equal((await call('DELETE', `/members/${mia.id}`)).status, 409);
+});
+
+test('changing the password signs out other devices, but not this one', async () => {
+  const other = (await call('POST', '/auth/login', { username: 'lena', password: DEMO_PASSWORD }, {})).cookie.split(';')[0];
+  assert.equal((await call('POST', '/password', { current: 'wrong', next: 'a-better-password' })).status, 403);
+  assert.equal((await call('POST', '/password', { current: DEMO_PASSWORD, next: 'short' })).status, 400);
+  assert.equal((await call('POST', '/password', { current: DEMO_PASSWORD, next: 'a-better-password' })).status, 200);
+  assert.equal((await call('GET', '/state')).status, 200);
+  assert.equal((await call('GET', '/state', undefined, { cookie: other })).status, 401);
+  assert.equal((await call('POST', '/auth/login', { username: 'lena', password: DEMO_PASSWORD }, {})).status, 403);
+  assert.equal((await call('POST', '/auth/login', { username: 'lena', password: 'a-better-password' }, {})).status, 200);
+});
+
+test('resetting a password ends all sessions', async () => {
+  const tom = (await call('POST', '/auth/login', { username: 'tom', password: DEMO_PASSWORD }, {})).cookie.split(';')[0];
+  const auth = createAuth(db);
+  assert.equal(await auth.resetPassword('nobody', 'something-new'), false);
+  assert.equal(await auth.resetPassword('tom', 'something-new'), true);
+  assert.equal((await call('GET', '/state', undefined, { cookie: tom })).status, 401);
+  assert.equal((await call('POST', '/auth/login', { username: 'tom', password: 'something-new' }, {})).status, 200);
+});
+
+test('a fresh server can only be set up with its code', async () => {
+  const fresh = createApp(openDb(null), { setupCode: 'open-sesame' }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => fresh.once('listening', resolve));
+  const setup = (code: string) => fetch(`http://127.0.0.1:${(fresh.address() as { port: number }).port}/api/auth/setup`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Ada', username: 'ada', password: 'long-enough-1', code }),
+  }).then((res) => res.status);
+  assert.equal(await setup(''), 403);
+  assert.equal(await setup('guess'), 403);
+  assert.equal(await setup('open-sesame'), 200);
+  assert.equal(await setup('open-sesame'), 409);
+  fresh.close();
+  fresh.closeAllConnections();
+});
+
+test('signing out ends the session on the server', async () => {
+  await call('POST', '/auth/logout');
+  assert.equal((await call('GET', '/state')).status, 401);
+});
+
+test('guessing passwords is slowed down', async () => {
+  let last = 0;
+  for (let i = 0; i < 11; i++) last = (await call('POST', '/auth/login', { username: 'lena', password: 'wrong' }, {})).status;
+  assert.equal(last, 429);
+});

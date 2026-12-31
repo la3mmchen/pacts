@@ -1,0 +1,206 @@
+// Clicks through the real app: the built client in a simulated page (jsdom), against the real API with its own data in memory.
+// Needs the packages of ../api as well ("task install").
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+// @ts-expect-error jsdom comes without types
+import { JSDOM } from 'jsdom';
+import { build } from 'vite';
+import { createApp } from '../../api/src/app.ts';
+import { openDb } from '../../api/src/db.ts';
+import { DEMO_PASSWORD, seed } from '../../api/src/seed.ts';
+
+const TODAY = '2027-03-02';
+const db = openDb(null);
+const errors: string[] = [];
+const windows: any[] = [];
+let code = '';
+let base = '';
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+
+before(async () => {
+  await seed(db, TODAY);
+  server = createApp(db, { today: () => TODAY }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const result: any = await build({
+    root: new URL('..', import.meta.url).pathname, logLevel: 'error',
+    build: { write: false, minify: false, rollupOptions: { output: { format: 'iife' } } },
+  });
+  code = result.output.find((file: any) => file.type === 'chunk').code;
+});
+after(() => {
+  for (const w of windows) w.close();
+  server.close();
+  server.closeAllConnections();
+});
+
+/** Opens the app like a browser with its own cookies. */
+function open(path = '/') {
+  const w = new JSDOM('<div id="root"></div>', { url: base + path, runScripts: 'outside-only', pretendToBeVisual: true }).window;
+  windows.push(w);
+  let cookie = '';
+  w.fetch = async (url: string, options: RequestInit = {}) => {
+    const res = await fetch(base + url, { ...options, headers: { ...(options.headers as Record<string, string>), cookie, origin: base } });
+    cookie = res.headers.get('set-cookie')?.split(';')[0] ?? cookie;
+    return res;
+  };
+  // Not part of jsdom
+  w.scrollTo = () => {};
+  w.HTMLDialogElement.prototype.showModal ??= function (this: any) { this.open = true; };
+  w.HTMLDialogElement.prototype.close ??= function (this: any) { this.open = false; };
+  w.console.error = (...args: unknown[]) => errors.push(args.join(' '));
+  w.eval(code);
+
+  const d = w.document;
+  const text = () => (d.querySelector('main')?.textContent ?? '') + [...d.querySelectorAll('main textarea')].map((t: any) => t.value).join('');
+  /** Waits until something is true, for up to three seconds. */
+  const until = async (check: () => unknown, what: string) => {
+    for (const end = Date.now() + 3000; Date.now() < end; await new Promise((r) => setTimeout(r, 10))) if (check()) return;
+    assert.fail(`${what}. The page says: ${text().slice(0, 300)}`);
+  };
+  const find = (label: string, inside: string) => [...d.querySelectorAll(`${inside} :is(button, a, summary)`)].find((e: any) => e.textContent.trim().startsWith(label) && !e.disabled) as any;
+  return {
+    d,
+    until,
+    see: (words: string) => until(() => text().includes(words), `Expected to see “${words}”`),
+    click: async (label: string, inside = 'main') => {
+      await until(() => find(label, inside), `Expected a button “${label}”`);
+      find(label, inside).click();
+    },
+    nav: (label: string) => find(label, '.top-links').click(),
+    type: async (label: string, value: string) => {
+      const field = () => d.getElementById([...d.querySelectorAll('label')].find((l: any) => l.textContent === label)?.htmlFor);
+      await until(field, `Expected a field “${label}”`);
+      const el = field();
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, value);
+      el.dispatchEvent(new w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+    },
+    stop: async (key: string) => {
+      const el = () => d.querySelector(`[data-key="${key}"]`);
+      await until(el, `Expected “${key}” on the line`);
+      el().click();
+    },
+    stops: () => [...d.querySelectorAll('.stop b')].map((b: any) => b.textContent),
+  };
+}
+
+async function signedIn(greeting = 'Keep it?') {
+  const page = open();
+  await page.type('Username', 'lena');
+  await page.type('Password', DEMO_PASSWORD);
+  await page.click('Sign in');
+  await page.see(greeting);
+  return page;
+}
+
+test('signing in and out', async () => {
+  const page = open();
+  await page.type('Username', 'lena');
+  await page.type('Password', 'wrong');
+  await page.click('Sign in');
+  await page.see('Wrong username or password');
+  await page.type('Password', DEMO_PASSWORD);
+  await page.click('Sign in');
+  await page.see('Mobile plan. Keep it?');
+  await page.click('Sign out', '.top-links');
+  await page.see('quiet until one needs you');
+});
+
+test('zooming from years to months to dates and back', async () => {
+  const page = await signedIn();
+  assert.deepEqual(page.stops(), ['Today', '2027', '2031', '2037', '2045', '2046', '2056', '2058']);
+  await page.stop('2027');
+  await page.until(() => page.stops().length === 10, 'Expected March to December');
+  await page.stop('2027-03');
+  await page.until(() => page.stops().join() === '14 March,28 March', 'Expected the two dates in March');
+  await page.click('28 March');
+  await page.see('Climbing gym. Keep it?');
+  await page.click('Zoom out');
+  await page.until(() => page.stops().length === 10, 'Expected one level back');
+  await page.click('Zoom out');
+  await page.stop('2045');
+  await page.see('Paid off in 2045.');
+});
+
+test('answering questions, with undo and a letter', async () => {
+  const page = await signedIn();
+  await page.click('Keep it');
+  await page.see('Climbing gym. Keep it?');
+  await page.click('Undo');
+  await page.see('Mobile plan. Keep it?');
+  await page.click('Cancel it');
+  await page.see('FW-204418'); // the number is in the letter
+  await page.click('I’ve sent it');
+  await page.see('Climbing gym. Keep it?');
+  await page.click('Ask me next week');
+  await page.see('Nothing to do.');
+  page.nav('All contracts');
+  await page.see('Cancelled');
+});
+
+test('getting tired of a contract that just runs', async () => {
+  const page = await signedIn('Nothing to do.');
+  await page.click('Tired of something?');
+  await page.see('This all just runs');
+  await page.click('Streaming');
+  const row = [...page.d.querySelectorAll('main details')].find((e: any) => e.textContent.startsWith('Streaming')) as any;
+  row.querySelector('.tired button').click();
+  await page.see('Send your letter.');
+  await page.click('Keep it after all');
+  await page.see('You can cancel any time.');
+});
+
+test('adding a contract and changing it', async () => {
+  const page = await signedIn('Nothing to do.');
+  page.nav('Add one');
+  await page.click('Something I use');
+  await page.type('Name', 'Magazine');
+  await page.click('Next');
+  await page.type('Company', 'Blattwerk');
+  await page.click('Next');
+  await page.type('Cost in €', '12,50');
+  await page.click('Next');
+  await page.type('When can you cancel?', 'term');
+  await page.click('Next');
+  await page.see('Please add when the term ends');
+  await page.type('When can you cancel?', 'any-time');
+  await page.click('Next');
+  await page.click('Lena');
+  await page.click('Save');
+  await page.see('That’s it.');
+  await page.click('See it');
+  await page.see('€12.50 a month');
+  await page.click('Change details');
+  await page.type('Cost in €', '1.250');
+  await page.click('Save');
+  await page.see('€1,250.00 a month');
+});
+
+test('inviting someone', async () => {
+  const page = await signedIn('Nothing to do.');
+  page.nav('Household');
+  await page.click('Invite Mia');
+  await page.see('It works once');
+  const guest = open(page.d.querySelector('[aria-label="Invite link"]').value.replace(base, ''));
+  await guest.see('Hello Mia.');
+  await guest.type('Username', 'mia');
+  await guest.type('Password', 'short');
+  await guest.click('Join');
+  await guest.see('at least 10 characters');
+  await guest.type('Password', 'long-enough-1');
+  await guest.click('Join');
+  await guest.see('Nothing to do.');
+});
+
+test('changing the password', async () => {
+  const page = await signedIn('Nothing to do.');
+  page.nav('Household');
+  await page.click('Change password');
+  await page.type('Current password', DEMO_PASSWORD);
+  await page.type('New password', 'a-better-password');
+  await page.click('Save');
+  await page.see('Your password is changed.');
+});
+
+test('none of this caused an error in the console', () => assert.deepEqual(errors, []));
