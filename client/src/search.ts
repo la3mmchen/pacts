@@ -178,7 +178,9 @@ export function find(query: string, household: Household): Found {
   const { contracts, members, events } = household;
   const { tests, understood, rest, byDate } = phrasesIn(query, household);
   const words = [...new Set(wordsIn(rest))];
-  const tokens = words.filter((word) => !FILLER.has(word));
+  const telling = words.filter((word) => !FILLER.has(word));
+  // If there is nothing else, they count: "all contracts" is a page, and "in" may become "insurance".
+  const tokens = telling.length || tests.length ? telling : words;
   if (!tokens.length && !tests.length) return { understood: [], hits: [], pages: [] };
   const possible = contracts.filter((c) => tests.every((test) => test(c))).map((c) => ({ c, fields: fieldsOf(c, members) }));
   const search = (mode: Mode) => possible.flatMap(({ c, fields }) => {

@@ -93,7 +93,10 @@ test('dates and states', () => {
 test('pages, too', () => {
   assert.deepEqual(look('house').pages, [{ to: '/household', name: 'Household' }]);
   assert.deepEqual(look('ho').pages, []);
+  assert.deepEqual(look('all contracts').pages, [{ to: '/contracts', name: 'All contracts' }]);
+  assert.deepEqual(names('in'), ['Red M', 'Kasko']); // on the way to "internet" or "insurance"
   setLanguage('de');
+  assert.deepEqual(look('alle verträge').pages, [{ to: '/contracts', name: 'Alle Verträge' }]);
   assert.deepEqual(look('überblick').pages, [{ to: '/overview', name: 'Überblick' }]);
   assert.deepEqual(look('über 50').understood, ['Mehr als 50\u00a0€ im Monat']);
   assert.deepEqual(look('ends 2027').understood, ['Endet: 2027']);
