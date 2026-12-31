@@ -98,6 +98,11 @@ test('the timeline knows renewals, yearly payments and round anniversaries', asy
   assert.deepEqual(await eventsFor({ ...yearly, since: '2024-05-31', amount: 0 }), []);
   assert.deepEqual(await eventsFor({ ...yearly, since: '2022-05-31' }), ['payment 2027-05-31']); // five years, too, but one line a day
 
+  const pension = (payoutDate: string) => ({ ...yearly, kind: 'saving', since: '2010-06-01', saving: { payoutType: 'once', payoutDate } });
+  assert.deepEqual(await eventsFor(pension('2027-08-01')), ['payment 2027-06-01', 'payout 2027-08-01']);
+  assert.deepEqual(await eventsFor(pension('2027-05-01')), ['payout 2027-05-01']); // nothing to pay any more after that
+  assert.deepEqual(await eventsFor(pension('2026-05-01')), []);
+
   assert.deepEqual(await eventsFor({ since: '2022-07-01' }), ['anniversary 2027-07-01']);
   assert.deepEqual(await eventsFor({ since: '2007-07-01' }), ['anniversary 2027-07-01']);
   assert.deepEqual(await eventsFor({ since: '2023-07-01' }), []); // over a year away

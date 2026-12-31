@@ -105,7 +105,9 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     }
     // Known only roughly, from the day the contract began. The end of a term says more than either of these.
     if (since && since <= today) {
-      const payment = c.frequency === 'yearly' && c.amount && c.direction === 'expense' ? next(since, 1, today) : null;
+      const due = c.frequency === 'yearly' && c.amount && c.direction === 'expense' ? next(since, 1, today) : null;
+      const over = c.payoff ?? c.saving?.payoutDate; // nothing to pay any more from then on
+      const payment = due && (!over || due < over) ? due : null;
       const round = next(since, 5, today);
       if (payment && payment.slice(0, 7) !== term?.slice(0, 7)) add('payment', payment);
       if (payment !== round && round !== term && round <= addMonths(today, 12)) add('anniversary', round);
