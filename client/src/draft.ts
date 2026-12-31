@@ -85,10 +85,12 @@ export function parseNumber(value: string, label: string, isRate = false): numbe
 /** Null if nothing is filled in. */
 const orNull = <T extends object>(details: T): T | null => (Object.values(details).some((value) => value !== undefined) ? details : null);
 
-export function toInput(d: Draft, today: string, original?: Contract): ContractInput {
+type Details = 'terms' | 'loan' | 'saving' | 'insurance' | 'home';
+/** What does not belong to the kind is left out, so it stays stored in case someone only picked the wrong one. */
+export function toInput(d: Draft, today: string, original?: Contract): Omit<ContractInput, Details> & Partial<Pick<ContractInput, Details>> {
   const number = parseNumber;
   const { labels } = t.problems;
-  let terms: Terms = {};
+  let terms: Terms | undefined;
   if (runs(d)) {
     // Imported contracts may know more than the form shows, such as "to the end of a quarter".
     const before: Terms = original && cancelMode(original.terms) === d.cancel ? original.terms : {};
@@ -97,15 +99,17 @@ export function toInput(d: Draft, today: string, original?: Contract): ContractI
       : { ...before, termEnd: d.termEnd || undefined, noticeValue: number(d.noticeValue, labels.notice) ?? (before === original?.terms && before.noticeValue === undefined && (!d.remind || original?.remind) ? undefined : 0), noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, labels.renewal) };
     if (d.cancel === 'term' && !d.termEnd && terms.noticeTo !== 'year-end') throw new Error(t.problems.needTerm);
   }
-  let loan: ContractInput['loan'] = null;
+  // After a change of kind the form does not know what is stored, so empty fields say nothing.
+  const empty = original && original.kind !== d.kind ? undefined : null;
+  let loan: ContractInput['loan'] | undefined = d.kind === 'loan' ? empty : undefined;
   if (d.kind === 'loan' && (d.principal || d.rate || d.start || d.fixedUntil)) {
     const principal = number(d.principal, labels.borrowed);
     const rate = number(d.rate, labels.rate, true);
     if (principal === undefined || rate === undefined || !d.start) throw new Error(t.problems.needLoan);
     loan = { principal, rate, start: d.start, fixedUntil: d.fixedUntil || undefined };
   }
-  let saving: ContractInput['saving'] = null;
-  if (d.kind === 'saving') {
+  let saving: ContractInput['saving'] | undefined;
+  if (d.kind === 'saving' && (empty === null || d.payoutDate || d.expected || d.guaranteed || d.paidIn)) {
     const paidIn = number(d.paidIn, labels.paidIn);
     const unchanged = original?.saving && paidIn === original.saving.paidIn;
     saving = {
@@ -113,10 +117,10 @@ export function toInput(d: Draft, today: string, original?: Contract): ContractI
       paidIn, paidInDate: paidIn === undefined ? undefined : unchanged ? original.saving!.paidInDate : today,
     };
   }
-  const insurance = d.kind === 'insurance' ? orNull({ covered: number(d.covered, labels.covered), deductible: number(d.deductible, labels.deductible) }) : null;
-  const home = d.kind !== 'home' ? null : orNull({
+  const insurance = d.kind !== 'insurance' ? undefined : orNull({ covered: number(d.covered, labels.covered), deductible: number(d.deductible, labels.deductible) }) ?? empty;
+  const home = d.kind !== 'home' ? undefined : orNull({
     meter: d.meter.trim() || undefined, usage: number(d.usage, labels.usage), unitPrice: number(d.unitPrice, labels.unitPrice, true), basePrice: number(d.basePrice, labels.basePrice), deposit: number(d.deposit, labels.deposit),
-  });
+  }) ?? empty;
   if (!d.name.trim()) throw new Error(t.problems.needName);
   return {
     kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, labels.cost) ?? 0,

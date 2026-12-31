@@ -17,7 +17,7 @@ test('numbers as people type them', () => {
 test('a form becomes a contract', () => {
   const d = { ...emptyDraft('subscription'), name: 'Magazine', cancel: 'term' as const, termEnd: '2027-06-30' };
   assert.deepEqual(toInput(d, '2027-03-02').terms, { termEnd: '2027-06-30', noticeValue: 1, noticeUnit: 'months', renewalMonths: 0 });
-  assert.equal(toInput({ ...d, noticeValue: '' }, '2027-03-02').terms.noticeValue, 0);
+  assert.equal(toInput({ ...d, noticeValue: '' }, '2027-03-02').terms?.noticeValue, 0);
   assert.throws(() => toInput({ ...d, termEnd: '' }, '2027-03-02'), /term ends/);
   assert.throws(() => toInput({ ...emptyDraft('loan'), name: 'Car', principal: '9000' }, '2027-03-02'), /A loan needs/);
   assert.equal(toInput({ ...emptyDraft('saving'), name: 'Pension', paidIn: '500' }, '2027-03-02').saving?.paidInDate, '2027-03-02');
@@ -26,7 +26,7 @@ test('a form becomes a contract', () => {
 test('saving without changes keeps every value', () => {
   const marked = { ...toInput({ ...emptyDraft('subscription'), name: 'Old' }, '2027-03-02'), remind: true, terms: { termEnd: '2027-06-30' }, since: '2020-01-01', contact: { email: 'a@example.com' } } as Contract;
   const again = toInput(toDraft(marked), '2027-03-02', marked);
-  assert.deepEqual([again.remind, again.terms.noticeValue, again.since, again.contact], [true, undefined, '2020-01-01', { email: 'a@example.com' }]); // no made-up notice
+  assert.deepEqual([again.remind, again.terms!.noticeValue, again.since, again.contact], [true, undefined, '2020-01-01', { email: 'a@example.com' }]); // no made-up notice
   const all: Terms[] = [{}, { renewalMonths: 12 }, { termEnd: '2027-06-30' }, { noticeTo: 'any-time', termEnd: '2027-06-30' }, { noticeTo: 'quarter-end', noticeValue: 6, noticeUnit: 'weeks' }];
   for (const terms of all) {
     const c = { ...toInput({ ...emptyDraft('subscription'), name: 'Old' }, '2027-03-02'), amount: 83.333, terms } as Contract;
@@ -114,11 +114,11 @@ test('contracts by company', () => {
 
 test('details of insurances and power', () => {
   const insurance = toInput({ ...emptyDraft('insurance'), name: 'Liability', covered: '10.000.000', deductible: '150' }, '2027-03-02');
-  assert.deepEqual([insurance.category, insurance.insurance, insurance.home], ['Insurance', { covered: 10000000, deductible: 150 }, null]);
+  assert.deepEqual([insurance.category, insurance.insurance, insurance.home], ['Insurance', { covered: 10000000, deductible: 150 }, undefined]);
   assert.equal(toInput({ ...emptyDraft('insurance'), name: 'Liability' }, '2027-03-02').insurance, null);
   const power = toInput({ ...emptyDraft('home'), name: 'Power', usage: '2.900', unitPrice: '32,125', meter: ' 1EMH ' }, '2027-03-02');
   assert.deepEqual(power.home, { meter: '1EMH', usage: 2900, unitPrice: 32.125, basePrice: undefined, deposit: undefined });
-  assert.equal(toInput({ ...emptyDraft('subscription'), name: 'Power', usage: '2900' }, '2027-03-02').home, null);
+  assert.equal(toInput({ ...emptyDraft('subscription'), name: 'Power', usage: '2900' }, '2027-03-02').home, undefined);
   assert.throws(() => toInput({ ...emptyDraft('home'), name: 'Power', usage: 'a lot' }, '2027-03-02'), /Usage/);
 
   const c = { amount: 84, home: { usage: 2900, unitPrice: 32.5 }, insurance: null } as Contract;
@@ -127,6 +127,24 @@ test('details of insurances and power', () => {
   assert.equal(detailsOf({ ...c, energy: { need: 85, short: 12 } }), 'Your 2,900 kWh a year cost about €85 a month, so your payments fit.');
   assert.equal(detailsOf({ ...c, energy: null }) + detailsOf({ ...c, amount: 0, energy: { need: 85, short: 1020 } }), '');
   assert.equal(detailsOf({ ...c, energy: null, insurance: { covered: 65000 } }), 'Covers up to €65,000.');
+});
+
+test('picking the wrong type by mistake loses nothing', () => {
+  const terms: Terms = { termEnd: '2027-12-31', noticeValue: 1, noticeUnit: 'months', renewalMonths: 12 };
+  const c = { ...toInput({ ...emptyDraft('home'), name: 'Power', meter: '1EMH' }, '2027-03-02'), terms } as Contract;
+  /** What a change from the form really sends. */
+  const sent = (from: Contract, more: object) => JSON.parse(JSON.stringify(toInput({ ...toDraft(from), ...more }, '2027-03-02', from)));
+  const has = (body: object) => ['terms', 'loan', 'saving', 'insurance', 'home'].filter((key) => key in body);
+  assert.deepEqual(has(sent(c, { kind: 'subscription' })), ['terms']);
+  assert.deepEqual(has(sent(c, { kind: 'loan' })), []); // the terms stay as well
+  // And back: the form cannot show what is stored, so empty fields do not mean "delete it"
+  const wrong = { ...c, kind: 'subscription', home: null } as Contract;
+  assert.deepEqual(has(sent(wrong, { kind: 'home' })), ['terms']);
+  assert.deepEqual(has(sent(wrong, { kind: 'saving' })), []);
+  assert.deepEqual(sent(wrong, { kind: 'home', meter: '2EMH' }).home, { meter: '2EMH' });
+  // Emptied on purpose
+  assert.equal(sent(c, { meter: '' }).home, null);
+  assert.deepEqual(sent({ ...c, kind: 'saving', saving: { payoutType: 'once', expected: 5 } } as Contract, { expected: '' }).saving, { payoutType: 'once' });
 });
 
 test('how far a loan is, and how savings do', () => {
