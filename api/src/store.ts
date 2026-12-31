@@ -18,14 +18,15 @@ const values = (input: ContractInput) =>
   });
 
 type Row = Record<string, any>;
-const toContract = (row: Row, memberIds: number[]): Contract => ({
+const SELECT = `SELECT c.*, (SELECT json_group_array(member_id) FROM (SELECT member_id FROM contract_members WHERE contract_id = c.id ORDER BY member_id)) AS member_ids FROM contracts c`;
+const toContract = (row: Row): Contract => ({
   id: row.id, kind: row.kind, name: row.name, company: row.company, reference: row.reference, category: row.category,
   amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
   loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving),
-  status: row.status, endsOn: row.ends_on, memberIds,
+  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids),
 });
 const toDecision = (row: Row): Decision => ({
-  id: row.id, contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
+  contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
 });
 
 export function createStore(db: Db) {
@@ -38,16 +39,11 @@ export function createStore(db: Db) {
   };
 
   const store = {
-    contracts(): Contract[] {
-      const links = db.prepare('SELECT contract_id, member_id FROM contract_members ORDER BY member_id').all() as Row[];
-      return (db.prepare('SELECT * FROM contracts ORDER BY id').all() as Row[]).map((row) =>
-        toContract(row, links.filter((l) => l.contract_id === row.id).map((l) => l.member_id)));
-    },
+    contracts: (): Contract[] => (db.prepare(`${SELECT} ORDER BY c.id`).all() as Row[]).map(toContract),
     contract(id: number): Contract {
-      const row = db.prepare('SELECT * FROM contracts WHERE id = ?').get(id) as Row | undefined;
+      const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(id) as Row | undefined;
       if (!row) throw new HttpError(404, 'Contract not found');
-      const links = db.prepare('SELECT member_id FROM contract_members WHERE contract_id = ? ORDER BY member_id').all(id) as Row[];
-      return toContract(row, links.map((l) => l.member_id));
+      return toContract(row);
     },
     addContract: (input: ContractInput): number =>
       transaction(db, () => {
@@ -101,4 +97,3 @@ export function createStore(db: Db) {
   };
   return store;
 }
-export type Store = ReturnType<typeof createStore>;

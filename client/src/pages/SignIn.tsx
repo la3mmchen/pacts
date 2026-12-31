@@ -46,7 +46,7 @@ export function SignIn({ setup, codeNeeded, onDone }: { setup: boolean; codeNeed
 }
 
 export function InvitePage({ onDone }: { onDone: () => void }) {
-  const { token } = useParams();
+  const token = encodeURIComponent(useParams().token!);
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [problem, setProblem] = useState('');

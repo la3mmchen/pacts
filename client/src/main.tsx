@@ -1,6 +1,6 @@
 import '@fontsource-variable/schibsted-grotesk';
 import './styles.css';
-import { StrictMode, useCallback, useEffect, useState } from 'react';
+import { StrictMode, useCallback, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { api } from './api.ts';
@@ -17,22 +17,18 @@ import { Tired } from './pages/Tired.tsx';
 import { Password } from './pages/Password.tsx';
 import { InvitePage, SignIn } from './pages/SignIn.tsx';
 
-type Status = { setupNeeded: boolean; setupCodeNeeded: boolean; signedIn: boolean };
+const SIGNED_IN = { setupNeeded: false, setupCodeNeeded: false, signedIn: true };
 
 function App() {
-  const [status, setStatus] = useState<Status | null>(null);
-  const [error, setError] = useState('');
-  const check = useCallback(() => {
-    api<Status>('GET', '/auth/status').then(setStatus).catch((e: Error) => setError(e.message));
-  }, []);
-  useEffect(check, [check]);
-
-  if (!status) return <main className="page"><p className="muted" role="status">{error || 'One moment…'}</p></main>;
+  // Most visits are signed in, so the household loads right away. Only if that is refused, the server is asked why.
+  const [status, setStatus] = useState(SIGNED_IN);
+  const enter = () => setStatus(SIGNED_IN);
+  const check = useCallback(() => api<typeof SIGNED_IN>('GET', '/auth/status').then(setStatus), []);
   return (
     <Routes>
-      <Route path="/invite/:token" element={<InvitePage onDone={check} />} />
+      <Route path="/invite/:token" element={<InvitePage onDone={enter} />} />
       {!status.signedIn ? (
-        <Route path="*" element={<SignIn setup={status.setupNeeded} codeNeeded={status.setupCodeNeeded} onDone={check} />} />
+        <Route path="*" element={<SignIn setup={status.setupNeeded} codeNeeded={status.setupCodeNeeded} onDone={enter} />} />
       ) : (
         <Route element={<HouseholdProvider onSignedOut={check}><Layout /></HouseholdProvider>}>
           <Route path="/" element={<Now />} />

@@ -1,5 +1,5 @@
-// Taken over from the older contracts app, so both work out the same dates.
-import { addDays, addMonths } from './dates.ts';
+// Taken over from the older contracts app.
+import { addDays, addMonths, monthsBetween } from './dates.ts';
 import type { Terms } from './types.ts';
 
 export interface Deadline {
@@ -25,10 +25,12 @@ export function nextDeadline(terms: Terms, today: string): Deadline | null {
     let next = fixed(terms.termEnd);
     if (next.cancelBy >= today) return next;
     if (terms.renewalMonths) {
-      for (let i = 1; next.cancelBy < today; i++) next = fixed(addMonths(terms.termEnd, i * terms.renewalMonths));
+      // Starts at the last renewal before today, so an old date does not take thousands of steps.
+      const first = Math.max(1, Math.floor(monthsBetween(terms.termEnd, today) / terms.renewalMonths));
+      for (let i = first; next.cancelBy < today; i++) next = fixed(addMonths(terms.termEnd, i * terms.renewalMonths));
       return next;
     }
-    if (terms.renewalMonths === 0 && terms.termEnd < today) return anyTime;
+    if (terms.renewalMonths === 0) return anyTime;
   }
   if (terms.noticeTo === 'year-end') {
     const year = Number(today.slice(0, 4));

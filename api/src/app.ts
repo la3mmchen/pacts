@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { z } from 'zod';
-import { createAuth, LoginLimiter, sameText, SESSION_DAYS, type User } from './auth.ts';
+import { addressBlock, createAuth, LoginLimiter, sameText, SESSION_DAYS, type User } from './auth.ts';
 import { addDays, today as realToday } from './dates.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -50,7 +50,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   };
   /** Runs a check of something secret. Too many wrong answers from one address have to wait. */
   const guarded = async (req: Request, res: Response, wrong: string, check: () => unknown) => {
-    const ip = req.ip ?? '';
+    const ip = addressBlock(req.ip ?? '');
     const wait = limiter.retryAfter(ip);
     if (wait) {
       res.setHeader('Retry-After', wait);
@@ -127,6 +127,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     const contract = viewOf(store.contract(id(req)), today());
     if (contract.status !== 'active') throw new HttpError(409, 'This contract is already cancelled');
     const open = store.decisions().find((d) => d.contractId === contract.id && d.choice === 'cancel');
+    if (choice === 'cancel' && open) return void res.json({ ok: true }); // already started, so one undo is enough
     if (choice === 'sent' && !open) throw new HttpError(409, 'Cancel it first');
     store.decide({
       contractId: contract.id,

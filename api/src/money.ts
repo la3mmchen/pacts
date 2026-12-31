@@ -19,7 +19,7 @@ export function payoffDate(loan: Loan, payment: number): string | null {
   const r = loan.rate / 1200;
   if (payment <= loan.principal * r || payment <= 0) return null;
   const months = r === 0 ? loan.principal / payment : -Math.log(1 - (loan.principal * r) / payment) / Math.log(1 + r);
-  return months > 1200 ? null : addMonths(loan.start, Math.ceil(months));
+  return months <= 1200 ? addMonths(loan.start, Math.ceil(months)) : null; // a tiny rate gives NaN, which is null too
 }
 
 export interface Series {

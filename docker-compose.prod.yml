@@ -13,7 +13,7 @@ services:
       # Asked for when the first login is created, so nobody else can take over a fresh server
       SETUP_CODE: ${SETUP_CODE:?Set SETUP_CODE to something long and random}
     volumes:
-      # Must be writable for user 1000: mkdir -p data && sudo chown 1000:1000 data
+      # Only for user 1000: mkdir -p data && sudo chown 1000:1000 data && sudo chmod 700 data
       - ./data:/data
     restart: unless-stopped
     healthcheck:

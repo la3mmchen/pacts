@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { isIPv6 } from 'node:net';
 import { type Db, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
 
@@ -58,9 +59,11 @@ export function createAuth(db: Db) {
       });
     },
     async login(username: string, password: string): Promise<number | null> {
-      const user = db.prepare('SELECT id, password_hash FROM users WHERE username = ?').get(username) as { id: number; password_hash: string } | undefined;
-      const ok = await checkPassword(password, user?.password_hash ?? DUMMY);
-      return user && ok ? user.id : null;
+      const { password_hash } = (db.prepare('SELECT password_hash FROM users WHERE username = ?').get(username) ?? { password_hash: DUMMY }) as { password_hash: string };
+      if (!(await checkPassword(password, password_hash))) return null;
+      // Asked again, because the password may have been changed while checking.
+      const user = db.prepare('SELECT id FROM users WHERE username = ? AND password_hash = ?').get(username, password_hash) as { id: number } | undefined;
+      return user?.id ?? null;
     },
     startSession(userId: number): string {
       const token = newToken();
@@ -119,10 +122,18 @@ export function createAuth(db: Db) {
     },
   };
 }
-export type Auth = ReturnType<typeof createAuth>;
 
 const WINDOW = 15 * 60 * 1000;
 const MAX_FAILURES = 10;
+
+/** One IPv6 connection owns a whole block of addresses (/56), so the block counts as one address. */
+export function addressBlock(ip: string): string {
+  if (!isIPv6(ip)) return ip;
+  const [head, tail = []] = new URL(`http://[${ip.replace(/%.*/, '')}]`).hostname.slice(1, -1).split('::').map((part) => part.split(':').filter(Boolean));
+  if (!head.length && tail.length === 3 && tail[0] === 'ffff') return tail.join(':'); // an IPv4 address written as IPv6
+  const groups = [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail];
+  return groups.slice(0, 4).map((group) => group.padStart(4, '0')).join('').slice(0, 14);
+}
 
 /** Slows down password guessing, per address. In memory, so a restart clears it. */
 export class LoginLimiter {

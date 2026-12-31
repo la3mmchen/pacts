@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './api.ts';
 import type { State } from './types.ts';
 
@@ -12,15 +12,19 @@ interface Household extends State {
 const Context = createContext<Household | null>(null);
 export const useHousehold = () => useContext(Context)!;
 
-export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () => void; children: ReactNode }) {
+export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () => Promise<void>; children: ReactNode }) {
   const [state, setState] = useState<State | null>(null);
   const [error, setError] = useState('');
 
   const fail = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) onSignedOut();
+    if (e instanceof ApiError && e.status === 401) onSignedOut().catch((problem: Error) => setError(problem.message));
     else setError(e instanceof Error ? e.message : 'Something went wrong');
   }, [onSignedOut]);
-  const load = useCallback(() => api<State>('GET', '/state').then(setState).catch(fail), [fail]);
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const turn = ++latest.current; // an older, slower answer must not replace a newer one
+    return api<State>('GET', '/state').then((fresh) => { if (turn === latest.current) setState(fresh); }).catch(fail);
+  }, [fail]);
 
   useEffect(() => {
     void load();

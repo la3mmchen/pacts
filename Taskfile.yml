@@ -58,7 +58,7 @@ tasks:
     desc: Check health of all services
     cmds:
       - curl -fsS -o /dev/null -w "Frontend %{http_code}\n" http://localhost:3010
-      - curl -fsS -w "\n" http://localhost:3011/api/health
+      - curl -fsS -w "\n" http://localhost:3010/api/health
 
   load-test-data:
     desc: Load example data into an empty app (sign in as lena or tom, password pacts-demo)

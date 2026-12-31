@@ -26,7 +26,6 @@ export function ContractPage() {
   const task = tasks.find((t) => t.contractId === id);
   const { title, text } = headline(c, today);
   const names = membersOf(c, members).map((m) => m.name);
-  const rate = c.loan?.fixedUntil && c.payoff && c.loan.fixedUntil < c.payoff && c.loan.fixedUntil >= today;
 
   const facts: [string, string | false | null | undefined][] = [
     ['With', c.company],
@@ -46,7 +45,7 @@ export function ContractPage() {
       <Link className="link" to="/contracts">All contracts</Link>
       {task ? <TaskView key={task.type} task={task} contract={c} onDone={() => {}} /> : <div className="say"><h1>{title}</h1><p>{text}</p></div>}
       {c.series && <Chart series={c.series} today={today} unit={c.loan ? 'left' : 'paid in'} label={c.loan ? `What is left of ${c.name} each year` : `What is paid into ${c.name} each year`} />}
-      {rate && !task && <p>{eventMessage({ type: 'rate', date: c.loan!.fixedUntil!, contractId: c.id }, c, today).text}</p>}
+      {c.rateEnd && c.rateEnd >= today && !task && <p>{eventMessage({ type: 'rate', date: c.rateEnd, contractId: c.id }, c, today).text}</p>}
       <dl className="facts">{facts.filter(([, value]) => value).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       <div className="answers">
         <Link className="link" to={`/contracts/${id}/edit`}>Change details</Link>

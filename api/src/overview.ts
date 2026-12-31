@@ -11,11 +11,14 @@ export const SNOOZE_DAYS = 7;
 export function viewOf(contract: Contract, today: string) {
   const monthly = monthlyCost(contract);
   const { loan, saving } = contract;
+  const payoff = loan && payoffDate(loan, monthly);
   return {
     ...contract,
     monthly,
     deadline: contract.kind === 'running' && contract.status === 'active' ? nextDeadline(contract.terms, today) : null,
-    payoff: loan && payoffDate(loan, monthly),
+    payoff,
+    // Only if there is still something to pay by then
+    rateEnd: payoff && loan?.fixedUntil && loan.fixedUntil < payoff ? loan.fixedUntil : null,
     leftAtFixedUntil: loan?.fixedUntil ? balanceAfter(loan, monthly, monthsBetween(loan.start, loan.fixedUntil)) : null,
     series: loan ? loanSeries(loan, monthly, today) : saving ? savingSeries(saving, monthly, today) : null,
   };
@@ -41,7 +44,7 @@ export function tasksOf(contracts: ContractView[], decisions: Decision[], today:
       tasks.push({ contractId: c.id, type: 'send', by: last.deadline, endsOn: last.endsOn, canSnooze: false });
       continue;
     }
-    const rateEnd = c.payoff && c.loan?.fixedUntil && c.loan.fixedUntil < c.payoff ? c.loan.fixedUntil : null;
+    const { rateEnd } = c;
     const by = (c.remind && c.deadline?.cancelBy) || rateEnd;
     if (!by || by < today) continue;
     const askFrom = rateEnd ? addMonths(rateEnd, -RATE_MONTHS_BEFORE) : addDays(by, -ASK_DAYS_BEFORE);
@@ -74,10 +77,8 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     const last = decisions.find((d) => d.contractId === c.id);
     const kept = last?.choice === 'keep' && last.deadline === c.deadline?.cancelBy;
     if (c.remind && !asked && !kept) add('deadline', c.deadline?.cancelBy);
-    if (c.loan) {
-      if (!asked && c.loan.fixedUntil && c.payoff && c.loan.fixedUntil < c.payoff) add('rate', c.loan.fixedUntil);
-      add('payoff', c.payoff);
-    }
+    if (!asked) add('rate', c.rateEnd);
+    add('payoff', c.payoff);
     add('payout', c.saving?.payoutDate);
   }
   return events.sort((a, b) => a.date.localeCompare(b.date));

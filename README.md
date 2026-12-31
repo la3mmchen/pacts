@@ -20,7 +20,7 @@ Running contracts are silent. Pacts only asks about those set to "Ask me before 
 | Part | What | Where |
 |---|---|---|
 | `client/` | React and Vite, served by nginx, which passes `/api` on to the API | port 3010 |
-| `api/` | Express on Node 24, which runs the TypeScript directly | port 3011, this machine only |
+| `api/` | Express on Node 24, which runs the TypeScript directly | only through the app, under `/api` |
 | `data/` | One SQLite file, `pacts.db` | not in Git |
 
 - **The API works out all dates and amounts** (`api/src/overview.ts`, `deadlines.ts`, `money.ts`). The client only puts them into words (`client/src/copy.ts`).
@@ -47,7 +47,7 @@ Change your password on the Household page. If someone forgot theirs, `task rese
 `docker-compose.prod.yml` runs the published images. You need an HTTPS proxy in front that passes on the `Host` header and sets `X-Forwarded-For`.
 
 ```bash
-mkdir -p data && sudo chown 1000:1000 data
+mkdir -p data && sudo chown 1000:1000 data && sudo chmod 700 data
 export SETUP_CODE=$(openssl rand -hex 16) && echo $SETUP_CODE
 docker-compose -f docker-compose.prod.yml up -d
 ```

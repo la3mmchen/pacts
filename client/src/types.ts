@@ -50,6 +50,7 @@ export interface Contract extends ContractInput {
   monthly: number;
   deadline: { cancelBy: string | null; endsOn: string | null; anyTime: boolean; overdue: boolean } | null;
   payoff: string | null;
+  rateEnd: string | null;
   leftAtFixedUntil: number | null;
   series: Series | null;
 }

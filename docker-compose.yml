@@ -1,12 +1,10 @@
 name: pacts
 
 services:
-  # Backend API. Not needed directly by the browser: the app passes /api on.
+  # Backend API. Only reachable through the app, which passes /api on.
   api:
     build: ./api
     container_name: pacts-api
-    ports:
-      - "127.0.0.1:3011:3011"
     environment:
       TZ: ${TZ:-Europe/Berlin}
       # Set to "true" once Pacts is served over HTTPS.

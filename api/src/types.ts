@@ -51,20 +51,11 @@ export const contractSchema = z.object({
   saving: savingSchema.nullable(),
   memberIds: z.array(z.number().int()).max(100),
 });
-export const newContractSchema = contractSchema.extend({
-  company: contractSchema.shape.company.default(''),
-  reference: contractSchema.shape.reference.default(''),
-  category: contractSchema.shape.category.default('Other'),
-  amount: contractSchema.shape.amount.default(0),
-  frequency: contractSchema.shape.frequency.default('monthly'),
-  direction: contractSchema.shape.direction.default('expense'),
-  notes: contractSchema.shape.notes.default(''),
-  remind: z.boolean().default(false),
-  terms: termsSchema.default({}),
-  loan: loanSchema.nullable().default(null),
-  saving: savingSchema.nullable().default(null),
-  memberIds: contractSchema.shape.memberIds.default([]),
-});
+const DEFAULTS = {
+  company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '',
+  remind: false, terms: {}, loan: null, saving: null, memberIds: [],
+};
+export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);
 export const memberSchema = z.object({ name: text(60).min(1), kind: z.enum(['person', 'thing']) });
 export const credentialsSchema = z.object({
   username: z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{2,60}$/),
@@ -85,7 +76,6 @@ export interface Contract extends ContractInput {
 }
 
 export interface Decision {
-  id: number;
   contractId: number;
   choice: Choice;
   deadline: string | null; // the cancel-by date (or end of a fixed rate) it was made for

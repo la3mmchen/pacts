@@ -37,9 +37,10 @@ export const emptyDraft = (kind: Kind): Draft => ({
   principal: '', rate: '', start: '', fixedUntil: '', payoutDate: '', payoutType: 'monthly', expected: '', guaranteed: '', paidIn: '',
 });
 
-const show = (value: number | undefined | null) => (value === undefined || value === null ? '' : String(value));
+// Three decimals get a zero added, or parseNumber would read them as thousands.
+const show = (value: number | undefined | null) => String(value ?? '').replace(/\.\d{3}$/, '$&0');
 const cancelMode = (terms: Terms): Draft['cancel'] =>
-  terms.termEnd || terms.noticeTo === 'year-end' ? 'term' : terms.noticeTo && terms.noticeTo !== 'term-end' ? 'any-time' : 'unknown';
+  terms.noticeTo !== 'any-time' && (terms.termEnd || terms.noticeTo === 'year-end') ? 'term' : terms.noticeTo && terms.noticeTo !== 'term-end' ? 'any-time' : 'unknown';
 
 export function toDraft(c: Contract): Draft {
   return {
@@ -66,12 +67,12 @@ export function parseNumber(value: string, label: string, isRate = false): numbe
 export function toInput(d: Draft, today: string, original?: Contract): ContractInput {
   const number = parseNumber;
   let terms: Terms = {};
-  if (d.kind === 'running' && d.cancel !== 'unknown') {
+  if (d.kind === 'running') {
     // Imported contracts may know more than the form shows, such as "to the end of a quarter".
-    const before = original && cancelMode(original.terms) === d.cancel ? original.terms : {};
-    terms = d.cancel === 'any-time'
+    const before: Terms = original && cancelMode(original.terms) === d.cancel ? original.terms : {};
+    terms = d.cancel === 'unknown' ? before : d.cancel === 'any-time'
       ? { noticeTo: 'any-time', ...before }
-      : { ...before, termEnd: d.termEnd || undefined, noticeValue: number(d.noticeValue, 'Notice') ?? 0, noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, 'Renewal') };
+      : { ...before, termEnd: d.termEnd || undefined, noticeValue: number(d.noticeValue, 'Notice') ?? (before === original?.terms && before.noticeValue === undefined && !d.remind ? undefined : 0), noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, 'Renewal') };
     if (d.cancel === 'term' && !d.termEnd && terms.noticeTo !== 'year-end') throw new Error('Please add when the term ends, or choose “Not sure”.');
   }
   let loan: ContractInput['loan'] = null;

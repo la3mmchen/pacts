@@ -7,5 +7,6 @@ dist/
 # Real contracts never belong in Git
 data/*
 !data/.gitkeep
+contracts-backup.json
 
 .task/

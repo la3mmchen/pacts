@@ -61,7 +61,7 @@ test('contracts just run unless someone wants to be asked', async () => {
   await call('PATCH', `/contracts/${id}`, { remind: false });
   assert.equal(await open(), false);
   assert.ok(!(await state()).events.some((e: any) => e.contractId === id));
-  await call('POST', `/contracts/${id}/decisions`, { choice: 'cancel' }); // a started cancellation is never silent
+  for (let i = 0; i < 2; i++) await call('POST', `/contracts/${id}/decisions`, { choice: 'cancel' }); // a started cancellation is never silent, and undone in one go
   assert.equal(await open(), true);
   await call('DELETE', `/contracts/${id}/decisions/latest`);
   await call('PATCH', `/contracts/${id}`, { remind: true });
@@ -147,6 +147,9 @@ test('resetting a password ends all sessions', async () => {
   const tom = (await call('POST', '/auth/login', { username: 'tom', password: DEMO_PASSWORD }, {})).cookie.split(';')[0];
   const auth = createAuth(db);
   assert.equal(await auth.resetPassword('nobody', 'something-new'), false);
+  const late = auth.login('tom', DEMO_PASSWORD); // still checking while the password changes
+  db.prepare("UPDATE users SET password_hash = 'changed' WHERE username = 'tom'").run();
+  assert.equal(await late, null);
   assert.equal(await auth.resetPassword('tom', 'something-new'), true);
   assert.equal((await call('GET', '/state', undefined, { cookie: tom })).status, 401);
   assert.equal((await call('POST', '/auth/login', { username: 'tom', password: 'something-new' }, {})).status, 200);
@@ -175,4 +178,19 @@ test('guessing passwords is slowed down', async () => {
   let last = 0;
   for (let i = 0; i < 11; i++) last = (await call('POST', '/auth/login', { username: 'lena', password: 'wrong' }, {})).status;
   assert.equal(last, 429);
+});
+
+test('one IPv6 connection cannot guess on with its other addresses', async (t) => {
+  const proxied = createApp(db, { proxyHops: 1 }).listen(0, '127.0.0.1');
+  t.after(() => {
+    proxied.close();
+    proxied.closeAllConnections();
+  });
+  await new Promise((resolve) => proxied.once('listening', resolve));
+  const guess = (ip: string) => fetch(`http://127.0.0.1:${(proxied.address() as { port: number }).port}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': ip }, body: JSON.stringify({ username: 'lena', password: 'wrong' }),
+  }).then((res) => res.status);
+  for (let i = 1; i <= 10; i++) assert.equal(await guess(`2001:db8:1:1::${i}`), 403);
+  assert.equal(await guess('2001:db8:1:2::1'), 429);
+  assert.equal(await guess('2001:db8:2::1'), 403); // someone else
 });
