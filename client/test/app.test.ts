@@ -372,10 +372,15 @@ test('checking the types Pacts guessed', async () => {
   await page.click('Check the types of 3 contracts');
   await page.see('Are the types right?');
   const label = [...page.d.querySelectorAll('label')].find((l: any) => l.textContent.startsWith('Joint account')) as any;
-  await page.type(label.textContent, 'saving');
-  await page.until(() => page.d.querySelectorAll('.types select').length === 2, 'Expected the corrected one to be gone');
-  await page.until(() => page.d.activeElement.tagName === 'SELECT', 'Expected the focus on the next one');
-  assert.deepEqual([kindOf('Joint account'), kindOf('Streaming')], ['saving0', 'subscription1']);
+  // With the arrow keys, some browsers choose every type on the way
+  const select = page.d.getElementById(label.htmlFor);
+  select.focus();
+  for (const kind of ['insurance', 'home', 'loan', 'saving']) await page.type(label.textContent, kind);
+  assert.equal(select.value, 'saving');
+  await page.until(() => kindOf('Joint account') === 'saving0', 'Expected the last choice to be stored');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual([kindOf('Joint account'), kindOf('Streaming'), select.value], ['saving0', 'subscription1', 'saving']);
+  assert.deepEqual([page.d.querySelectorAll('.types select').length, page.d.activeElement], [3, select]); // still there, to look at again
   await page.click('The rest is right');
   await page.see('Building up');
   assert.equal(page.d.querySelector('main').textContent.includes('Check the types'), false);
