@@ -37,6 +37,7 @@ When you change the tables, extend the upgrade test in `api/test/db.test.ts`.
 
 - Each person has their own username and password. Everyone with a login sees and can change everything in the household.
 - Others join with an invite link from the Household page. It works once, for seven days.
+- Names can be changed there too, and a person can become a thing or the other way round. Someone with a login stays a person.
 - Passwords are stored as scrypt hashes. Sessions last 30 days and end on the server when you sign out.
 - Ten wrong passwords from one address block it for 15 minutes.
 

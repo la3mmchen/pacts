@@ -177,6 +177,28 @@ test('adding a contract and changing it', async () => {
   await page.see('€1,250.00 a month');
 });
 
+test('renaming someone and turning them into a thing', async () => {
+  const page = await signedIn('Nothing to do.');
+  page.nav('Household');
+  await page.click('Add someone or something');
+  await page.type('Name', 'Katzen');
+  await page.click('Next');
+  await page.click('Person');
+  const row = () => [...page.d.querySelectorAll('.member')].find((m: any) => /Katzen|Cats/.test(m.querySelector('b').textContent)) as any;
+  const press = async (label: string) => {
+    const button = () => [...(row()?.querySelectorAll('button') ?? [])].find((b: any) => b.textContent === label) as any;
+    await page.until(button, `Expected “${label}”`);
+    button().click();
+  };
+  const section = () => row()?.closest('section').querySelector('h2').textContent;
+  await press('Make this a thing');
+  await page.until(() => section() === 'Things', 'Expected Katzen under Things');
+  await press('Rename');
+  await page.type('New name', 'Cats');
+  await press('Save');
+  await page.until(() => row()?.querySelector('b').textContent === 'Cats' && !row().querySelector('form'), 'Expected the new name');
+});
+
 test('inviting someone', async () => {
   const page = await signedIn('Nothing to do.');
   page.nav('Household');

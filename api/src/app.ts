@@ -154,6 +154,10 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     const { name, kind } = memberSchema.parse(req.body);
     res.status(201).json({ id: store.addMember(name, kind) });
   });
+  app.patch('/api/members/:id', (req, res) => {
+    store.updateMember(id(req), memberSchema.partial().parse(req.body));
+    res.json({ ok: true });
+  });
   app.delete('/api/members/:id', (req, res) => {
     store.deleteMember(id(req));
     res.json({ ok: true });

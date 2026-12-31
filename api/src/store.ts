@@ -90,6 +90,16 @@ export function createStore(db: Db) {
       if (db.prepare('SELECT 1 FROM members WHERE name = ?').get(name)) throw new HttpError(409, 'That name is already taken');
       return Number(db.prepare('INSERT INTO members (name, kind) VALUES (?, ?)').run(name, kind).lastInsertRowid);
     },
+    updateMember(id: number, change: Partial<Pick<Member, 'name' | 'kind'>>) {
+      const member = store.member(id);
+      const { name, kind } = { ...member, ...change };
+      if (kind === 'thing' && member.access === 'login') throw new HttpError(409, 'Someone with a login cannot be a thing');
+      if (db.prepare('SELECT 1 FROM members WHERE name = ? AND id <> ?').get(name, id)) throw new HttpError(409, 'That name is already taken');
+      transaction(db, () => {
+        db.prepare('UPDATE members SET name = ?, kind = ? WHERE id = ?').run(name, kind, id);
+        if (kind === 'thing') db.prepare('DELETE FROM invites WHERE member_id = ?').run(id); // things cannot join
+      });
+    },
     deleteMember(id: number) {
       if (store.member(id).access === 'login') throw new HttpError(409, 'People with a login cannot be removed');
       db.prepare('DELETE FROM members WHERE id = ?').run(id);

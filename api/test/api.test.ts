@@ -122,6 +122,32 @@ test('contracts can be added, changed and deleted, and bad input is refused', as
   assert.equal((await call('DELETE', `/contracts/${c.id}`)).status, 404);
 });
 
+test('people and things can be renamed and switched', async () => {
+  const { id } = (await call('POST', '/members', { name: 'Cats', kind: 'person' })).body;
+  const cats = async () => (await state()).members.find((m: any) => m.id === id);
+  const made = await call('POST', '/contracts', { kind: 'running', name: 'Cat insurance', amount: 12, memberIds: [id] });
+  const { token } = (await call('POST', `/members/${id}/invite`)).body;
+
+  assert.equal((await call('PATCH', `/members/${id}`, { name: 'cats' })).status, 200); // only the case changes
+  assert.equal((await call('PATCH', `/members/${id}`, { name: 'LENA' })).status, 409);
+  assert.equal((await call('PATCH', `/members/${id}`, { name: ' ' })).status, 400);
+  assert.equal((await call('PATCH', '/members/999', { name: 'Nobody' })).status, 404);
+  assert.deepEqual(await cats(), { id, name: 'cats', kind: 'person', access: 'invited' });
+
+  assert.equal((await call('PATCH', `/members/${id}`, { kind: 'thing' })).status, 200);
+  assert.deepEqual(await cats(), { id, name: 'cats', kind: 'thing', access: 'none' });
+  assert.equal((await call('GET', `/auth/invite/${token}`, undefined, {})).status, 404); // a thing cannot join
+  assert.deepEqual(named(await state(), 'Cat insurance').memberIds, [id]);
+
+  const { me } = await state();
+  assert.equal((await call('PATCH', `/members/${me.memberId}`, { kind: 'thing' })).status, 409);
+  assert.equal((await call('PATCH', `/members/${me.memberId}`, { name: 'Helena' })).status, 200);
+  assert.equal((await state()).me.name, 'Helena');
+  await call('PATCH', `/members/${me.memberId}`, { name: me.name });
+  await call('DELETE', `/contracts/${made.body.id}`);
+  await call('DELETE', `/members/${id}`);
+});
+
 test('an invite works once', async () => {
   const mia = (await state()).members.find((m: any) => m.name === 'Mia');
   const { token } = (await call('POST', `/members/${mia.id}/invite`)).body;

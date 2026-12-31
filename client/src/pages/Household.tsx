@@ -29,12 +29,17 @@ function MemberRow({ member }: { member: Member }) {
   const { contracts, me, change } = useHousehold();
   const [link, setLink] = useState('');
   const [sure, setSure] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null); // null: not renaming
   const own = contracts.filter((c) => c.status === 'active' && c.memberIds.includes(member.id));
   const share = own.filter((c) => c.direction === 'expense').reduce((sum, c) => sum + c.monthly / c.memberIds.length, 0);
   const path = `/members/${member.id}`;
   const invite = async () => {
     const made = await change<{ token: string }>('POST', `${path}/invite`);
     if (made) setLink(`${location.origin}/invite/${made.token}`);
+  };
+  const rename = async (e: FormEvent) => {
+    e.preventDefault();
+    if (newName?.trim() && await change('PATCH', path, { name: newName })) setNewName(null);
   };
   return (
     <details className="member">
@@ -43,6 +48,13 @@ function MemberRow({ member }: { member: Member }) {
         <p>{own.length ? `${count(own.length, 'contract')}, ${euro(share)} a month` : 'No contracts yet'}</p>
         {own.length > 0 && <Link className="link" to={`/contracts?for=${member.id}`}>Show them</Link>}
         {member.id === me.memberId && <Link className="link" to="/password">Change password</Link>}
+        {newName === null ? <button className="link" onClick={() => setNewName(member.name)}>Rename</button> : (
+          <form className="form" onSubmit={rename}>
+            <Field autoFocus label="New name" value={newName} onChange={setNewName} autoComplete="off" />
+            <div className="answers"><button className="solid">Save</button><button type="button" className="link" onClick={() => setNewName(null)}>Cancel</button></div>
+          </form>
+        )}
+        {member.access !== 'login' && <button className="link" onClick={() => change('PATCH', path, { kind: member.kind === 'person' ? 'thing' : 'person' })}>{member.kind === 'person' ? 'Make this a thing' : 'Make this a person'}</button>}
         {link && member.access === 'invited' && <div className="invite"><p>Send this link to {member.name}. It works once, for seven days.</p><input readOnly aria-label="Invite link" value={link} onFocus={(e) => e.target.select()} /><CopyButton text={link} label="Copy the link" /></div>}
         {member.kind === 'person' && member.access !== 'login' && <button className="link" onClick={invite}>{member.access === 'invited' ? 'Make a new invite link' : `Invite ${member.name}`}</button>}
         {member.access === 'invited' && <button className="link quiet" onClick={() => { setLink(''); void change('DELETE', `${path}/invite`); }}>Cancel invite</button>}
