@@ -79,7 +79,7 @@ export function eventMessage(event: Event, c: Contract, today: string): Message 
     case 'deadline': return { title: `${c.name}. Keep it?`, text: `Decide by ${shortDate(event.date, today)}${otherwise(c)}. We’ll ask you a month before.` };
     case 'ends': return c.status === 'cancelled'
       ? { title: `${c.name} ends.`, text: `It’s cancelled and runs until ${shortDate(event.date, today)}.` }
-      : { title: `${c.name}. Term ends.`, text: `It runs until ${shortDate(event.date, today)}. Add the notice period, and Pacts can ask you in time.` };
+      : { title: `${c.name}. Term ends.`, text: `It runs until ${shortDate(event.date, today)}.${c.keep ? '' : ' Add the notice period, and Pacts can ask you in time.'}` };
     case 'rate': return {
       title: `New rate in ${when}.`,
       text: `The fixed rate of your ${c.name} ends in ${monthYear(event.date)}, with about ${roundEuro(c.leftAtFixedUntil ?? 0)} left. We’ll remind you a year before.`,
@@ -104,7 +104,7 @@ export function when(c: Contract, today: string): string {
   if (c.kind === 'loan') return c.payoff ? `until ${year(c.payoff)}` : '';
   if (c.kind === 'saving') return c.saving?.payoutDate ? `${c.saving.payoutType === 'once' ? 'in' : 'from'} ${year(c.saving.payoutDate)}` : '';
   if (!c.deadline) return c.terms.termEnd && c.terms.termEnd >= today ? `until ${shortDate(c.terms.termEnd, today)}` : '';
-  if (c.deadline.overdue) return 'check end date';
+  if (c.deadline.overdue) return c.keep ? '' : 'check end date';
   return c.deadline.anyTime ? 'any time' : `by ${shortDate(c.deadline.cancelBy!, today)}`;
 }
 

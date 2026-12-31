@@ -42,6 +42,7 @@ export interface ContractInput {
   contact: Contact;
   since: string | null;
   remind: boolean;
+  keep: boolean;
   terms: Terms;
   loan: Loan | null;
   saving: Saving | null;

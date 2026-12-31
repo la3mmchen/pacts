@@ -11,8 +11,10 @@ export function Ask() {
   const { contracts, tasks, today, change } = useHousehold();
   const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
   const dated = running.filter((c) => c.deadline?.cancelBy).sort((a, b) => a.deadline!.cancelBy!.localeCompare(b.deadline!.cancelBy!));
-  const missing = running.filter((c) => !c.deadline || c.deadline.overdue).sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);
-  const anyTime = running.length - dated.length - missing.length;
+  const undated = running.filter((c) => !c.deadline || c.deadline.overdue);
+  const missing = undated.filter((c) => !c.keep).sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);
+  const anyTime = running.length - dated.length - undated.length;
+  const kept = undated.length - missing.length;
   return (
     <main className="page">
       <h1>Which ones should ask you first?</h1>
@@ -22,7 +24,7 @@ export function Ask() {
           {dated.map((c) => (
             <li key={c.id}>
               <label className="row check">
-                <input type="checkbox" checked={c.remind} onChange={(e) => change('PATCH', `/contracts/${c.id}`, { remind: e.target.checked })} />
+                <input type="checkbox" checked={c.remind} onChange={(e) => change('PATCH', `/contracts/${c.id}`, { remind: e.target.checked, keep: false })} />
                 <span>{c.name}<small>Cancel by {shortDate(c.deadline!.cancelBy!, today)}{c.amount > 0 && `, ${cost(c)}`}</small></span>
               </label>
             </li>
@@ -32,10 +34,11 @@ export function Ask() {
       {missing.length > 0 && (
         <section>
           <h2>Date missing</h2>
-          <p className="muted">Pacts can’t ask about {missing.length === 1 ? 'this one' : `these ${missing.length}`} yet. Only add the ones you might want to cancel.</p>
+          <p className="muted">Pacts can’t ask about {missing.length === 1 ? 'this one' : `these ${missing.length}`} yet. Add a date where you might want to cancel. For the others, choose “I’m keeping this”.</p>
           <ul className="rows">{missing.map((c) => <li key={c.id}><Missing contract={c} /></li>)}</ul>
         </section>
       )}
+      {kept > 0 && <p className="muted">You’re keeping {count(kept, 'more contract').toLowerCase()}, so Pacts leaves {kept === 1 ? 'it' : 'them'} alone.</p>}
       {anyTime > 0 && <p className="muted">{count(anyTime, 'contract')} can be cancelled any time, so there’s nothing to ask.</p>}
       {!running.length && <p>Nothing is running right now.</p>}
       <Link className="link" to="/">Done</Link>
@@ -67,7 +70,7 @@ function TermsForm({ contract }: { contract: Contract }) {
       setProblem('');
       const { terms, remind } = toInput(draft, today, contract);
       if (draft.cancel === 'term' && !draft.noticeValue.trim()) throw new Error('Please add the notice, or 0 if there is none.');
-      await change('PATCH', `/contracts/${contract.id}`, { terms, remind });
+      await change('PATCH', `/contracts/${contract.id}`, { terms, remind, keep: false });
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -76,7 +79,7 @@ function TermsForm({ contract }: { contract: Contract }) {
     <form className="form terms" onSubmit={save}>
       <KindFields draft={draft} set={(part) => setDraft((d) => ({ ...d, ...part }))} />
       {problem && <p role="alert" className="problem">{problem}</p>}
-      <div className="answers"><button className="solid">Save</button><Link className="link" to={`/contracts/${contract.id}`}>See the contract</Link></div>
+      <div className="answers"><button className="solid">Save</button><button type="button" className="link" onClick={() => change('PATCH', `/contracts/${contract.id}`, { keep: true, remind: false })}>I’m keeping this</button><Link className="link" to={`/contracts/${contract.id}`}>See the contract</Link></div>
     </form>
   );
 }

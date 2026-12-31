@@ -220,7 +220,7 @@ export function fillIn(db: Db, data: unknown, write: boolean, tagged: Tagged = n
           terms = next;
           what.push('cancellation terms');
         }
-        if (!remind && input.remind) {
+        if (!remind && input.remind && !c.keep) {
           remind = true;
           what.push('ask first');
         }

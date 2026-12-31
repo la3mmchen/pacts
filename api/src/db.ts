@@ -72,6 +72,7 @@ export const MIGRATIONS = [
     document_id INTEGER NOT NULL,
     PRIMARY KEY (contract_id, document_id)
   ) STRICT;`,
+  'ALTER TABLE contracts ADD COLUMN keep INTEGER NOT NULL DEFAULT 0',
 ];
 
 export type Db = DatabaseSync;

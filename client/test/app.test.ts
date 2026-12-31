@@ -293,6 +293,30 @@ test('contact details become links', async () => {
   await page.until(() => page.d.querySelector('a[href^="mailto:service@example.com?subject=K%C3%BCndigung"]'), 'Expected to open the letter as an email');
 });
 
+test('keeping a contract stops the questions about its date', async () => {
+  const { id, terms, remind } = db.prepare("SELECT id, terms, remind FROM contracts WHERE name = 'Electricity'").get() as { id: number; terms: string; remind: number };
+  db.prepare("UPDATE contracts SET terms = '{}', remind = 0, notes = ? WHERE id = ?").run('Green power\n\nFrom the contracts app:\nmeter: 4711', id);
+  const page = open(`/contracts/${id}`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see('Add when you can cancel');
+  assert.equal(page.d.querySelector('.notes').textContent, 'Green power');
+  assert.equal(page.d.querySelector('.old-notes dl').textContent, 'Meter4711');
+  await page.click('I’m keeping this');
+  await page.see('You’re keeping this. It just runs.');
+  await page.click('Not sure I’m keeping this');
+  await page.see('Add when you can cancel');
+
+  page.nav('What’s ahead');
+  await page.click('Choose what asks you first');
+  await page.click('Electricity');
+  await page.click('I’m keeping this');
+  await page.see('You’re keeping one more contract, so Pacts leaves it alone.');
+  assert.ok(![...page.d.querySelectorAll('summary')].some((s: any) => s.textContent.startsWith('Electricity')));
+  db.prepare("UPDATE contracts SET terms = ?, remind = ?, keep = 0, notes = '' WHERE id = ?").run(terms, remind, id);
+});
+
 test('linking documents from Paperless', async () => {
   const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Electricity'").get() as { id: number };
   const page = open(`/contracts/${id}`);

@@ -57,6 +57,7 @@ export const contractSchema = z.object({
   contact: contactSchema,
   since: date.nullable(), // when it started
   remind: z.boolean(), // ask before it renews; otherwise it just runs
+  keep: z.boolean(), // no plans to cancel, so Pacts does not ask for missing dates
   terms: termsSchema,
   loan: loanSchema.nullable(),
   saving: savingSchema.nullable(),
@@ -64,7 +65,7 @@ export const contractSchema = z.object({
 });
 const DEFAULTS = {
   company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '', contact: {}, since: null,
-  remind: false, terms: {}, loan: null, saving: null, memberIds: [],
+  remind: false, keep: false, terms: {}, loan: null, saving: null, memberIds: [],
 };
 export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);
 export const memberSchema = z.object({ name: text(60).min(1), kind: z.enum(['person', 'thing']) });

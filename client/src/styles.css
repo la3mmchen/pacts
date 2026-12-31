@@ -84,6 +84,9 @@ details[open] > summary::after { content: '–'; }
 .row.check { justify-content: flex-start; cursor: pointer; }
 .check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--blue); }
 .row a { color: var(--blue); font-weight: 600; overflow-wrap: anywhere; }
+.notes { max-width: 640px; white-space: pre-line; overflow-wrap: anywhere; }
+.old-notes { border-top: 1px solid var(--line); }
+.old-notes > .notes { padding-bottom: 12px; }
 .search { display: flex; align-items: flex-end; gap: 16px; }
 .search .field { flex: 1; }
 .form.terms { padding: 8px 0 24px; }

@@ -19,6 +19,7 @@ export interface Draft {
   noticeUnit: NonNullable<Terms['noticeUnit']>;
   renewalMonths: string;
   remind: boolean;
+  keep: boolean;
   principal: string;
   rate: string;
   start: string;
@@ -35,7 +36,7 @@ const CATEGORY_FOR: Record<Kind, string> = { running: 'Other', loan: 'Money', sa
 
 export const emptyDraft = (kind: Kind): Draft => ({
   kind, name: '', company: '', reference: '', category: CATEGORY_FOR[kind], amount: '', frequency: 'monthly', notes: '', contact: {}, since: '', memberIds: [],
-  cancel: 'unknown', termEnd: '', noticeValue: '1', noticeUnit: 'months', renewalMonths: '0', remind: false,
+  cancel: 'unknown', termEnd: '', noticeValue: '1', noticeUnit: 'months', renewalMonths: '0', remind: false, keep: false,
   principal: '', rate: '', start: '', fixedUntil: '', payoutDate: '', payoutType: 'monthly', expected: '', guaranteed: '', paidIn: '',
 });
 
@@ -48,7 +49,7 @@ export function toDraft(c: Contract): Draft {
   return {
     ...emptyDraft(c.kind),
     name: c.name, company: c.company, reference: c.reference, category: c.category, amount: show(c.amount), frequency: c.frequency, notes: c.notes, contact: c.contact, since: c.since ?? '', memberIds: c.memberIds,
-    cancel: cancelMode(c.terms), termEnd: c.terms.termEnd ?? '', noticeValue: show(c.terms.noticeValue), noticeUnit: c.terms.noticeUnit ?? 'months', renewalMonths: show(c.terms.renewalMonths), remind: c.remind,
+    cancel: cancelMode(c.terms), termEnd: c.terms.termEnd ?? '', noticeValue: show(c.terms.noticeValue), noticeUnit: c.terms.noticeUnit ?? 'months', renewalMonths: show(c.terms.renewalMonths), remind: c.remind, keep: c.keep,
     principal: show(c.loan?.principal), rate: show(c.loan?.rate), start: c.loan?.start ?? '', fixedUntil: c.loan?.fixedUntil ?? '',
     payoutDate: c.saving?.payoutDate ?? '', payoutType: c.saving?.payoutType ?? 'monthly', expected: show(c.saving?.expected), guaranteed: show(c.saving?.guaranteed), paidIn: show(c.saving?.paidIn),
   };
@@ -98,6 +99,7 @@ export function toInput(d: Draft, today: string, original?: Contract): ContractI
     kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, 'Cost') ?? 0,
     frequency: d.frequency, notes: d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
     remind: d.kind === 'running' && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
+    keep: d.keep && !d.remind, // being asked and being left alone exclude each other
     terms, loan, saving,
   };
 }
