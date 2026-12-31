@@ -185,6 +185,7 @@ details[open] > summary::after { content: '–'; }
   .top-links a { min-height: 44px; display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; }
   .top-links a:hover, .top-links a[aria-current] { color: var(--blue); }
   .top-links .quiet { margin-left: auto; }
+  .top-links .quiet + .quiet { margin-left: 0; }
   .page { padding-top: 56px; gap: 24px; }
   .page:not(.now) > * { width: 100%; max-width: 640px; }
   .page > .link { width: auto; }

@@ -5,7 +5,6 @@ import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import { CopyButton } from '../TaskView.tsx';
 import type { Member } from '../types.ts';
-import { LanguageButton } from '../LanguageButton.tsx';
 import { t } from '../i18n/index.ts';
 
 export function HouseholdPage() {
@@ -19,7 +18,7 @@ export function HouseholdPage() {
         const own = members.filter((m) => m.kind === kind);
         return own.length > 0 && <section key={kind}><h2 className="label">{title}</h2>{own.map((m) => <MemberRow key={m.id} member={m} />)}</section>;
       })}
-      <div className="answers"><button className="link" onClick={() => setAdding(true)}>{t.household.addMember}</button><a className="link quiet" href="/api/export" download>{t.household.download}</a><LanguageButton /></div>
+      <div className="answers"><button className="link" onClick={() => setAdding(true)}>{t.household.addMember}</button><a className="link quiet" href="/api/export" download>{t.household.download}</a></div>
     </main>
   );
 }

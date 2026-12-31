@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router';
 import { list } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
+import { LanguageButton } from './LanguageButton.tsx';
 
 export function Layout() {
   const { members, signOut, error, clearError } = useHousehold();
@@ -20,13 +21,13 @@ export function Layout() {
     <>
       <header className="top">
         <NavLink to="/" className="brand">Pacts</NavLink>
-        <nav className="top-links" aria-label={t.nav.main}>{links}<button className="link quiet" onClick={signOut}>{t.nav.signOut}</button></nav>
+        <nav className="top-links" aria-label={t.nav.main}>{links}<LanguageButton /><button className="link quiet" onClick={signOut}>{t.nav.signOut}</button></nav>
         <button className="link ink menu-button" onClick={() => menu.current?.showModal()}>{t.nav.menu}</button>
       </header>
       <dialog ref={menu} className="menu" aria-label={t.nav.menu}>
         <button className="link" onClick={() => menu.current?.close()}>{t.nav.close}</button>
         <nav aria-label={t.nav.main}>{links}</nav>
-        <div className="menu-foot"><span>{users.length > 1 ? t.nav.sharedBy(list(users)) : t.nav.signedInAs(users[0])}</span><button className="link" onClick={signOut}>{t.nav.signOut}</button></div>
+        <div className="menu-foot"><span>{users.length > 1 ? t.nav.sharedBy(list(users)) : t.nav.signedInAs(users[0])}</span><LanguageButton /><button className="link" onClick={signOut}>{t.nav.signOut}</button></div>
       </dialog>
       {error && <div className="error" role="alert"><span>{error}</span><button className="link" onClick={clearError}>OK</button></div>}
       <Outlet />

@@ -502,11 +502,18 @@ test('everything in German, and switching the language', async () => {
   await page.click('Alles bearbeiten');
   await page.click('Speichern'); // "1,9" is read back as it was shown
   await page.see('1,9 %');
-  page.nav('Haushalt');
-  await page.click('English');
-  await page.see('Add someone or something');
+  await page.click('Alles bearbeiten');
+  await page.type('Name', 'Half a na');
+  const box = page.d.querySelector('main form');
+  page.nav('English');
+  await page.see('Save');
   assert.equal(page.d.defaultView.localStorage.getItem('pacts-language'), 'en');
-  await page.see('Household'); // still on the same page
+  assert.equal(page.d.documentElement.lang, 'en');
+  assert.equal(page.d.querySelector('main form'), box); // still the same form, with what was typed
+  assert.equal([...box.querySelectorAll('input')][0].value, 'Half a na');
+  page.nav('Deutsch');
+  await page.see('Speichern');
+  assert.ok([...page.d.querySelectorAll('.menu-foot button')].some((b: any) => b.textContent === 'English')); // also on phones
 });
 
 test('all contracts by company', async () => {

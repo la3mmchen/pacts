@@ -14,7 +14,7 @@ export function setLanguage(next: Language) {
   t = next === 'de' ? de : en;
   for (const tell of listeners) tell();
 }
-/** For the root of the app, which starts over in the new language. */
+/** For the root of the app, which draws everything again in the new language. */
 export const watchLanguage = (tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);

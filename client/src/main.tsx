@@ -52,8 +52,11 @@ function App() {
   );
 }
 
-// Another language starts the app over, at the same address.
-const Root = () => <App key={useSyncExternalStore(watchLanguage, () => language)} />;
+/** Another language draws everything again, but keeps what someone has typed so far. */
+function Root() {
+  useSyncExternalStore(watchLanguage, () => language);
+  return <App />;
+}
 
 startLanguage();
 createRoot(document.getElementById('root')!).render(<StrictMode><BrowserRouter><Root /></BrowserRouter></StrictMode>);
