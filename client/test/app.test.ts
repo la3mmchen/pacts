@@ -297,6 +297,15 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.click('Private pension');
   await page.see('Worth €21,040 in January 2027, €2,920 more than you paid in. That’s 2.4% interest a year since June 2014.');
   assert.equal(page.d.querySelectorAll('.chart circle.worth').length, 3);
+  const readout = () => page.d.querySelector('.chart figcaption').textContent;
+  assert.match(readout(), /^Today:/);
+  await page.click('Add a statement');
+  await page.type('Worth in €', '21.100');
+  await page.type('Date of the statement', '2027-02-01');
+  await page.click('Save');
+  await page.until(() => page.d.querySelectorAll('.chart circle.worth').length === 4, 'Expected the new statement in the chart');
+  assert.match(readout(), /^Today:/); // nobody moved it
+  db.prepare("DELETE FROM statements WHERE date = '2027-02-01'").run();
   page.nav('All contracts');
   await page.click('Electricity');
   await page.see('Expect to pay about €78 extra at the end of the year.');
