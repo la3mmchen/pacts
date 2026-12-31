@@ -70,7 +70,7 @@ export const en = {
     keepIt: (name: string) => `${name}. Keep it?`,
     decide: (by: string, months?: number) => `Decide by ${by}${otherwise(months)}.`,
     askBefore: 'We’ll ask you a month before.',
-    renews: (name: string) => `${name} renews.`,
+    renews: (name: string) => `${name} renews.`, tooLate: (by: string) => `It’s too late to cancel this time. The next chance is by ${by}.`,
     payment: (amount: string, name: string) => `${amount} for ${name}.`, due: (date: string) => `Due around ${date}. Pacts goes by the start of the contract.`,
     anniversary: (years: number, name: string) => `${count(years, 'year')} of ${name}.`,
     ends: (name: string) => `${name} ends.`,

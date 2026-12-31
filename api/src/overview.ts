@@ -1,6 +1,6 @@
 // Turns stored contracts into what the app shows: what to decide now, and what is ahead.
 import { addDays, addMonths } from './dates.ts';
-import { nextDeadline } from './deadlines.ts';
+import { currentTermEnd, nextDeadline } from './deadlines.ts';
 import { energyOf, growthOf, leftOn, loanEnd, loanProgress, loanSeries, monthlyCost, savingSeries } from './money.ts';
 import { type Contract, type Decision, runs } from './types.ts';
 
@@ -94,9 +94,12 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     const { deadline, since } = c;
     let term: string | null | undefined; // when the current term is over
     if (!asked && runs(c)) {
-      if (c.remind && !kept && deadline?.cancelBy) add('deadline', deadline.cancelBy);
-      else {
-        term = deadline ? deadline.endsOn : c.terms.termEnd;
+      const ask = c.remind && !kept ? deadline?.cancelBy : null;
+      const end = deadline ? deadline.endsOn && currentTermEnd(c.terms, today) : c.terms.termEnd;
+      add('deadline', ask);
+      // Too late to cancel this time: the question is about a later term, but this one still renews.
+      if (!ask || (end && end < ask)) {
+        term = end;
         add(deadline && c.terms.renewalMonths ? 'renews' : 'ends', term);
       }
     }

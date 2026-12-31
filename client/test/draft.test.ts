@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
-import { costOf, costSoFar, detailsOf, growthOf, mailLink, pricesOf, progressOf, webLink } from '../src/copy.ts';
+import { costOf, costSoFar, detailsOf, eventMessage, growthOf, mailLink, pricesOf, progressOf, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -93,6 +93,14 @@ test('what a contract has cost so far', () => {
   assert.equal(pricesOf({ ...now, prices: [price(3, '2026-09-01')] }), '');
   assert.equal(pricesOf({ ...now, amount: 0 }) + pricesOf({ ...now, prices: [] }), '');
   for (const none of [{ since: null }, { since: '2027-05-01' }, { direction: 'income' as const }, { kind: 'loan' as const }]) assert.equal(costSoFar({ ...c, ...none }, '2026-12-31'), 0);
+});
+
+test('a renewal that can no longer be stopped', () => {
+  const c = { name: 'Gym', keep: false, remind: false, terms: { renewalMonths: 12 }, deadline: { cancelBy: '2028-02-20', endsOn: '2028-03-20', anyTime: false, overdue: false } } as Contract;
+  const text = (date: string, type: 'renews' | 'ends' = 'renews') => eventMessage({ type, date, contractId: 1 }, c, '2027-03-02').text;
+  assert.equal(text('2027-03-20'), 'It’s too late to cancel this time. The next chance is by 20 February 2028.');
+  assert.equal(text('2027-03-20', 'ends'), text('2027-03-20'));
+  assert.equal(text('2028-03-20'), 'Cancel by 20 February 2028, or it runs for another 12 months.');
 });
 
 test('contracts by company', () => {

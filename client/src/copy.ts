@@ -113,12 +113,18 @@ export function eventLine(event: Event, c: Contract): string {
     case 'payout': return c.saving?.payoutType === 'once' ? t.events.paysOut(c.name) : t.events.starts(c.name);
   }
 }
+/** Once it is too late to cancel, the next chance belongs to a later term than the one that ends now. */
+function chanceToCancel(c: Contract, termEnd: string, today: string): string {
+  const { cancelBy, endsOn } = c.deadline!;
+  const by = shortDate(cancelBy!, today);
+  return endsOn && termEnd < endsOn ? t.messages.tooLate(by) : t.contract.by(by, c.terms.renewalMonths);
+}
 export function eventMessage(event: Event, c: Contract, today: string): Message {
   const m = t.messages;
   const date = shortDate(event.date, today);
   switch (event.type) {
     case 'deadline': return { title: m.keepIt(c.name), text: `${m.decide(date, c.terms.renewalMonths)} ${m.askBefore}` };
-    case 'renews': return { title: m.renews(c.name), text: isKept(c) ? t.contract.keeping : t.contract.by(shortDate(c.deadline!.cancelBy!, today), c.terms.renewalMonths) };
+    case 'renews': return { title: m.renews(c.name), text: isKept(c) ? t.contract.keeping : chanceToCancel(c, event.date, today) };
     case 'payment': return { title: m.payment(euro(c.amount), c.name), text: m.due(date) };
     case 'anniversary': {
       const soFar = costSoFar(c, today);
@@ -126,7 +132,7 @@ export function eventMessage(event: Event, c: Contract, today: string): Message 
     }
     case 'ends':
       if (c.status === 'cancelled') return { title: m.ends(c.name), text: m.cancelledUntil(date) };
-      return { title: m.termEnds(c.name), text: c.deadline?.cancelBy && !isKept(c) ? t.contract.by(shortDate(c.deadline.cancelBy, today), c.terms.renewalMonths) : m.runsUntil(date, c.keep || Boolean(c.deadline)) };
+      return { title: m.termEnds(c.name), text: c.deadline?.cancelBy && !isKept(c) ? chanceToCancel(c, event.date, today) : m.runsUntil(date, c.keep || Boolean(c.deadline)) };
     case 'rate': return { title: m.newRate(year(event.date)), text: m.rateEnds(c.name, monthYear(event.date), roundEuro(c.leftAtFixedUntil ?? 0)) };
     case 'payoff': return { title: m.paidOff(year(event.date)), text: `${m.sameRate(c.name)} ${m.lessToPay(euro(c.monthly))}` };
     case 'payout': return savingMessage(c);

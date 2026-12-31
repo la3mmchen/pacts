@@ -81,6 +81,12 @@ test('the timeline knows renewals, yearly payments and round anniversaries', asy
   assert.deepEqual(await eventsFor({ terms, remind: true }), ['deadline 2027-05-31']);
   assert.deepEqual(await eventsFor({ terms: { ...terms, renewalMonths: 0 } }), ['ends 2027-06-30']);
   assert.deepEqual(await eventsFor({ terms: { noticeTo: 'any-time' } }), []);
+  // Too late to cancel, but it has not renewed yet
+  const soon = { ...terms, termEnd: '2027-03-20' };
+  assert.deepEqual(await eventsFor({ terms: soon }), ['renews 2027-03-20']);
+  assert.deepEqual(await eventsFor({ terms: { ...soon, termEnd: '2019-03-20' } }), ['renews 2027-03-20']);
+  assert.deepEqual(await eventsFor({ terms: soon, remind: true }), ['renews 2027-03-20', 'deadline 2028-02-20']);
+  assert.deepEqual(await eventsFor({ terms: { noticeTo: 'year-end', noticeValue: 11, noticeUnit: 'months' } }), ['ends 2027-12-31']);
   assert.deepEqual(await eventsFor({}), []);
 
   const yearly = { frequency: 'yearly' };

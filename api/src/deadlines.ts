@@ -14,6 +14,17 @@ const subtractNotice = (value: string, terms: Terms) => {
   return terms.noticeUnit === 'months' ? addMonths(value, -amount) : addDays(value, -amount * (terms.noticeUnit === 'weeks' ? 7 : 1));
 };
 
+/** When the term that runs now is over. Once it is too late to cancel, nextDeadline is already about the one after. */
+export function currentTermEnd({ termEnd, renewalMonths, noticeTo }: Terms, today: string): string | null {
+  if (termEnd && termEnd >= today) return termEnd;
+  if (termEnd && renewalMonths) {
+    let i = Math.max(1, Math.floor(monthsBetween(termEnd, today) / renewalMonths));
+    while (addMonths(termEnd, i * renewalMonths) < today) i++;
+    return addMonths(termEnd, i * renewalMonths);
+  }
+  return noticeTo === 'year-end' ? `${today.slice(0, 4)}-12-31` : (termEnd ?? null);
+}
+
 /** The next chance to cancel, or null if too little is known. */
 export function nextDeadline(terms: Terms, today: string): Deadline | null {
   if (terms.noticeTo === 'any-time') return { cancelBy: null, endsOn: null, anyTime: true, overdue: false };

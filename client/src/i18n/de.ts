@@ -70,7 +70,7 @@ export const de: Messages = {
     keepIt: (name) => `${name}. Behalten?`,
     decide: (by, months) => `Entscheide dich bis zum ${by}${otherwise(months)}.`,
     askBefore: 'Wir fragen dich einen Monat vorher.',
-    renews: (name) => `${name} verlängert sich.`,
+    renews: (name) => `${name} verlängert sich.`, tooLate: (by) => `Zum Kündigen ist es dieses Mal zu spät. Die nächste Chance hast du bis zum ${by}.`,
     payment: (amount, name) => `${amount} für ${name}.`, due: (date) => `Fällig um den ${date}. Pacts richtet sich nach dem Vertragsbeginn.`,
     anniversary: (years, name) => `${count(years, 'Jahr', 'Jahre')} ${name}.`,
     ends: (name) => `${name} endet.`,
