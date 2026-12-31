@@ -6,6 +6,7 @@ import { emptyDraft, toDraft, toInput } from '../src/draft.ts';
 import { de, errors } from '../src/i18n/de.ts';
 import { en } from '../src/i18n/en.ts';
 import { serverMessage, setLanguage } from '../src/i18n/index.ts';
+import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member } from '../src/types.ts';
 
 afterEach(() => setLanguage('en'));
@@ -44,6 +45,17 @@ test('German sentences for prices and kept contracts', () => {
   setLanguage('de');
   assert.equal(de.contract.prices('54 €', [['49 €', 'März 2026'], ['45 €', 'Januar 2025']]), 'Jetzt 54 €, bis März 2026 49 €, bis Januar 2025 45 €.');
   assert.deepEqual([1, 3, 12].map(de.tiredPage.kept), ['Nicht in der Liste: ein Vertrag, den du behältst.', 'Nicht in der Liste: drei Verträge, die du behältst.', 'Nicht in der Liste: 12 Verträge, die du behältst.']);
+});
+
+test('switching the language does not rewrite notes nobody touched', () => {
+  const c = { notes: 'From the contracts app:\nContract ID: 123\nTags: a', since: null, contact: {} };
+  setLanguage('de');
+  const { shown } = splitNotes(c);
+  assert.equal(shown, 'Vertrags-ID: 123');
+  setLanguage('en');
+  assert.equal(joinNotes(shown, c), c.notes);
+  assert.equal(joinNotes('Contract ID: 123', c), c.notes);
+  assert.equal(joinNotes('Vertrags-ID: 124', c), 'Vertrags-ID: 124\n\nFrom the contracts app:\nTags: a');
 });
 
 test('numbers survive the German form', () => {
