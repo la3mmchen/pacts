@@ -63,7 +63,8 @@ export function costSoFar(c: Contract, today: string): number {
 /** What matters about an insurance or about power, in a sentence or two. */
 export function detailsOf(c: Contract): string {
   const w = t.contract;
-  if (c.insurance) return w.covers(c.insurance.covered ? roundEuro(c.insurance.covered) : '', c.insurance.deductible ? roundEuro(c.insurance.deductible) : '');
+  const exact = (value?: number) => (!value ? '' : Number.isInteger(value) ? wholeEuro(value) : euro(value));
+  if (c.insurance) return w.covers(exact(c.insurance.covered), exact(c.insurance.deductible));
   if (!c.energy || !c.amount) return '';
   const { need, short } = c.energy;
   const [usage, a] = [c.home!.usage!.toLocaleString(t.locale), roundEuro(need)];

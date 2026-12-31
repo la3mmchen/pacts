@@ -127,6 +127,7 @@ test('details of insurances and power', () => {
   assert.equal(detailsOf({ ...c, energy: { need: 85, short: 12 } }), 'Your 2,900 kWh a year cost about €85 a month, so your payments fit.');
   assert.equal(detailsOf({ ...c, energy: null }) + detailsOf({ ...c, amount: 0, energy: { need: 85, short: 1020 } }), '');
   assert.equal(detailsOf({ ...c, energy: null, insurance: { covered: 65000 } }), 'Covers up to €65,000.');
+  assert.match(detailsOf({ ...c, energy: null, insurance: { covered: 12500, deductible: 99.5 } }), /€12,500\b.*€99\.50/); // as entered, not rounded
 });
 
 test('picking the wrong type by mistake loses nothing', () => {
