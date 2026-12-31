@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
-import { costOf, costSoFar, mailLink, webLink } from '../src/copy.ts';
+import { costOf, costSoFar, mailLink, pricesOf, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -77,9 +77,21 @@ test('notes from the import read like normal notes', () => {
 });
 
 test('what a contract has cost so far', () => {
-  const c = { kind: 'running', direction: 'expense', monthly: 3, since: '2023-07-31', endsOn: null } as Contract;
+  const c = { kind: 'running', direction: 'expense', monthly: 3, since: '2023-07-31', endsOn: null, prices: [] as Contract['prices'] } as Contract;
   assert.equal(costSoFar(c, '2026-12-31'), 123);
   assert.equal(costSoFar({ ...c, endsOn: '2024-07-31' }, '2026-12-31'), 36); // not after it ended
+  const price = (monthly: number, until: string, frequency = 'monthly') => ({ id: 1, amount: frequency === 'yearly' ? monthly * 12 : monthly, frequency, monthly, until }) as Contract['prices'][number];
+  const prices = [price(2, '2026-06-15'), price(1, '2024-07-01')];
+  assert.equal(costSoFar({ ...c, prices }, '2026-12-31'), 12 * 1 + 23 * 2 + 6 * 3);
+  assert.equal(costSoFar({ ...c, prices, endsOn: '2025-07-31' }, '2026-12-31'), 12 * 1 + 12 * 2); // the later price never applied
+  assert.equal(costSoFar({ ...c, prices, since: '2026-08-01' }, '2026-12-31'), 4 * 3);
+  const now = { ...c, amount: 3, frequency: 'monthly', prices } as Contract;
+  assert.equal(pricesOf(now), '€3.00 now, €2.00 until June 2026, €1.00 until July 2024.');
+  assert.equal(pricesOf({ ...now, prices: [price(2, '2026-06-15', 'yearly')] }), '€3.00 a month now, €24.00 a year until June 2026.');
+  assert.equal(pricesOf({ ...now, amount: 36, frequency: 'yearly', prices: [price(2, '2026-06-15', 'yearly')] }), '€36.00 a year now, €24.00 a year until June 2026.');
+  assert.equal(pricesOf({ ...now, prices: [price(3, '2026-09-01'), ...prices] }), '€3.00 now, €2.00 until June 2026, €1.00 until July 2024.');
+  assert.equal(pricesOf({ ...now, prices: [price(3, '2026-09-01')] }), '');
+  assert.equal(pricesOf({ ...now, amount: 0 }) + pricesOf({ ...now, prices: [] }), '');
   for (const none of [{ since: null }, { since: '2027-05-01' }, { direction: 'income' as const }, { kind: 'loan' as const }]) assert.equal(costSoFar({ ...c, ...none }, '2026-12-31'), 0);
 });
 

@@ -126,6 +126,64 @@ test('contracts can be added, changed and deleted, and bad input is refused', as
   assert.equal((await call('DELETE', `/contracts/${c.id}`)).status, 404);
 });
 
+test('an old price is kept, and a correction is not', async () => {
+  const { id } = (await call('POST', '/contracts', { kind: 'running', name: 'Paper', amount: 30, memberIds: [1] })).body;
+  const added = (date: string) => db.prepare('UPDATE contracts SET created_at = ? WHERE id = ?').run(`${date} 10:00:00`, id);
+  const set = async (body: object, on: string) => {
+    now = on;
+    assert.equal((await call('PATCH', `/contracts/${id}`, body)).status, 200);
+    return named(await state(), 'Paper').prices.map((p: any) => [p.amount, p.frequency, p.monthly, p.until]);
+  };
+  added('2027-03-02');
+  assert.deepEqual(await set({ amount: 32 }, '2027-03-20'), []); // just added, so it was a typo
+  assert.deepEqual(await set({ amount: 35 }, '2027-06-10'), [[32, 'monthly', 32, '2027-06-10']]);
+  assert.deepEqual(await set({ name: 'Paper', notes: 'x' }, '2027-06-11'), [[32, 'monthly', 32, '2027-06-10']]);
+  assert.deepEqual(await set({ amount: 36 }, '2027-06-12'), [[32, 'monthly', 32, '2027-06-10']]); // corrects the new price
+  assert.deepEqual(await set({ amount: 32 }, '2027-06-13'), []); // never mind
+  assert.deepEqual(await set({ amount: 36 }, '2027-06-14'), [[32, 'monthly', 32, '2027-06-14']]);
+  assert.equal((await set({ amount: 432, frequency: 'yearly' }, '2027-09-01')).length, 1); // the same, paid by the year
+  assert.deepEqual(await set({ amount: 480 }, '2028-01-05'), [[432, 'yearly', 36, '2028-01-05'], [32, 'monthly', 32, '2027-06-14']]);
+  assert.equal((await set({ amount: 0 }, '2029-01-05')).length, 3);
+  assert.equal((await set({ amount: 500 }, '2029-06-05')).length, 3); // there was no price in between
+  assert.equal((await set({ amount: 90, frequency: 'one-time' }, '2029-09-05')).length, 3);
+
+  const [newest] = named(await state(), 'Paper').prices;
+  const other = named(await state(), 'Streaming').id;
+  await call('DELETE', `/contracts/${other}/prices/${newest.id}`); // belongs to another contract
+  assert.equal(named(await state(), 'Paper').prices.length, 3);
+  assert.equal((await call('DELETE', `/contracts/${id}/prices/${newest.id}`)).status, 200);
+  assert.equal(named(await state(), 'Paper').prices.length, 2);
+  assert.equal((await call('GET', '/export')).body.contracts.find((c: any) => c.id === id).prices.length, 2);
+  await call('DELETE', `/contracts/${id}`);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM prices WHERE contract_id = ?').get(id) as any).n, 0);
+  now = '2027-03-02';
+});
+
+test('typos, contracts that end and contracts that start later leave no wrong prices', async () => {
+  const { id } = (await call('POST', '/contracts', { kind: 'running', name: 'Paper', amount: 49, memberIds: [1] })).body;
+  const set = async (body: object, on: string) => {
+    now = on;
+    assert.equal((await call('PATCH', `/contracts/${id}`, body)).status, 200);
+    return named(await state(), 'Paper').prices.map((p: any) => [p.amount, p.until]);
+  };
+  const is = (columns: string) => db.prepare(`UPDATE contracts SET ${columns} WHERE id = ?`).run(id);
+  is("created_at = '2027-03-02 10:00:00'");
+  assert.deepEqual(await set({ amount: 540 }, '2027-03-28'), []);
+  assert.deepEqual(await set({ amount: 54 }, '2027-04-10'), []); // noticed more than a month after adding
+  assert.deepEqual(await set({ amount: 60 }, '2027-06-01'), [[54, '2027-06-01']]);
+  await call('DELETE', `/contracts/${id}/prices/${named(await state(), 'Paper').prices[0].id}`);
+  assert.deepEqual(await set({ amount: 60.5 }, '2027-06-04'), []); // still a correction after removing the old price
+  assert.deepEqual(await set({ amount: 60.501 }, '2027-08-01'), []); // the same in cents
+
+  is("status = 'cancelled', ends_on = '2028-12-31'"); // still paid for until then
+  assert.deepEqual(await set({ amount: 65 }, '2027-09-01'), [[60.501, '2027-09-01']]);
+  assert.equal((await set({ amount: 70 }, '2029-01-15')).length, 1);
+  is("status = 'active', ends_on = NULL");
+  assert.equal((await set({ amount: 75, since: '2029-12-01' }, '2029-06-01')).length, 1); // nobody paid the first offer
+  await call('DELETE', `/contracts/${id}`);
+  now = '2027-03-02';
+});
+
 test('people and things can be renamed and switched', async () => {
   const { id } = (await call('POST', '/members', { name: 'Cats', kind: 'person' })).body;
   const cats = async () => (await state()).members.find((m: any) => m.id === id);

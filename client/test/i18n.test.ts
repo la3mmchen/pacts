@@ -40,6 +40,12 @@ test('German dates, amounts and sentences', () => {
   assert.equal(costOf(leni, [c], [leni]).replace(/\s/g, ' '), 'Ein Vertrag nur für Leni, 10,00 € im Monat.');
 });
 
+test('German sentences for prices and kept contracts', () => {
+  setLanguage('de');
+  assert.equal(de.contract.prices('54 €', [['49 €', 'März 2026'], ['45 €', 'Januar 2025']]), 'Jetzt 54 €, bis März 2026 49 €, bis Januar 2025 45 €.');
+  assert.deepEqual([1, 3, 12].map(de.tiredPage.kept), ['Nicht in der Liste: ein Vertrag, den du behältst.', 'Nicht in der Liste: drei Verträge, die du behältst.', 'Nicht in der Liste: 12 Verträge, die du behältst.']);
+});
+
 test('numbers survive the German form', () => {
   setLanguage('de');
   for (const amount of [12.5, 83.333, 0.125, 1200, 300000, 1234.56]) {

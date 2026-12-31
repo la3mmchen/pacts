@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
-import { cost, costSoFar, euro, eventMessage, mailLink, mapLink, monthYear, roundEuro, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { cost, costSoFar, euro, eventMessage, isKept, mailLink, mapLink, monthYear, pricesOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -25,7 +25,7 @@ function headline(c: Contract, today: string) {
   }
   const d = c.deadline;
   if (!d && c.terms.termEnd && c.terms.termEnd >= today) return say(t.messages.runsUntil(date(c.terms.termEnd), c.keep));
-  if (c.keep && (!d || d.overdue)) return say(w.keeping);
+  if (isKept(c)) return say(w.keeping);
   if (!d) return say(w.addCancel);
   if (d.overdue) return say(w.termOver(date(d.endsOn!)));
   return say(d.anyTime ? t.anyTime : w.by(date(d.cancelBy!), c.terms.renewalMonths));
@@ -70,6 +70,7 @@ function Cost({ contract: c, today }: { contract: Contract; today: string }) {
   const soFar = costSoFar(c, today);
   const more = [
     c.amount > 0 && c.frequency !== 'monthly' && c.frequency !== 'one-time' && `${t.a(euro(c.monthly))}.`,
+    !(c.endsOn && c.endsOn < today) && pricesOf(c),
     c.since && !c.loan && (soFar ? w.soFar(roundEuro(soFar), monthYear(c.since)) : w.since(monthYear(c.since))),
     c.loan && w.loan(roundEuro(c.loan.principal), year(c.loan.start), t.percent(c.loan.rate)),
   ].filter(Boolean).join(' ');
@@ -84,21 +85,22 @@ function Status({ contract: c, today, asked }: { contract: Contract; today: stri
   const w = t.contract;
   const path = `/contracts/${c.id}`;
   const undated = !c.deadline || c.deadline.overdue;
+  const kept = isKept(c);
   const ask = c.status === 'active' && c.deadline?.cancelBy && !c.deadline.overdue && (
     <button className="switch" role="switch" aria-checked={c.remind} onClick={() => change('PATCH', path, { remind: !c.remind, keep: false })}>{w.askMe}<i aria-hidden="true" /></button>
   );
   // The question itself is already at the top of the page.
   if (asked) return asked === 'decide' && ask ? <section className="panel">{ask}</section> : null;
   if (c.status === 'cancelled') return <section className="panel"><p>{headline(c, today).text}</p><div><button className="link" onClick={() => change('DELETE', `${path}/decisions/latest`)}>{w.undoCancel}</button></div></section>;
-  if (adding && undated && !c.keep) return <section className="panel"><p>{headline(c, today).text}</p><TermsForm contract={c}><button type="button" className="link" onClick={() => setAdding(false)}>{t.back}</button></TermsForm></section>;
+  if (adding && undated && !kept) return <section className="panel"><p>{headline(c, today).text}</p><TermsForm contract={c}><button type="button" className="link" onClick={() => setAdding(false)}>{t.back}</button></TermsForm></section>;
   return (
     <section className="panel">
       <p>{headline(c, today).text}</p>
-      {ask}
-      {undated && (
+      {!kept && ask}
+      {!willAsk(c) && (
         <div>
-          {!c.keep && <button className="link" onClick={() => setAdding(true)}>{w.addDate}</button>}
-          <button className="link" onClick={() => change('PATCH', path, { keep: !c.keep, remind: false })}>{c.keep ? w.notSure : t.keeping}</button>
+          {undated && !kept && <button className="link" onClick={() => setAdding(true)}>{w.addDate}</button>}
+          <button className="link" onClick={() => change('PATCH', path, { keep: !kept, remind: false })}>{kept ? w.notSure : t.keeping}</button>
         </div>
       )}
     </section>

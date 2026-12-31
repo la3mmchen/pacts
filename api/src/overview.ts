@@ -15,6 +15,7 @@ export function viewOf(contract: Contract, today: string) {
   return {
     ...contract,
     monthly,
+    prices: contract.prices.map((p) => ({ ...p, monthly: monthlyCost(p) })),
     deadline: contract.kind === 'running' && contract.status === 'active' ? nextDeadline(contract.terms, today) : null,
     payoff,
     // Only if there is still something to pay by then

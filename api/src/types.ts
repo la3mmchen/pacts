@@ -57,7 +57,7 @@ export const contractSchema = z.object({
   contact: contactSchema,
   since: date.nullable(), // when it started
   remind: z.boolean(), // ask before it renews; otherwise it just runs
-  keep: z.boolean(), // no plans to cancel, so Pacts does not ask for missing dates
+  keep: z.boolean(), // no plans to cancel, so Pacts neither asks about it nor offers to cancel it
   terms: termsSchema,
   loan: loanSchema.nullable(),
   saving: savingSchema.nullable(),
@@ -81,10 +81,16 @@ export type Saving = z.infer<typeof savingSchema>;
 export type ContractInput = z.infer<typeof contractSchema>;
 export type Choice = z.infer<typeof choiceSchema>['choice'];
 
+/** An earlier price of a contract. */
+export interface Price extends Pick<ContractInput, 'amount' | 'frequency'> {
+  id: number;
+  until: string;
+}
 export interface Contract extends ContractInput {
   id: number;
   status: 'active' | 'cancelled';
   endsOn: string | null; // set once cancelled, if known
+  prices: Price[]; // newest first
 }
 
 export interface Decision {

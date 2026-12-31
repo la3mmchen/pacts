@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { backup } from './backup.ts';
+import { today } from './dates.ts';
 import { type Db, openDb, transaction } from './db.ts';
 import { paperlessFromEnv } from './paperless.ts';
 import { createStore } from './store.ts';
@@ -235,7 +236,7 @@ export function fillIn(db: Db, data: unknown, write: boolean, tagged: Tagged = n
       }
       report.filled.push({ name: c.name, what });
       if (!write) continue;
-      store.updateContract(c.id, { ...c, contact, since, terms, remind });
+      store.updateContract(c.id, { ...c, contact, since, terms, remind }, today());
       for (const documentId of documentIds) store.linkDocument(c.id, documentId);
     }
   });

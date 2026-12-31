@@ -116,11 +116,17 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body)) }));
   app.patch('/api/contracts/:id', (req, res) => {
     const { id: contractId, status: _status, endsOn: _endsOn, ...current } = store.contract(id(req));
-    store.updateContract(contractId, contractSchema.parse({ ...current, ...contractSchema.partial().parse(req.body) }));
+    store.updateContract(contractId, contractSchema.parse({ ...current, ...contractSchema.partial().parse(req.body) }), today());
     res.json({ ok: true });
   });
   app.delete('/api/contracts/:id', (req, res) => {
     store.deleteContract(store.contract(id(req)).id);
+    res.json({ ok: true });
+  });
+
+  /** For an earlier price that was a typo. */
+  app.delete('/api/contracts/:id/prices/:priceId', (req, res) => {
+    store.deletePrice(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.priceId));
     res.json({ ok: true });
   });
 

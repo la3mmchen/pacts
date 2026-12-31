@@ -1,6 +1,7 @@
 import type { Messages } from './en.ts';
 
 const WORDS = ['Kein', 'Ein', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun'];
+const lower = (text: string) => text[0].toLowerCase() + text.slice(1);
 const count = (n: number, one: string, many: string) => `${WORDS[n] ?? n} ${n === 1 ? one : many}`;
 const addNotice = (keep: boolean) => (keep ? '' : ' Trag die Kündigungsfrist ein, dann kann Pacts dich rechtzeitig fragen.');
 const otherwise = (months?: number) => (months ? `, sonst läuft der Vertrag ${months === 1 ? 'einen weiteren Monat' : `weitere ${months} Monate`}` : months === 0 ? ', sonst läuft der Vertrag weiter' : '');
@@ -103,6 +104,7 @@ export const de: Messages = {
     addDate: 'Datum eintragen',
     for: 'für',
     soFar: (amount, since) => `Seit ${since} etwa ${amount}.`, since: (date) => `Seit ${date}.`,
+    prices: (now, earlier) => `Jetzt ${now}, ${earlier.map(([price, until]) => `bis ${until} ${price}`).join(', ')}.`,
     loan: (amount, year, rate) => `${amount} geliehen im Jahr ${year}, Zinssatz ${rate}.`,
     copy: 'Kopieren', edit: 'Bearbeiten', editAll: 'Alles bearbeiten', askMe: 'Vor der Verlängerung fragen', notSure: 'Doch nicht sicher behalten', undoCancel: 'Kündigung zurücknehmen', cancel: 'Diesen Vertrag kündigen',
     notes: 'Notizen', writeNote: 'Notiz schreiben',
@@ -122,7 +124,10 @@ export const de: Messages = {
 
   all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', running: 'Läuft', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
   tiredPage: {
-    sum: (amount) => `Das alles läuft einfach, für ${amount} im Monat.`,
+    sum: (amount) => `Das alles läuft einfach${amount && `, für ${amount} im Monat`}.`,
+    top: (top, all) => `Die teuersten fünf kosten ${top} von diesen ${all} im Monat.`,
+    kept: (n) => `Nicht in der Liste: ${lower(count(n, 'Vertrag, den', 'Verträge, die'))} du behältst.`,
+    noCost: 'Kosten fehlen',
     endsOn: (date) => `Wenn du heute kündigst, endet der Vertrag am ${date}.`,
     unknown: 'Pacts weiß noch nicht, wann du hier kündigen kannst.',
   },
@@ -140,6 +145,7 @@ export const de: Messages = {
   fields: {
     name: 'Name', company: 'Firma', with: 'Bei', kind: 'Das ist etwas,', kinds: { running: 'das ich nutze', loan: 'das ich abbezahle', saving: 'auf das ich spare' },
     category: 'Bereich', cost: 'Kosten in €', often: 'Wie oft',
+    earlierPrices: 'Frühere Preise', priceUntil: (price, until) => `${price}, bis ${until}`, removePrice: (price) => `Entfernen: ${price}`,
     frequency: { monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich', weekly: 'Wöchentlich', 'bi-weekly': 'Alle zwei Wochen', 'one-time': 'Einmalig' },
     borrowed: 'Geliehener Betrag in €', rate: 'Zinssatz in %', started: 'Beginn', fixedUntil: 'Zins fest bis', fixedHint: 'Leer lassen, wenn der Zins bis zum Ende fest ist',
     paysFrom: 'Auszahlung ab', paidOut: 'Auszahlung', payout: { monthly: 'Jeden Monat', once: 'Alles auf einmal' }, expected: 'Erwartet in €', guaranteed: 'Garantiert in €', paidIn: 'Bisher eingezahlt in €', paidInHint: 'Das steht alles in deiner jährlichen Mitteilung',

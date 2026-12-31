@@ -65,7 +65,7 @@ test('importing again skips what is there and keeps changes made in Pacts', () =
   const { db, store } = setUp();
   importContracts(db, backup(), true);
   const { id, status: _s, endsOn: _e, ...card } = store.contracts().find((c) => c.name === 'Card')!;
-  store.updateContract(id, { ...card, amount: 18 });
+  store.updateContract(id, { ...card, amount: 18 }, '2027-03-02');
   const more: { contracts: object[] } = backup();
   more.contracts.push({ ...base, id: 'g', contractId: 'NEW', name: 'New one', company: '', amount: 1 });
   const report = importContracts(db, more, true);
@@ -97,8 +97,8 @@ test('filling in only adds what is empty', () => {
   // Like an import by the first version, which had no place for these
   db.exec("UPDATE contracts SET contact = '{}', since = NULL");
   const get = (name: string) => store.contracts().find((c) => c.name === name)!;
-  store.updateContract(get('Kfz').id, { ...get('Kfz'), contact: { email: 'mine@example.com' }, terms: { termEnd: '2028-06-30', noticeValue: 2, noticeUnit: 'months' } });
-  store.updateContract(get('Solar').id, { ...get('Solar'), terms: { termEnd: '2029-01-31' } });
+  store.updateContract(get('Kfz').id, { ...get('Kfz'), contact: { email: 'mine@example.com' }, terms: { termEnd: '2028-06-30', noticeValue: 2, noticeUnit: 'months' } }, '2027-03-02');
+  store.updateContract(get('Solar').id, { ...get('Solar'), terms: { termEnd: '2029-01-31' } }, '2027-03-02');
 
   const now: any = backup(); // meanwhile, more was confirmed in the old app
   now.contracts[0].contactInfo = { email: 'a@example.com', phone: '123' };

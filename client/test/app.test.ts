@@ -158,13 +158,80 @@ test('answering questions, with undo and a letter', async () => {
 test('getting tired of a contract that just runs', async () => {
   const page = await signedIn('Nothing to do.');
   await page.click('Tired of something?');
-  await page.see('This all just runs');
+  await page.see('The top five cost €345 of these €448 a month.');
   await page.click('Streaming');
   const row = [...page.d.querySelectorAll('main details')].find((e: any) => e.textContent.startsWith('Streaming')) as any;
   row.querySelector('.tired button').click();
   await page.see('Send your letter.');
+  page.nav('All contracts');
+  await page.click('Tired of something?');
+  await page.see('The top five cost €345 of these €433 a month.');
+  assert.equal([...page.d.querySelectorAll('main summary')].some((e: any) => e.textContent.startsWith('Streaming')), false); // on its way out already
+  page.nav('All contracts');
+  await page.click('Streaming');
   await page.click('Keep it after all');
   await page.see('You can cancel any time.');
+});
+
+test('what someone is keeping is not up for cancelling', async () => {
+  db.prepare("UPDATE contracts SET amount = 0 WHERE name = 'Joint account'").run();
+  const page = await signedIn('Nothing to do.');
+  await page.click('Tired of something?');
+  await page.see('No cost entered');
+  const row = (name: string) => [...page.d.querySelectorAll('main details')].find((e: any) => e.querySelector('summary').textContent.startsWith(name)) as any;
+  const keep = (name: string) => [...row(name).querySelectorAll('.tired button')].find((b: any) => b.textContent === 'I’m keeping this').click();
+  keep('Gas heating'); // has a date to cancel by
+  await page.see('Not listed: one contract you’re keeping.');
+  assert.equal(row('Gas heating'), undefined);
+  await page.until(() => page.d.activeElement.tagName === 'SUMMARY', 'Expected the focus on the next row');
+  assert.equal([...row('Electricity').querySelectorAll('.tired button')].length, 1); // set to ask first, so keeping it is not offered
+  keep('Transit pass');
+  await page.see('Not listed: two contracts you’re keeping.');
+
+  await page.click('Gas heating');
+  await page.see('You’re keeping this. It just runs.');
+  assert.equal(page.d.querySelector('[role="switch"]'), null);
+  page.nav('What’s ahead');
+  await page.click('Choose what asks you first');
+  await page.see('You’re keeping two more contracts');
+  await page.click('Gas heating');
+  await page.click('Not sure I’m keeping this');
+  await page.until(() => page.d.querySelector('[role="switch"]'), 'Expected the switch again');
+  db.prepare("UPDATE contracts SET keep = 0").run();
+  db.prepare("UPDATE contracts SET amount = 4.9 WHERE name = 'Joint account'").run();
+});
+
+test('contracts without a cost do not count for the top five', async () => {
+  db.exec("CREATE TEMP TABLE saved AS SELECT id, amount FROM contracts; UPDATE contracts SET amount = 0 WHERE name NOT IN ('Streaming', 'Transit pass')");
+  const page = await signedIn('Nothing to do.');
+  db.exec('UPDATE contracts SET amount = (SELECT amount FROM saved WHERE saved.id = contracts.id); DROP TABLE saved');
+  await page.click('Tired of something?');
+  await page.see('This all just runs, for €');
+});
+
+test('a new price keeps the old one', async () => {
+  db.prepare("UPDATE contracts SET created_at = '2020-01-01 00:00:00' WHERE name = 'Fibre internet'").run();
+  const page = await signedIn('Nothing to do.');
+  page.nav('All contracts');
+  await page.click('Streaming');
+  await page.see('€15.00 now, €12.99 until January 2026, €9.99 until August 2024. About €621 since January 2023.');
+  page.nav('All contracts');
+  await page.click('Fibre internet');
+  await page.click('Edit all');
+  assert.equal(page.d.querySelector('main').textContent.includes('Earlier prices'), false);
+  await page.type('Cost in €', '44.90');
+  await page.click('Save');
+  await page.see('€44.90 now, €39.90 until March 2027.');
+  await page.click('Edit all');
+  await page.see('€39.90 a month, until March 2027');
+  await page.click('Remove');
+  await page.until(() => !page.d.querySelector('main').textContent.includes('Earlier prices'), 'Expected the old price to be gone');
+  const kept = () => (db.prepare("SELECT COUNT(*) AS n FROM prices WHERE contract_id = (SELECT id FROM contracts WHERE name = 'Fibre internet')").get() as any).n;
+  assert.equal(kept(), 1); // nothing is final before saving
+  await page.type('Cost in €', '39.90');
+  await page.click('Save');
+  await page.see('€39.90 a month');
+  assert.equal(kept(), 0); // and the typo is not taken for an old price
 });
 
 test('adding a contract and changing it', async () => {

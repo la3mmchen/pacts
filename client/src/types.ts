@@ -54,6 +54,7 @@ export interface Series {
 }
 export interface Contract extends ContractInput {
   id: number;
+  prices: { id: number; amount: number; frequency: Frequency; monthly: number; until: string }[]; // earlier ones, newest first
   direction: 'expense' | 'income';
   status: 'active' | 'cancelled';
   endsOn: string | null;

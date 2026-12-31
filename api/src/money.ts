@@ -6,6 +6,10 @@ const PER_MONTH = { weekly: 52 / 12, 'bi-weekly': 26 / 12, monthly: 1, quarterly
 export const cents = (value: number) => Math.round(value * 100) / 100;
 export const monthlyCost = (c: Pick<ContractInput, 'amount' | 'frequency'>) => cents(c.amount * PER_MONTH[c.frequency]);
 
+/** Whether two prices are the same, also if one is paid by the month and the other by the year. */
+export const samePrice = (a: Pick<ContractInput, 'amount' | 'frequency'>, b: Pick<ContractInput, 'amount' | 'frequency'>) =>
+  a.frequency === b.frequency ? cents(a.amount) === cents(b.amount) : a.frequency !== 'one-time' && b.frequency !== 'one-time' && monthlyCost(a) === monthlyCost(b);
+
 /** What is left of an annuity loan after a number of monthly payments. */
 export function balanceAfter(loan: Loan, payment: number, months: number): number {
   const r = loan.rate / 1200;

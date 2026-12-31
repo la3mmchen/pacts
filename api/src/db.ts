@@ -79,6 +79,17 @@ export const MIGRATIONS = [
     document_id INTEGER NOT NULL,
     PRIMARY KEY (contract_id, document_id)
   ) STRICT;`,
+  // What a contract cost before its price changed. `until` is the day the new price was entered.
+  `CREATE TABLE prices (
+    id INTEGER PRIMARY KEY,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    amount REAL NOT NULL,
+    frequency TEXT NOT NULL,
+    until TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX prices_by_contract ON prices(contract_id, until);`,
+  // The last day someone entered a different price, to tell corrections from real changes.
+  'ALTER TABLE contracts ADD COLUMN priced_on TEXT',
 ];
 
 export type Db = DatabaseSync;

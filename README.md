@@ -13,7 +13,9 @@ task load-test-data   # sign in as lena or tom, password pacts-demo
 
 Without the example data, the first visit asks you to create the first login. `task` lists everything else.
 
-Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking for a missing date. "Tired of something?" lists everything that runs, most expensive first.
+Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking about a contract or offering to cancel it. "Tired of something?" lists everything else that runs, most expensive first.
+
+When the cost of a contract changes, Pacts keeps the old price and shows it: "€54.00 now, €49.00 until March 2026." Changes within a month of adding the contract, or of the last change, count as corrections. The month is when you entered the new price, so enter it once it applies. Earlier prices can be removed under "Edit all".
 
 ## How it is built
 

@@ -1,5 +1,7 @@
+import { addMonths } from './dates.ts';
 import { type Db, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
+import { samePrice } from './money.ts';
 import type { Choice, Contract, ContractInput, Decision } from './types.ts';
 
 export interface Member {
@@ -18,13 +20,14 @@ const values = (input: ContractInput) =>
   });
 
 type Row = Record<string, any>;
-const SELECT = `SELECT c.*, (SELECT json_group_array(member_id) FROM (SELECT member_id FROM contract_members WHERE contract_id = c.id ORDER BY member_id)) AS member_ids FROM contracts c`;
+const SELECT = `SELECT c.*, (SELECT json_group_array(member_id) FROM (SELECT member_id FROM contract_members WHERE contract_id = c.id ORDER BY member_id)) AS member_ids,
+  (SELECT json_group_array(json_object('id', id, 'amount', amount, 'frequency', frequency, 'until', until)) FROM (SELECT * FROM prices WHERE contract_id = c.id ORDER BY until DESC, id DESC)) AS prices FROM contracts c`;
 const toContract = (row: Row): Contract => ({
   id: row.id, kind: row.kind, name: row.name, company: row.company, reference: row.reference, category: row.category,
   amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
   loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving),
   contact: JSON.parse(row.contact), since: row.since, keep: Boolean(row.keep),
-  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids),
+  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids), prices: JSON.parse(row.prices),
 });
 const toDecision = (row: Row): Decision => ({
   contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
@@ -37,6 +40,25 @@ export function createStore(db: Db) {
       if (!db.prepare('SELECT 1 FROM members WHERE id = ?').get(memberId)) throw new HttpError(400, 'Unknown person or thing');
       db.prepare('INSERT INTO contract_members VALUES (?, ?)').run(id, memberId);
     }
+  };
+
+  /**
+   * Keeps the old price before a new one replaces it.
+   * Within a month of adding the contract or of the last change, a new price is taken as a correction.
+   */
+  const keepPrice = (id: number, next: ContractInput, today: string) => {
+    const old = store.contract(id);
+    if (samePrice(old, next)) return;
+    const { priced } = db.prepare("SELECT MAX(substr(created_at, 1, 10), COALESCE(priced_on, '')) AS priced FROM contracts WHERE id = ?").get(id) as { priced: string };
+    const correction = priced > addMonths(today, -1);
+    const last = old.prices[0];
+    const back = correction && last && samePrice(last, next); // back to what it was, so it never changed
+    if (back) store.deletePrice(id, last.id);
+    db.prepare('UPDATE contracts SET priced_on = ? WHERE id = ?').run(back ? null : today, id);
+    const over = old.status === 'cancelled' && (!old.endsOn || old.endsOn < today);
+    const notStarted = next.since && next.since > today;
+    if (correction || over || notStarted || !old.amount || old.frequency === 'one-time' || next.frequency === 'one-time') return;
+    db.prepare('INSERT INTO prices (contract_id, amount, frequency, until) VALUES (?, ?, ?, ?)').run(id, old.amount, old.frequency, today);
   };
 
   const store = {
@@ -52,11 +74,13 @@ export function createStore(db: Db) {
         setMembers(Number(lastInsertRowid), input.memberIds);
         return Number(lastInsertRowid);
       }),
-    updateContract: (id: number, input: ContractInput) =>
+    updateContract: (id: number, input: ContractInput, today: string) =>
       transaction(db, () => {
+        keepPrice(id, input, today);
         db.prepare(`UPDATE contracts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(...values(input), id);
         setMembers(id, input.memberIds);
       }),
+    deletePrice: (contractId: number, priceId: number) => void db.prepare('DELETE FROM prices WHERE contract_id = ? AND id = ?').run(contractId, priceId),
     deleteContract: (id: number) => void db.prepare('DELETE FROM contracts WHERE id = ?').run(id),
 
     documentIds: (contractId: number): number[] =>

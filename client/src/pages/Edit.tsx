@@ -1,5 +1,6 @@
 import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
+import { cost, monthYear } from '../copy.ts';
 import { type Draft, toDraft, toInput } from '../draft.ts';
 import { CategoryField, CostFields, Field, KindFields, MemberPicker, Select } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -20,14 +21,18 @@ function Form({ contract }: { contract: Contract }) {
   const [draft, setDraft] = useState(() => toDraft(contract));
   const [problem, setProblem] = useState('');
   const [sure, setSure] = useState(false);
+  const [removed, setRemoved] = useState<number[]>([]); // earlier prices, gone once saved
   const set = (part: Partial<Draft>) => setDraft((d) => ({ ...d, ...part }));
   const path = `/contracts/${contract.id}`;
+  const prices = contract.prices.filter((p) => !removed.includes(p.id));
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
     try {
       setProblem('');
-      if (await change('PATCH', path, toInput(draft, today, contract))) navigate(path);
+      if (!(await change('PATCH', path, toInput(draft, today, contract)))) return;
+      for (const priceId of removed) if (!(await change('DELETE', `${path}/prices/${priceId}`))) return;
+      navigate(path);
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -46,6 +51,17 @@ function Form({ contract }: { contract: Contract }) {
         <Field label={t.fields.with} value={draft.company} onChange={(company) => set({ company })} />
         <Select label={t.fields.kind} value={draft.kind} onChange={(kind) => set({ kind: kind as Draft['kind'] })} options={Object.entries(t.fields.kinds)} />
         <CostFields draft={draft} set={set} />
+        {prices.length > 0 && (
+          <div>
+            <h2 className="label">{t.fields.earlierPrices}</h2>
+            <ul className="rows">
+              {prices.map((p) => {
+                const text = t.fields.priceUntil(cost(p), monthYear(p.until));
+                return <li key={p.id} className="row small"><span>{text}</span><button type="button" className="link quiet" aria-label={t.fields.removePrice(text)} onClick={() => setRemoved([...removed, p.id])}>{t.remove}</button></li>;
+              })}
+            </ul>
+          </div>
+        )}
         <KindFields draft={draft} set={set} />
         <CategoryField draft={draft} set={set} />
         <Field label={t.fields.number} value={draft.reference} onChange={(reference) => set({ reference })} />

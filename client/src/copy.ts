@@ -31,12 +31,32 @@ export function costOf(member: Member, contracts: Contract[], members: Member[])
   const sum = own.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
   return [own.length && t.household.own(own.length, member.kind === 'person' ? member.name : '', sum ? euro(sum) : ''), shared && t.household.shared(shared)].filter(Boolean).join(' ');
 }
-/** Roughly what a contract has cost so far. Older prices are not known, so today's price counts for all months. */
+/** Someone decided to keep it, so nothing about cancelling comes up. */
+export const isKept = (c: Contract) => c.keep && !c.remind;
+/** Pacts will ask before it renews. Keeping it for good would silently switch that off. */
+export const willAsk = (c: Contract) => c.remind && Boolean(c.deadline?.cancelBy) && !c.deadline?.overdue;
+
+/** "€54.00 now, €49.00 until March 2026." The latest three; the others are on the page for changing details. */
+export function pricesOf(c: Contract): string {
+  const earlier = c.prices.filter((p, i) => p.monthly !== (c.prices[i - 1] ?? c).monthly).slice(0, 3); // a removed typo can leave the same price twice
+  if (!c.amount || !earlier.length) return '';
+  const show = [c, ...earlier].every((p) => p.frequency === 'monthly') ? (p: Pick<Contract, 'amount' | 'frequency'>) => euro(p.amount) : cost;
+  return t.contract.prices(show(c), earlier.map((p) => [show(p), monthYear(p.until)]));
+}
+/** Roughly what a contract has cost so far. Months before the first known price count with that one. */
 export function costSoFar(c: Contract, today: string): number {
   if (!c.since || c.kind !== 'running' || c.direction !== 'expense') return 0;
   const end = c.endsOn && c.endsOn < today ? c.endsOn : today;
-  const months = (Number(year(end)) - Number(year(c.since))) * 12 + Number(end.slice(5, 7)) - Number(c.since.slice(5, 7));
-  return Math.max(0, months) * c.monthly;
+  const months = (a: string, b: string) => Math.max(0, (Number(year(b)) - Number(year(a))) * 12 + Number(b.slice(5, 7)) - Number(a.slice(5, 7)));
+  let from = c.since;
+  let sum = 0;
+  for (const { until, monthly } of [...c.prices].reverse()) {
+    if (until <= from) continue;
+    const to = until < end ? until : end;
+    sum += months(from, to) * monthly;
+    from = to;
+  }
+  return sum + months(from, end) * c.monthly;
 }
 export interface Message {
   title: string;
@@ -89,7 +109,8 @@ export function when(c: Contract, today: string): string {
   if (c.kind === 'loan') return c.payoff ? w.until(year(c.payoff)) : '';
   if (c.kind === 'saving') return c.saving?.payoutDate ? (c.saving.payoutType === 'once' ? w.in : w.from)(year(c.saving.payoutDate)) : '';
   if (!c.deadline) return c.terms.termEnd && c.terms.termEnd >= today ? w.until(shortDate(c.terms.termEnd, today)) : '';
-  if (c.deadline.overdue) return c.keep ? '' : w.check;
+  if (isKept(c)) return '';
+  if (c.deadline.overdue) return w.check;
   return c.deadline.anyTime ? w.anyTime : w.by(shortDate(c.deadline.cancelBy!, today));
 }
 

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { cost, shortDate } from '../copy.ts';
+import { cost, isKept, shortDate } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
+import { Others } from '../Others.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
 import { TermsForm } from '../TermsForm.tsx';
@@ -9,12 +10,13 @@ import { TermsForm } from '../TermsForm.tsx';
 /** One place to choose which contracts ask before they renew, and to add the dates that are missing for it. */
 export function Ask() {
   const { contracts, tasks, today, change } = useHousehold();
-  const running = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
+  const all = contracts.filter((c) => c.kind === 'running' && c.status === 'active' && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
+  const kept = all.filter(isKept);
+  const running = all.filter((c) => !isKept(c));
   const dated = running.filter((c) => c.deadline?.cancelBy).sort((a, b) => a.deadline!.cancelBy!.localeCompare(b.deadline!.cancelBy!));
   const undated = running.filter((c) => !c.deadline || c.deadline.overdue);
-  const missing = undated.filter((c) => !c.keep).sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);
+  const missing = undated.sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);
   const anyTime = running.filter((c) => !dated.includes(c) && !undated.includes(c));
-  const kept = undated.filter((c) => c.keep);
   return (
     <main className="page">
       <h1>{t.whichAsk}</h1>
@@ -41,19 +43,9 @@ export function Ask() {
       )}
       {kept.length > 0 && <Others text={t.ask.kept(kept.length)} contracts={kept} />}
       {anyTime.length > 0 && <Others text={t.ask.anyTime(anyTime.length)} contracts={anyTime} />}
-      {!running.length && <p>{t.nothingRuns}</p>}
+      {!all.length && <p>{t.nothingRuns}</p>}
       <Link className="link" to="/">{t.done}</Link>
     </main>
-  );
-}
-
-/** Contracts with nothing to choose, one tap away. */
-function Others({ text, contracts }: { text: string; contracts: Contract[] }) {
-  return (
-    <details>
-      <summary className="row small muted"><span>{text}</span></summary>
-      <ul className="rows">{contracts.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}>{c.name}</Link></li>)}</ul>
-    </details>
   );
 }
 

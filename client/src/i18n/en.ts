@@ -104,6 +104,7 @@ export const en = {
     addDate: 'Add a date',
     for: 'for',
     soFar: (amount: string, since: string) => `About ${amount} since ${since}.`, since: (date: string) => `Since ${date}.`,
+    prices: (now: string, earlier: [price: string, until: string][]) => `${now} now, ${earlier.map(([price, until]) => `${price} until ${until}`).join(', ')}.`,
     loan: (amount: string, year: string, rate: string) => `${amount} borrowed in ${year}, at ${rate} interest.`,
     copy: 'Copy', edit: 'Edit', editAll: 'Edit all', askMe: 'Ask me before it renews', notSure: 'Not sure I’m keeping this', undoCancel: 'Undo cancellation', cancel: 'Cancel this contract',
     notes: 'Notes', writeNote: 'Write a note',
@@ -124,7 +125,10 @@ export const en = {
 
   all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', running: 'Running', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
   tiredPage: {
-    sum: (amount: string) => `This all just runs, for ${amount} a month.`,
+    sum: (amount: string) => `This all just runs${amount && `, for ${amount} a month`}.`,
+    top: (top: string, all: string) => `The top five cost ${top} of these ${all} a month.`,
+    kept: (n: number) => `Not listed: ${count(n, 'contract').toLowerCase()} you’re keeping.`,
+    noCost: 'No cost entered',
     endsOn: (date: string) => `Cancel today, and it ends on ${date}.`,
     unknown: 'Pacts doesn’t know yet when you can cancel this.',
   },
@@ -142,6 +146,7 @@ export const en = {
   fields: {
     name: 'Name', company: 'Company', with: 'With', kind: 'This is something', kinds: { running: 'I use', loan: 'I owe', saving: 'I’m saving for' },
     category: 'Filed under', cost: 'Cost in €', often: 'How often',
+    earlierPrices: 'Earlier prices', priceUntil: (price: string, until: string) => `${price}, until ${until}`, removePrice: (price: string) => `Remove: ${price}`,
     frequency: { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly', weekly: 'Weekly', 'bi-weekly': 'Every two weeks', 'one-time': 'Once' } as Record<Frequency, string>,
     borrowed: 'Amount borrowed in €', rate: 'Interest rate in %', started: 'Started on', fixedUntil: 'Rate fixed until', fixedHint: 'Leave empty if it’s fixed to the end',
     paysFrom: 'Pays out from', paidOut: 'Paid out', payout: { monthly: 'Every month', once: 'All at once' }, expected: 'Expected in €', guaranteed: 'Guaranteed in €', paidIn: 'Paid in so far in €', paidInHint: 'You find all this in your yearly statement',
