@@ -24,6 +24,30 @@ type Raw = z.infer<typeof rawSchema>;
 // Words that are in too many documents to say anything
 const COMMON = new Set(['gmbh', 'mbh', 'ohg', 'kgaa', 'und', 'and', 'the', 'der', 'die', 'das', 'für', 'von', 'mit', 'not']);
 export const wordsOf = (text: string) => [...new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u))].filter((word) => word.length > 2 && !COMMON.has(word)).slice(0, 10);
+// Words that are in the names of many contracts, so they do not tell which one it is
+const VAGUE = new Set(('plus premium basic basis standard classic komfort comfort family familie privat private abo abonnement subscription membership mitgliedschaft '
+  + 'vertrag verträge contract tarif plan paket service services versicherung versicherungen versicherungs insurance bank deutschland germany deutsche deutscher '
+  + 'europe group gruppe company holding international online digital').split(' '));
+
+/**
+ * What a document has to mention to belong to a contract: every word of one of these groups.
+ * That is the company, or one telling word of the name. "Plus" in "Disney Plus" or the name of a person says nothing.
+ */
+export function clues(company: string, name: string, people: string[] = []): string[][] {
+  const ignored = new Set(people.flatMap(wordsOf));
+  const telling = (words: string[]) => words.filter((word) => !VAGUE.has(word) && !ignored.has(word));
+  const [ofCompany, ofName] = [wordsOf(company), wordsOf(name)];
+  const known = telling(ofCompany).slice(0, 2);
+  const sender = known.length ? known : ofCompany.length > 1 ? ofCompany.slice(0, 2) : []; // "Deutsche Bank"
+  const topics = telling(ofName);
+  const shared = topics.filter((word) => ofCompany.includes(word)); // of "Netflix Duo" by Netflix, only "Netflix" counts
+  const groups = [...(sender.length ? [sender] : []), ...(shared.length ? shared : topics).map((word) => [word])];
+  const all = groups.length ? groups : [[...ofName, ...ofCompany].slice(0, 3)].filter((words) => words.length);
+  return all.filter((words, i) => all.findIndex((other) => other.join() === words.join()) === i);
+}
+/** Whether a title or sender has this word, also inside a longer one: "haftpflicht" in "Privathaftpflicht". */
+const mentions = (text: string, word: string) =>
+  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w === word || (word.length > 3 && w.startsWith(word)) || (word.length > 4 && w.includes(word)));
 
 export function createPaperless({ url, publicUrl, token }: { url?: string; publicUrl?: string; token?: string }) {
   if (!url || !token) return null;
@@ -87,12 +111,15 @@ export function createPaperless({ url, publicUrl, token }: { url?: string; publi
       const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 10);
       return words.length ? (await find(words.map((word) => `${word.toLowerCase()}*`).join(' '))).slice(0, SUGGESTIONS) : [];
     },
-    /** What may belong to a contract: any of its words, best match in title and sender first. `sure`: only with a match there. */
-    async suggest(company: string, name: string, { without = [], sure = false }: { without?: number[]; sure?: boolean } = {}): Promise<Doc[]> {
+    /** What may belong to a contract, best match in title and sender first. `sure`: only with a match there. */
+    async suggest(company: string, name: string, { without = [], people = [], sure = false }: { without?: number[]; people?: string[]; sure?: boolean } = {}): Promise<Doc[]> {
+      const groups = clues(company, name, people);
+      if (!groups.length) return [];
       const words = wordsOf(`${company} ${name}`);
-      if (!words.length) return [];
-      const score = (d: Doc) => words.filter((word) => `${d.title} ${d.from ?? ''}`.toLowerCase().includes(word)).length;
-      const found = (await find(words.map((word) => (word.length > 3 ? `${word}*` : word)).join(' OR '))).filter((d) => !without.includes(d.id) && (!sure || score(d) > 0));
+      const about = (d: Doc) => `${d.title} ${d.from ?? ''}`;
+      const score = (d: Doc) => words.filter((word) => mentions(about(d), word)).length;
+      const query = groups.map((group) => group.map((word) => (word.length > 3 ? `${word}*` : word)).join(' AND ')).map((part) => (groups.length > 1 && part.includes(' AND ') ? `(${part})` : part)).join(' OR ');
+      const found = (await find(query)).filter((d) => !without.includes(d.id) && (!sure || groups.some((group) => group.every((word) => mentions(about(d), word)))));
       return found.sort((a, b) => score(b) - score(a) || newestFirst(a, b)).slice(0, SUGGESTIONS);
     },
     /** The numbers of all documents with one of these tags. */

@@ -167,16 +167,17 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   app.get('/api/contracts/:id/documents', async (req, res) => {
     res.json(await documents().documents(store.documentIds(store.contract(id(req)).id)));
   });
+  const people = () => store.members().map((m) => m.name);
   /** Without a search text: what may belong to this contract. */
   app.get('/api/contracts/:id/documents/search', async (req, res) => {
     const { id: contractId, company, name } = store.contract(id(req));
     const q = z.string().trim().max(200).default('').parse(req.query.q);
-    res.json(await (q ? documents().search(q) : documents().suggest(company, name, { without: store.rejectedIds(contractId) })));
+    res.json(await (q ? documents().search(q) : documents().suggest(company, name, { without: store.rejectedIds(contractId), people: people() })));
   });
   /** What the contract's page offers by itself: nothing linked, nothing turned down, and only good matches. */
   app.get('/api/contracts/:id/documents/suggested', async (req, res) => {
     const { id: contractId, company, name } = store.contract(id(req));
-    res.json(await documents().suggest(company, name, { without: [...store.documentIds(contractId), ...store.rejectedIds(contractId)], sure: true }));
+    res.json(await documents().suggest(company, name, { without: [...store.documentIds(contractId), ...store.rejectedIds(contractId)], people: people(), sure: true }));
   });
   app.put('/api/contracts/:id/documents/:documentId/rejected', (req, res) => {
     store.rejectDocument(store.contract(id(req)).id, documentId(req));

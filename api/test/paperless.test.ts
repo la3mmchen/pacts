@@ -6,7 +6,7 @@ import { createApp } from '../src/app.ts';
 import { createAuth } from '../src/auth.ts';
 import { openDb } from '../src/db.ts';
 import { fillIn, importContracts } from '../src/import-contracts.ts';
-import { createPaperless, type Paperless, wordsOf } from '../src/paperless.ts';
+import { clues, createPaperless, type Paperless, wordsOf } from '../src/paperless.ts';
 import { createStore } from '../src/store.ts';
 import { newContractSchema } from '../src/types.ts';
 
@@ -69,6 +69,40 @@ test('suggestions and search', async () => {
   const before = asked.length;
   assert.deepEqual([await paperless.search('"*('), await paperless.suggest('', 'AG')], [[], []]);
   assert.equal(asked.length, before);
+});
+
+test('one word in common is not enough to belong to a contract', async () => {
+  const queryFor = async (company: string, name: string) => {
+    await paperless.suggest(company, name);
+    return asked.findLast((u) => u.searchParams.has('query'))!.searchParams.get('query');
+  };
+  assert.equal(await queryFor('Disney', 'Disney Plus'), 'disney*');
+  assert.equal(await queryFor('', 'Disney Plus'), 'disney*');
+  assert.equal(await queryFor('Stadtwerke München GmbH', 'Strom'), '(stadtwerke* AND münchen*) OR strom*');
+  assert.equal(await queryFor('Allianz Versicherungs-AG', 'Hausratversicherung'), 'allianz* OR hausratversicherung*');
+  assert.equal(await queryFor('Deutsche Bank', 'Premium Service'), 'deutsche* AND bank*');
+  assert.equal(await queryFor('', 'Versicherung'), 'versicherung*'); // nothing better to go by
+
+  assert.deepEqual(clues('Netflix', 'Netflix Duo'), [['netflix']]);
+  assert.deepEqual(clues('', 'Handy Alex', ['Alex', 'Kim']), [['handy']]);
+  assert.deepEqual(clues('', 'Gas heating'), [['gas'], ['heating']]);
+  assert.deepEqual(clues('', ''), []);
+
+  const extra = [
+    { id: 11, title: 'Privathaftpflicht Plus', created: '2026-05-01' }, { id: 12, title: 'Hausrat PlusSchutz 2026', created: '2026-04-01' },
+    { id: 13, title: 'Rechnung Disney+ April', created: '2026-03-01' }, { id: 14, title: 'Stadt München, Bescheid', created: '2026-02-01' }, { id: 15, title: 'Stadtwerke München Abschlag', created: '2026-01-01' },
+  ].map((d) => ({ ...d, correspondent: null, document_type: null, tags: [] }));
+  DOCS.push(...extra);
+  const sure = async (company: string, name: string) => (await paperless.suggest(company, name, { sure: true })).map((d) => d.id);
+  try {
+    assert.deepEqual(await sure('Disney', 'Disney Plus'), [13]);
+    assert.deepEqual(await sure('The Walt Disney Company', 'Disney Plus'), [13]);
+    assert.deepEqual(await sure('Stadtwerke München', 'Strom'), [15]);
+    assert.deepEqual(await sure('', 'Haftpflicht'), [11]); // also inside a longer word
+    assert.deepEqual(await sure('ING', 'Girokonto'), []); // not in every word with these letters
+  } finally {
+    DOCS.splice(-extra.length);
+  }
 });
 
 test('the API links documents, and survives without Paperless', async (t) => {
