@@ -29,7 +29,8 @@ const withDirection = (input: ContractInput, old?: Contract): ContractInput => (
 type Row = Record<string, any>;
 const SELECT = `SELECT c.*, (SELECT json_group_array(member_id) FROM (SELECT member_id FROM contract_members WHERE contract_id = c.id ORDER BY member_id)) AS member_ids,
   (SELECT json_group_array(json_object('id', id, 'amount', amount, 'frequency', frequency, 'until', until)) FROM (SELECT * FROM prices WHERE contract_id = c.id ORDER BY until DESC, id DESC)) AS prices,
-  (SELECT json_group_array(json_object('id', id, 'date', date, 'value', value, 'paidIn', paid_in)) FROM (SELECT * FROM statements WHERE contract_id = c.id ORDER BY date)) AS statements FROM contracts c`;
+  (SELECT json_group_array(json_object('id', id, 'date', date, 'value', value, 'paidIn', paid_in)) FROM (SELECT * FROM statements WHERE contract_id = c.id ORDER BY date)) AS statements,
+  EXISTS (SELECT 1 FROM changes WHERE contract_id = c.id AND user_id IS NOT NULL) AS seen FROM contracts c`;
 /** SQLite keeps moments in UTC, but does not say so. */
 const iso = (at: string) => `${at.replace(' ', 'T')}Z`;
 const toContract = (row: Row): Contract => ({
@@ -37,7 +38,7 @@ const toContract = (row: Row): Contract => ({
   amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
   loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving), insurance: row.insurance && JSON.parse(row.insurance), home: row.home && JSON.parse(row.home),
   contact: JSON.parse(row.contact), since: row.since, keep: Boolean(row.keep), revisit: Boolean(row.revisit),
-  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids), prices: JSON.parse(row.prices), statements: JSON.parse(row.statements), guessed: Boolean(row.kind_guessed), updatedAt: iso(row.updated_at),
+  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids), prices: JSON.parse(row.prices), statements: JSON.parse(row.statements), guessed: Boolean(row.kind_guessed), updatedAt: iso(row.updated_at), seen: Boolean(row.seen),
 });
 const toDecision = (row: Row): Decision => ({
   contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
@@ -119,6 +120,8 @@ export function createStore(db: Db) {
     addStatement: (contractId: number, s: Omit<Statement, 'id'>, userId: Who = null) =>
       logged(contractId, userId, 'statements', 'INSERT INTO statements (contract_id, date, value, paid_in) VALUES (?, ?, ?, ?) ON CONFLICT (contract_id, date) DO UPDATE SET value = excluded.value, paid_in = excluded.paid_in', contractId, s.date, s.value, s.paidIn),
     deleteStatement: (contractId: number, statementId: number, userId: Who = null) => logged(contractId, userId, 'statements', 'DELETE FROM statements WHERE contract_id = ? AND id = ?', contractId, statementId),
+    /** Someone has looked at it, and everything is still right. */
+    check: (id: number, userId: Who) => transaction(db, () => log(id, userId, 'checked')),
     /** Someone has looked at the kind Pacts guessed: of one contract, or of all. */
     confirmKind: (id: number | null) => void db.prepare('UPDATE contracts SET kind_guessed = 0 WHERE ? IS NULL OR id = ?').run(id, id),
     deleteContract: (id: number, userId: Who = null) =>

@@ -118,6 +118,7 @@ main .about a:hover { color: var(--blue); }
 .price { font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .cost { display: flex; flex-direction: column; gap: 2px; }
 .panel { padding: 18px 20px 12px; border-radius: 20px; background: #f2f5fe; display: flex; flex-direction: column; gap: 6px; }
+.now .panel { width: 100%; max-width: 640px; }
 .panel > div, .choices-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
 .panel .field input, .panel .field select { background: transparent; }
 .panel .form.terms { padding: 8px 0 0; }

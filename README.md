@@ -2,7 +2,7 @@
 
 All your contracts, and quiet until one needs you.
 
-Pacts keeps track of what a household runs (phone, power, insurance), pays off (loans) and builds up (pensions). The start page shows one decision at a time, or "Nothing to do." Below is a timeline: renewals, contracts that end, yearly payments, round anniversaries, loans paid off and pensions starting. Yearly payments and anniversaries go by the day a contract began. The eye in the bar shows who changed what lately. Each contract shows when it was last updated.
+Pacts keeps track of what a household runs (phone, power, insurance), pays off (loans) and builds up (pensions). The start page shows one decision at a time, or "Nothing to do." Below is a timeline: renewals, contracts that end, yearly payments, round anniversaries, loans paid off and pensions starting. Yearly payments and anniversaries go by the day a contract began. The eye in the bar shows who changed what lately. Each contract shows when it was last updated. When nothing needs a decision, the start page asks about one contract at a time that nobody has looked at since the import, or for six months. "All still right" on its page, or any change to its details, settles it.
 
 ## Try it
 

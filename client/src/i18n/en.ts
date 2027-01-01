@@ -49,6 +49,7 @@ export const en = {
     contracts: (n: number) => count(n, 'contract').toLowerCase(), have: (contracts: string, out: string, income: string) => (!income ? `You have ${contracts}${out && `, for ${out} a month`}.` : `You have ${contracts}. ${out && `${out} a month goes out, `}${income}${out ? '' : ' a month'} comes in.`),
     soon: 'After that', marked: 'Come back soon', noneMarked: (name: string) => `Nothing yet. Turn on “${name}” on a contract, and it shows up here.`, revisit: (what: string) => `Come back to ${what}`,
     undo: 'Undo', recently: 'What happened recently',
+    stillRight: (name: string, date: string) => `If you have a minute: is everything about ${name} still right? It was last updated on ${date}.`,
   },
   ahead: { nothing: 'Nothing. Everything just runs.', open: (n: number) => `${count(n, 'question')} open`, choose: 'Choose what asks you first' },
   timeline: { zoomOut: 'Zoom out', dates: (n: number) => count(n, 'date') },
@@ -128,7 +129,7 @@ export const en = {
     meter: 'Meter number', usage: 'Usage a year', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit',
     copy: 'Copy', edit: 'Edit', editAll: 'Edit all', askMe: 'Ask me before it renews', revisit: 'Come back to this soon', notSure: 'Not sure I’m keeping this', undoCancel: 'Undo cancellation', cancel: 'Cancel this contract',
     notes: 'Notes', writeNote: 'Write a note',
-    details: 'Details', termEnds: 'Term ends', notice: 'Notice', noNotice: 'None', renews: 'Then renews for', after: 'After that', anyTime: 'Cancel any time', sinceLabel: 'Since', number: 'Number', updated: 'Last updated',
+    details: 'Details', termEnds: 'Term ends', notice: 'Notice', noNotice: 'None', renews: 'Then renews for', after: 'After that', anyTime: 'Cancel any time', sinceLabel: 'Since', number: 'Number', updated: 'Last updated', stillRight: 'All still right',
     noticeTo: { 'month-end': 'to the end of a month', 'quarter-end': 'to the end of a quarter', 'year-end': 'to the end of the year' } as Record<string, string>,
     addContact: (missing: string) => `Add ${missing}`, contactWords: { phone: 'phone', email: 'email', address: 'address' },
     /** Lines the import wrote into the notes. Everything else is shown as it is. */
@@ -151,12 +152,13 @@ export const en = {
       price: 'the amount', terms: 'the terms', reminder: 'the reminder', type: 'the type', assignment: 'the assignment', contact: 'the contact details', notes: 'the notes', documents: 'the documents', statements: 'the statements', details: 'the details',
     } as Record<ChangePart, string>,
     /** Below the name of the contract */
-    short: { added: 'Added', deleted: 'Deleted', cancelled: 'Cancelled', kept: 'Kept', changed: (parts: string) => (parts ? `${upper(parts.replace(/\bthe /g, ''))} changed` : 'Changed') },
+    short: { added: 'Added', deleted: 'Deleted', cancelled: 'Cancelled', kept: 'Kept', checked: 'Checked', changed: (parts: string) => (parts ? `${upper(parts.replace(/\bthe /g, ''))} changed` : 'Changed') },
     /** Without a name if nobody knows who it was. */
     added: (who: string, what: string) => (who ? `${who} added ${what}` : `${what} added`),
     deleted: (who: string, what: string) => (who ? `${who} deleted ${what}` : `${what} deleted`),
     cancelled: (who: string, what: string) => (who ? `${who} cancelled ${what}` : `${what} cancelled`),
     kept: (who: string, what: string) => (who ? `${who} decided to keep ${what}` : `${what} stays`),
+    checked: (who: string, what: string) => (who ? `${who} checked ${what}` : `${what} checked`),
     changed: (who: string, parts: string, what: string, _many: number) =>
       who ? `${who} changed ${parts && `${parts} of `}${what}` : `${parts && `${upper(parts.replace(/\bthe /g, ''))} of `}${what} changed`,
   },

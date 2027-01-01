@@ -128,6 +128,7 @@ export interface Contract extends ContractInput {
   statements: Statement[]; // oldest first
   guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
   updatedAt: string; // the last change of any sort
+  seen: boolean; // someone has changed or checked it, not only a script
 }
 
 export interface Decision {

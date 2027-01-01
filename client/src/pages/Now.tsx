@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { eventLine, eventMessage, isKept, longDay, monthYear, shortDate, wholeEuro } from '../copy.ts';
+import { dateOf, eventLine, eventMessage, isKept, longDay, monthYear, shortDate, wholeEuro } from '../copy.ts';
 import { About, Sentence } from '../About.tsx';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
@@ -54,6 +54,8 @@ export function Now() {
   };
   const count = t.now.contracts(active.length);
   const marked = contracts.filter((c) => c.revisit);
+  // One at a time, so old details get checked bit by bit
+  const old = contracts.filter((c) => c.stale).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
   const soon = !year && !tasks.length && events.length > 1; // on narrow screens, which have no timeline
   let body;
   if (shown.length === 1) body = milestone(shown[0]);
@@ -73,6 +75,7 @@ export function Now() {
       <p className="muted">{longDay(today)}{tasks.length > 1 && `, ${t.now.openQuestions(tasks.length)}`}</p>
       {body}
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
+      {old && !tasks.length && !year && <section className="panel"><p>{t.now.stillRight(old.name, dateOf(old.updatedAt))}</p><div><Link className="link" to={`/contracts/${old.id}`}>{t.seeContract}</Link></div></section>}
       {!year && contracts.length > 0 && (
         <div className="choices-row">
           {marked.length > 0 && <Link className="link revisit narrow-only" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link>}

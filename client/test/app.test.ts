@@ -128,6 +128,7 @@ test('signing in and out', async () => {
   await page.type('Password', DEMO_PASSWORD);
   await page.click('Sign in');
   await page.see('Mobile plan. Keep it?');
+  assert.equal(Boolean(page.d.querySelector('main .panel')), false); // one question at a time
   assert.equal(page.d.querySelector('.top-links + .top-quote + .finder')?.previousSibling.textContent, 'that was a problem for future-me. now I am future me.'); // between the pages and the search
   assert.equal(Boolean(page.d.querySelector('main blockquote')), false); // the start page is free of it
   await page.menu('Sign out');
@@ -278,6 +279,19 @@ test('contracts without a cost do not count for the top five', async () => {
   db.exec('UPDATE contracts SET amount = (SELECT amount FROM saved WHERE saved.id = contracts.id); DROP TABLE saved');
   await page.click('Tired of something?');
   await page.see('This all just runs, for €');
+});
+
+test('the start page asks about one contract with old details at a time', async () => {
+  db.prepare("UPDATE contracts SET updated_at = '2026-05-03 10:00:00' WHERE name = 'Transit pass'").run();
+  const page = await signedIn('Nothing to do.');
+  const asked = () => page.d.querySelector('.now .panel p')?.textContent ?? '';
+  await page.until(() => asked() === 'If you have a minute: is everything about Transit pass still right? It was last updated on 3 May 2026.', 'Expected the oldest one');
+  await page.click('See the contract');
+  await page.see('Last updated3 May 2026');
+  await page.click('All still right');
+  await page.until(() => !page.d.querySelector('main').textContent.includes('All still right'), 'Expected it to be settled');
+  page.nav('Now');
+  await page.until(() => asked().includes('still right?') && !asked().includes('Transit pass'), 'Expected the next one');
 });
 
 test('a new price keeps the old one', async () => {

@@ -129,6 +129,12 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     res.json({ ok: true });
   });
 
+  /** Nothing to change: what is stored is still right. */
+  app.post('/api/contracts/:id/checked', (req, res) => {
+    store.check(store.contract(id(req)).id, userId(res));
+    res.json({ ok: true });
+  });
+
   /** The kinds Pacts guessed are all right as they are now. */
   app.post('/api/kinds/confirm', (_req, res) => {
     store.confirmKind(null);

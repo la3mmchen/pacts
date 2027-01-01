@@ -137,6 +137,7 @@ const length = (value: number, unit: 'days' | 'weeks' | 'months') => new Intl.Nu
 
 /** Everything known about a contract, in one place. What is empty stays away. */
 function Details({ contract: c, today }: { contract: Contract; today: string }) {
+  const { change } = useHousehold();
   const w = t.contract;
   const { person, email, phone, website, address } = c.contact;
   const { termEnd, noticeValue, noticeUnit, noticeTo, renewalMonths } = c.terms;
@@ -159,7 +160,7 @@ function Details({ contract: c, today }: { contract: Contract; today: string }) 
     [w.number, c.reference && <>{c.reference} <CopyButton key={c.reference} text={c.reference} label={w.copy} /></>],
     [t.fields.kind, <Link to={`/contracts?kind=${c.kind}`}>{t.kinds[c.kind]}</Link>],
     [t.fields.category, c.category !== 'Other' && <Link to={`/contracts?category=${encodeURIComponent(c.category)}`}>{t.categories[c.category]}</Link>],
-    [w.updated, dateOf(c.updatedAt)],
+    [w.updated, <>{dateOf(c.updatedAt)}{c.stale && <> <button className="link" onClick={() => change('POST', `/contracts/${c.id}/checked`)}>{w.stillRight}</button></>}</>],
   ];
   const reach: [string, ReactNode][] = [
     [t.fields.contact.person, person],

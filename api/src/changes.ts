@@ -11,7 +11,7 @@ export type Part = keyof typeof FIELDS | 'documents' | 'statements';
 const ORDER: Part[] = ['price', 'terms', 'reminder', 'type', 'assignment', 'contact', 'notes', 'documents', 'statements', 'details'];
 const inOrder = (parts: Iterable<Part>) => [...new Set(parts)].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
 
-export type Action = 'added' | 'changed' | 'kept' | 'cancelled' | 'deleted';
+export type Action = 'added' | 'changed' | 'checked' | 'kept' | 'cancelled' | 'deleted';
 /** As it is stored, one for each thing someone did. */
 export interface ChangeRow {
   id: number;

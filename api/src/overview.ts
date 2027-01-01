@@ -6,6 +6,7 @@ import { type Contract, type Decision, runs } from './types.ts';
 
 const ASK_DAYS_BEFORE = 30;
 const RATE_MONTHS_BEFORE = 12;
+const STALE_AFTER_MONTHS = 6;
 export const SNOOZE_DAYS = 7;
 
 /** A job for two years is over then, while a subscription just runs on. */
@@ -25,6 +26,8 @@ export function viewOf(contract: Contract, today: string) {
     ...contract,
     loan, saving, insurance, home,
     statements: runs(contract) ? [] : statements,
+    // Worth a look: nobody has touched it since a script added it, or not for a long time
+    stale: contract.status === 'active' && (!contract.seen || contract.updatedAt < addMonths(today, -STALE_AFTER_MONTHS)),
     monthly,
     prices: contract.prices.map((p) => ({ ...p, monthly: monthlyCost(p) })),
     deadline: runs(contract) && contract.status === 'active' ? deadlineOf(contract, today) : null,

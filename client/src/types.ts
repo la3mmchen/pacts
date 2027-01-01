@@ -89,6 +89,7 @@ export interface Contract extends ContractInput {
   revisit: boolean; // someone wants to come back to it soon
   guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
   updatedAt: string; // the last change of any sort
+  stale: boolean; // worth a look, as nobody has touched it for a long time or ever
   progress: { left: number; paid: number; share: number } | null; // of a loan
   growth: { worth: number; on: string; paidIn: number | null; since: string; rate: number | null; lately: number | null } | null; // of savings
   energy: { need: number; short: number } | null; // a month, and missing (or too much) after a year
@@ -124,7 +125,7 @@ export type ChangePart = 'price' | 'terms' | 'reminder' | 'type' | 'assignment' 
 /** Something that happened to one contract, or the same thing to many. */
 export interface Change {
   id: number;
-  action: 'added' | 'changed' | 'kept' | 'cancelled' | 'deleted';
+  action: 'added' | 'changed' | 'checked' | 'kept' | 'cancelled' | 'deleted';
   parts: ChangePart[]; // empty if there is no short way to say it
   at: string;
   by: string | null;

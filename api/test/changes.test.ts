@@ -152,6 +152,7 @@ test('every change sets when a contract was last updated', async () => {
     ['asking first', edit({ remind: true })],
     ['keeping it', edit({ keep: true, remind: false })],
     ['coming back to it', edit({ revisit: true })],
+    ['checking it', () => lena.call('POST', `${path}/checked`)],
     ['a statement', () => lena.call('POST', `${path}/statements`, { date: '2027-03-01', value: 100 })],
     ['removing it', () => lena.call('DELETE', `${path}/statements/${store.contract(id).statements[0].id}`)],
     ['a document', () => store.linkDocument(id, 7, 1)],
@@ -170,6 +171,26 @@ test('every change sets when a contract was last updated', async () => {
     ['a guessed type that is right', () => store.confirmKind(null)],
   ];
   for (const [what, run] of same) assert.equal(await sets(run), false, what);
+});
+
+test('old details are worth a look until someone has checked them', async () => {
+  const lena = await person('lena');
+  const gas = async () => (await lena.call('GET', '/state')).contracts.find((c: any) => c.name === 'Gas heating');
+  const { id, stale } = await gas();
+  const is = (columns: string) => db.prepare(`UPDATE contracts SET ${columns} WHERE id = ?`).run(id);
+  assert.equal(stale, true); // added by a script, and nobody has touched it since
+  await lena.call('POST', `/contracts/${id}/checked`);
+  assert.equal((await gas()).stale, false);
+  assert.deepEqual(await lena.lately(1), ['I checked: Gas heating']);
+  is("updated_at = '2026-09-03 10:00:00'");
+  assert.equal((await gas()).stale, false);
+  is("updated_at = '2026-09-01 10:00:00'"); // more than six months ago
+  assert.equal((await gas()).stale, true);
+  is("status = 'cancelled'");
+  assert.equal((await gas()).stale, false);
+  is("status = 'active'");
+  await lena.call('PATCH', `/contracts/${id}`, { amount: 97 });
+  assert.equal((await gas()).stale, false);
 });
 
 test('a reset leaves no names behind', () => {
