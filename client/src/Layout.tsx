@@ -7,6 +7,7 @@ import { LanguageButton } from './LanguageButton.tsx';
 import { Lately } from './Lately.tsx';
 import { Marked } from './Marked.tsx';
 import { usePlace } from './place.ts';
+import { Quote } from './Quote.tsx';
 import { SearchBox } from './SearchBox.tsx';
 
 export function Layout() {
@@ -29,6 +30,7 @@ export function Layout() {
         <Link to="/" className="brand wide-only">Pacts</Link>
         <NavLink to="/" end className="home narrow-only">{t.nav.now}</NavLink>
         <nav className="top-links wide-only" aria-label={t.nav.main}>{links}</nav>
+        <div className="top-quote"><Quote /></div>
         <SearchBox />
         {add('wide-only')}
         <Marked />

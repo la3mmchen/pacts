@@ -128,7 +128,8 @@ test('signing in and out', async () => {
   await page.type('Password', DEMO_PASSWORD);
   await page.click('Sign in');
   await page.see('Mobile plan. Keep it?');
-  assert.equal(Boolean(page.d.querySelector('main blockquote')), false); // a question comes first
+  assert.equal(page.d.querySelector('.top-links + .top-quote + .finder')?.previousSibling.textContent, 'that was a problem for future-me. now I am future me.'); // between the pages and the search
+  assert.equal(Boolean(page.d.querySelector('main blockquote')), false); // the start page is free of it
   await page.menu('Sign out');
   await page.see('quiet until one needs you');
 });
@@ -137,7 +138,7 @@ test('few things in the bar, the rest behind the name', async () => {
   const page = await signedIn();
   const w = page.d.defaultView;
   const texts = (inside: string) => [...page.d.querySelectorAll(`${inside} :is(a, button)`)].map((x: any) => x.textContent);
-  assert.deepEqual(texts('.top'), ['Pacts', 'Now', 'Now', 'Contracts', 'Overview', '+ Add', '', 'Lena', 'Menu']);
+  assert.deepEqual(texts('.top'), ['Pacts', 'Now', 'Now', 'Contracts', 'Overview', '+ Add', '', '', 'Lena', 'Menu']);
   assert.deepEqual([...page.d.querySelectorAll('.top .narrow-only')].map((x: any) => x.textContent), ['Now', 'Menu']); // all a phone shows, with the search
   assert.deepEqual(texts('.menu'), ['Close', 'Now', 'Contracts', 'Overview', '+ Add', 'Household', 'Change password', 'Deutsch', 'Sign out']);
 
@@ -226,7 +227,6 @@ test('answering questions, with undo and a letter', async () => {
 
 test('getting tired of a contract that just runs', async () => {
   const page = await signedIn('Nothing to do.');
-  assert.equal(page.d.querySelector('main > blockquote')?.textContent, 'that was a problem for future-me. now I am future me.');
   await page.click('Tired of something?');
   await page.see('The top five cost €345 of these €448 a month.');
   await page.click('Streaming');
@@ -399,6 +399,11 @@ test('the eye in the bar shows what happened lately', async () => {
   list().querySelector('a').click();
   await page.see('Pfotenschutz');
   await page.until(() => !list(), 'Expected the list to close');
+  eye.click();
+  await page.until(list, 'Expected the list');
+  page.nav('Now');
+  await page.click('What happened recently', '.choices-row'); // the start page leads there as well
+  await page.see('18 contracts added');
   eye.click();
   await page.until(list, 'Expected the list');
   await page.click('More changes', '.lately .pop-list');
@@ -699,7 +704,10 @@ test('marking contracts to come back to', async () => {
   await page.see('What’s ahead');
   const button = () => page.d.querySelector('.top .marked > button');
   const rows = () => [...page.d.querySelectorAll('.marked .pop-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
-  assert.deepEqual([Boolean(reminder()), Boolean(button())], [false, false]); // nothing in the bar without a reason
+  assert.equal(Boolean(reminder()), false);
+  button().click(); // always there, and says what it is for
+  await page.until(() => page.d.querySelector('.marked .pop-list')?.textContent === 'Come back soonNothing yet. Turn on “Come back to this soon” on a contract, and it shows up here.', 'Expected an explanation');
+  button().click();
 
   await mark('Streaming', 'Streaming');
   await page.until(() => page.d.querySelector('main .switch[aria-checked=true]'), 'Expected the switch to be on');

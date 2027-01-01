@@ -95,7 +95,7 @@ a.pop-row:is(:hover, :focus-visible), a.pop-row:is(:hover, :focus-visible) :is(s
 .answers { margin-top: auto; padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
 .answers .solid { flex: 1 1 140px; }
 .undo { font-weight: 500; }
-blockquote { margin: 0; max-width: 20em; font-size: clamp(26px, 3.2vw, 40px); font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance; }
+blockquote { display: none; margin: 0; max-width: 20em; font-size: clamp(22px, 2.4vw, 30px); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; color: var(--muted); }
 .problem { font-weight: 600; }
 .problem::before { content: '! '; color: var(--blue); }
 .letter { width: 100%; max-width: 640px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; font-size: 16px; line-height: 1.5; resize: vertical; }
@@ -254,6 +254,7 @@ details[open] > summary::after { content: '–'; }
 
 @media (min-width: 960px) {
   .narrow-only { display: none; }
+  main blockquote { display: block; }
   .top-links { display: flex; margin-left: 8px; gap: 24px; white-space: nowrap; }
   .finder { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
   .found-list { left: auto; right: 0; }
@@ -292,11 +293,14 @@ details[open] > summary::after { content: '–'; }
   .stop.quiet .stop-text { top: 122px; width: auto; }
   .stop.quiet b { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 }
-/* The quote sits beside the rest, so the timeline stays in view. Below that width, it comes last. */
+/* In the bar, the quote only gets what the search leaves over. It takes one line or two, and stays away if there is less. */
+.top-quote { display: none; }
 @media (min-width: 1200px) {
-  .now:has(> blockquote) { display: grid; grid-template: repeat(4, auto) 1fr auto / minmax(0, 1fr) 380px; column-gap: 64px; align-items: start; justify-items: start; }
-  .now > blockquote { grid-area: 2 / 2 / span 4; }
-  .now:has(> blockquote) > .line { grid-area: 6 / 1 / auto / -1; width: 100%; }
+  .finder { flex-grow: 1000; }
+  .top-quote { display: block; flex: 1 1 0; margin: 0 8px; container: quote / inline-size; }
+}
+@container quote (min-width: 225px) {
+  .top-quote blockquote { display: block; max-width: none; font-size: 14px; font-weight: 400; line-height: 1.3; letter-spacing: 0; text-align: center; }
 }
 @keyframes zoom { from { transform: translateX(var(--from)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

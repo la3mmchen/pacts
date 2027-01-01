@@ -5,7 +5,6 @@ import { About, Sentence } from '../About.tsx';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
 import { TaskView } from '../TaskView.tsx';
-import { Quote } from '../Quote.tsx';
 import { Timeline } from '../Timeline.tsx';
 import { type Choice, type Contract, runs, type Task } from '../types.ts';
 import { t } from '../i18n/index.ts';
@@ -79,10 +78,10 @@ export function Now() {
           {marked.length > 0 && <Link className="link revisit narrow-only" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link>}
           {contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
           <Link className={`link quiet${soon ? ' wide-only' : ''}`} to="/ahead">{t.nav.ahead}</Link>
+          <Link className="link quiet" to="/changes">{t.now.recently}</Link>
         </div>
       )}
       {soon && <section className="soon"><h2 className="label">{t.now.soon}</h2>{rows(items.slice(1, 4))}<Link className="link" to="/ahead">{t.nav.ahead}</Link></section>}
-      {!year && !tasks.length && contracts.length > 0 && <Quote />}
       {items.length > 0 && <Timeline items={items} today={today} place={shown.length ? place : {}} onPick={setPlace} />}
     </main>
   );
