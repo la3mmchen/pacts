@@ -252,6 +252,13 @@ test('statements of loans and savings', async () => {
   assert.deepEqual(named(await state(), 'Car loan').payoff, loan.payoff);
 });
 
+test('the end of a fixed rate is asked about, also if the loan is never paid off', async () => {
+  const loan = { principal: 200000, rate: 3, start: '2017-07-01', fixedUntil: '2027-06-30' };
+  const { id } = (await call('POST', '/contracts', { kind: 'loan', name: 'Interest only', amount: 500, loan })).body;
+  assert.deepEqual((await state()).tasks.filter((t: any) => t.contractId === id).map((t: any) => [t.type, t.by]), [['rate', '2027-06-30']]);
+  await call('DELETE', `/contracts/${id}`);
+});
+
 test('the kind of a contract can be changed without losing the details', async () => {
   const { id } = named(await state(), 'Mortgage');
   db.prepare('UPDATE contracts SET kind_guessed = 1 WHERE id = ? OR name = ?').run(id, 'Streaming');
@@ -401,6 +408,22 @@ test('guessing passwords is slowed down', async () => {
   let last = 0;
   for (let i = 0; i < 11; i++) last = (await call('POST', '/auth/login', { username: 'lena', password: 'wrong' }, {})).status;
   assert.equal(last, 429);
+});
+
+test('signing in does not make room for more guesses', async (t) => {
+  const fresh = createApp(db).listen(0, '127.0.0.1');
+  t.after(() => {
+    fresh.close();
+    fresh.closeAllConnections();
+  });
+  await new Promise((resolve) => fresh.once('listening', resolve));
+  const login = (username: string, password: string) => fetch(`http://127.0.0.1:${(fresh.address() as { port: number }).port}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }),
+  }).then((res) => res.status);
+  for (let i = 0; i < 9; i++) assert.equal(await login('lena', 'wrong'), 403);
+  assert.equal(await login('tom', 'something-new'), 200);
+  assert.equal(await login('lena', 'wrong'), 403);
+  assert.equal(await login('lena', 'wrong'), 429);
 });
 
 test('one IPv6 connection cannot guess on with its other addresses', async (t) => {

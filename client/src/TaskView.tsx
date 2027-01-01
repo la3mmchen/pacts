@@ -9,7 +9,14 @@ import { t } from './i18n/index.ts';
 
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [said, setSaid] = useState('');
-  const copy = () => navigator.clipboard.writeText(text).then(() => setSaid(t.task.copied), () => setSaid(t.task.copyByHand));
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text); // missing without HTTPS, except on this machine
+      setSaid(t.task.copied);
+    } catch {
+      setSaid(t.task.copyByHand);
+    }
+  };
   return <button className="link" onClick={copy} aria-live="polite">{said || label}</button>;
 }
 

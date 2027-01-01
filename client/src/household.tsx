@@ -39,7 +39,7 @@ export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () =
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [load]);
 
-  const change: Household['change'] = async (method, path, body) => {
+  const send: Household['change'] = async (method, path, body) => {
     try {
       setError('');
       const result = await api<any>(method, path, body);
@@ -49,6 +49,14 @@ export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () =
       fail(e);
       return null;
     }
+  };
+  // A double click does it once: the second one gets the answer of the first.
+  const running = useRef(new Map<string, Promise<any>>());
+  const change: Household['change'] = (method, path, body) => {
+    const key = JSON.stringify([method, path, body]);
+    const sent: Promise<any> = running.current.get(key) ?? send(method, path, body).finally(() => running.current.delete(key));
+    running.current.set(key, sent);
+    return sent;
   };
   const signOut = async () => {
     await api('POST', '/auth/logout').then(onSignedOut).catch(fail);

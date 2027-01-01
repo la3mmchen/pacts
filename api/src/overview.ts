@@ -20,6 +20,7 @@ export function viewOf(contract: Contract, today: string) {
   const only = <T>(own: Contract['kind'], details: T) => (kind === own ? details : null);
   const [loan, saving, insurance, home] = [only('loan', contract.loan), only('saving', contract.saving), only('insurance', contract.insurance), only('home', contract.home)];
   const payoff = loan && loanEnd(loan, monthly, statements);
+  const leftAtFixedUntil = loan?.fixedUntil ? Math.min(loan.principal, leftOn(loan, monthly, statements, loan.fixedUntil)) : null;
   return {
     ...contract,
     loan, saving, insurance, home,
@@ -28,9 +29,9 @@ export function viewOf(contract: Contract, today: string) {
     prices: contract.prices.map((p) => ({ ...p, monthly: monthlyCost(p) })),
     deadline: runs(contract) && contract.status === 'active' ? deadlineOf(contract, today) : null,
     payoff,
-    // Only if there is still something to pay by then
-    rateEnd: payoff && loan?.fixedUntil && loan.fixedUntil < payoff ? loan.fixedUntil : null,
-    leftAtFixedUntil: loan?.fixedUntil ? leftOn(loan, monthly, statements, loan.fixedUntil) : null,
+    // Only if there is still something to pay by then, also if the loan is never paid off
+    rateEnd: loan?.fixedUntil && leftAtFixedUntil ? loan.fixedUntil : null,
+    leftAtFixedUntil,
     progress: loan && payoff ? loanProgress(loan, monthly, statements, today) : null,
     growth: kind === 'saving' ? growthOf(contract) : null,
     energy: home && energyOf(home, monthly),

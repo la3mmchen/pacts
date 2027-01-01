@@ -63,7 +63,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     limiter.fail(ip); // counted before checking, so parallel guesses do not slip through
     const result = await check();
     if (!result) throw new HttpError(403, wrong);
-    limiter.clear(ip);
+    limiter.forgive(ip);
     return result;
   };
   app.get('/api/auth/status', (req, res) => void res.json({ setupNeeded: !auth.hasUsers(), setupCodeNeeded: Boolean(setupCode), signedIn: Boolean(auth.userOf(sessionToken(req))) }));

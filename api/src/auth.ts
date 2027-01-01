@@ -151,7 +151,9 @@ export class LoginLimiter {
     if (entry && entry.resetAt > now) entry.count++;
     else this.failures.set(ip, { count: 1, resetAt: now + WINDOW });
   }
-  clear(ip: string) {
-    this.failures.delete(ip);
+  /** Takes back the one attempt that was right. The wrong ones still count. */
+  forgive(ip: string) {
+    const entry = this.failures.get(ip);
+    if (entry && --entry.count <= 0) this.failures.delete(ip);
   }
 }
