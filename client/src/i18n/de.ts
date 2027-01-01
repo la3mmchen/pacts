@@ -199,6 +199,7 @@ export const de: Messages = {
   },
 
   fields: {
+    dateFormat: 'TT.MM.JJJJ', calendar: 'Datum auswählen',
     name: 'Name', company: 'Firma', with: 'Bei', kind: 'Art',
     category: 'Bereich', cost: 'Kosten in €', income: 'Betrag in €', incomeHint: 'Was auf deinem Konto ankommt', often: 'Wie oft',
     covered: 'Zahlt bis zu (in €)', deductible: 'Selbstbeteiligung in €', deductibleHint: 'Was du zuerst selbst zahlst',
@@ -216,6 +217,7 @@ export const de: Messages = {
   },
   problems: {
     notANumber: (label, value) => `${label}: „${value}“ ist keine Zahl.`,
+    notADate: (label, value) => `${label}: „${value}“ ist kein Datum. Tag, Monat und Jahr, zum Beispiel 31.12.2027.`,
     needTerm: 'Bitte trag ein, wann die Laufzeit endet, oder wähl „Weiß ich nicht“.',
     needLoan: 'Ein Kredit braucht den geliehenen Betrag, den Zinssatz und den Beginn.',
     needName: 'Bitte gib einen Namen ein.',

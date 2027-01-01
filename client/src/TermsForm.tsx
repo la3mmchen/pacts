@@ -18,7 +18,7 @@ export function TermsForm({ contract, children }: { contract: Contract; children
     e.preventDefault();
     try {
       setProblem('');
-      const { terms, remind } = toInput(draft, today, contract);
+      const { terms, remind } = toInput({ ...draft, since: '' }, today, contract); // the start is not asked here
       if (draft.cancel === 'term' && !draft.noticeValue.trim()) throw new Error(t.ask.needNotice);
       await change('PATCH', `/contracts/${contract.id}`, { terms, remind, keep: false });
     } catch (error) {

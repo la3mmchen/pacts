@@ -187,6 +187,14 @@ details[open] > summary::after { content: '–'; }
 .field input, .field select, .field textarea, .invite input { width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: #fff; font-weight: 600; }
 .field input.big { min-height: 64px; font-size: 28px; letter-spacing: -0.02em; }
 .field input::placeholder { color: #747a84; }
+/* The date field of the browser lies unseen over the icon, as phones only open their calendar if it is tapped itself. */
+.date { position: relative; }
+.field .date > input { padding-right: 44px; }
+.date span { position: absolute; inset: 0 0 2px auto; width: 44px; display: flex; align-items: center; justify-content: flex-end; color: var(--muted); }
+.date span:is(:hover, :focus-within) { color: var(--blue); }
+.date svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.field .date span input { position: absolute; inset: 0; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.date ::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 20px; }
 .picker button, .choices button { width: 100%; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; }
 .picker button { min-height: 56px; padding: 0; display: flex; align-items: center; justify-content: space-between; font-size: 22px; font-weight: 600; }

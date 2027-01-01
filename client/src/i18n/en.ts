@@ -203,6 +203,7 @@ export const en = {
   },
 
   fields: {
+    dateFormat: 'DD.MM.YYYY', calendar: 'Pick a date',
     name: 'Name', company: 'Company', with: 'With', kind: 'Type',
     category: 'Filed under', cost: 'Cost in €', income: 'Amount in €', incomeHint: 'What arrives in your account', often: 'How often',
     covered: 'Covers up to in €', deductible: 'Deductible in €', deductibleHint: 'What you pay yourself first',
@@ -220,6 +221,7 @@ export const en = {
   },
   problems: {
     notANumber: (label: string, value: string) => `${label}: “${value}” is not a number.`,
+    notADate: (label: string, value: string) => `${label}: “${value}” is not a date. Day, month and year, such as 31.12.2027.`,
     needTerm: 'Please add when the term ends, or choose “Not sure”.',
     needLoan: 'A loan needs the amount borrowed, the interest rate and the start.',
     needName: 'Please add a name.',

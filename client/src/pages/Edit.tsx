@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { cost, monthYear } from '../copy.ts';
 import { type Draft, toDraft, toInput } from '../draft.ts';
-import { CategoryField, CostFields, Field, KindField, KindFields, MemberPicker, MoreFields } from '../Fields.tsx';
+import { CategoryField, CostFields, DateField, Field, KindField, KindFields, MemberPicker, MoreFields } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
 import type { Contact, Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
@@ -65,7 +65,7 @@ function Form({ contract }: { contract: Contract }) {
         <KindFields draft={draft} set={set} />
         <CategoryField draft={draft} set={set} />
         <Field label={t.fields.number} value={draft.reference} onChange={(reference) => set({ reference })} />
-        {draft.kind !== 'loan' && <Field label={t.fields.since} type="date" value={draft.since} onChange={(since) => set({ since })} />}
+        {draft.kind !== 'loan' && <DateField label={t.fields.since} value={draft.since} onChange={(since) => set({ since })} />}
         <h2>{t.fields.reach}</h2>
         {CONTACT.map((key) => <Field key={key} label={t.fields.contact[key]} value={draft.contact[key] ?? ''} onChange={(value) => set({ contact: { ...draft.contact, [key]: value } })} autoComplete="off" />)}
         <div className="field"><label htmlFor="notes">{t.fields.notes}</label><textarea id="notes" rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} /></div>

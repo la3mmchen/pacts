@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from 'react';
 import { euro, longDate } from './copy.ts';
-import { parseNumber } from './draft.ts';
-import { Field } from './Fields.tsx';
+import { parseDate, parseNumber, showDate } from './draft.ts';
+import { DateField, Field } from './Fields.tsx';
 import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
 import type { Contract } from './types.ts';
@@ -25,9 +25,10 @@ export function Statements({ contract: c }: { contract: Contract }) {
       setProblem('');
       const value = parseNumber(draft!.value, w.value[kind]);
       const paidIn = parseNumber(draft!.paidIn, t.problems.labels.paidIn);
-      if (value === undefined || !draft!.date) throw new Error(w.incomplete);
-      if (draft!.date > today) throw new Error(w.future);
-      if (await change('POST', path, { date: draft!.date, value, paidIn: paidIn ?? null })) close();
+      const date = parseDate(draft!.date, w.date);
+      if (value === undefined || !date) throw new Error(w.incomplete);
+      if (date > today) throw new Error(w.future);
+      if (await change('POST', path, { date, value, paidIn: paidIn ?? null })) close();
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -41,12 +42,12 @@ export function Statements({ contract: c }: { contract: Contract }) {
       {!draft ? (
         <>
           {!c.statements.length && <p className="muted">{w.why[kind]}</p>}
-          <button className="link" onClick={() => setDraft({ date: today, value: '', paidIn: '' })}>{w.add}</button>
+          <button className="link" onClick={() => setDraft({ date: showDate(today), value: '', paidIn: '' })}>{w.add}</button>
         </>
       ) : (
         <form className="form" onSubmit={save}>
           <div className="field-row">
-            <Field label={w.date} type="date" value={draft.date} onChange={(date) => setDraft({ ...draft, date })} />
+            <DateField label={w.date} value={draft.date} onChange={(date) => setDraft({ ...draft, date })} />
             <Field label={w.value[kind]} money autoFocus value={draft.value} onChange={(value) => setDraft({ ...draft, value })} />
           </div>
           {kind === 'saving' && <Field label={t.fields.paidIn} money value={draft.paidIn} onChange={(paidIn) => setDraft({ ...draft, paidIn })} hint={w.paidInHint} />}

@@ -61,10 +61,10 @@ export function toDraft(c: Contract): Draft {
   const { shown, known } = splitNotes(c);
   return {
     ...emptyDraft(c.kind),
-    name: c.name, company: c.company, reference: c.reference, category: c.category, amount: show(c.amount), frequency: c.frequency, notes: shown, contact: known.contact, since: known.since ?? '', memberIds: c.memberIds,
-    cancel: cancelMode(c.terms), termEnd: c.terms.termEnd ?? '', noticeValue: show(c.terms.noticeValue), noticeUnit: c.terms.noticeUnit ?? 'months', renewalMonths: show(c.terms.renewalMonths), remind: c.remind, keep: c.keep,
-    principal: show(c.loan?.principal), rate: show(c.loan?.rate), start: c.loan?.start ?? '', fixedUntil: c.loan?.fixedUntil ?? '',
-    payoutDate: c.saving?.payoutDate ?? '', payoutType: c.saving?.payoutType ?? 'monthly', expected: show(c.saving?.expected), guaranteed: show(c.saving?.guaranteed), paidIn: show(c.saving?.paidIn),
+    name: c.name, company: c.company, reference: c.reference, category: c.category, amount: show(c.amount), frequency: c.frequency, notes: shown, contact: known.contact, since: showDate(known.since), memberIds: c.memberIds,
+    cancel: cancelMode(c.terms), termEnd: showDate(c.terms.termEnd), noticeValue: show(c.terms.noticeValue), noticeUnit: c.terms.noticeUnit ?? 'months', renewalMonths: show(c.terms.renewalMonths), remind: c.remind, keep: c.keep,
+    principal: show(c.loan?.principal), rate: show(c.loan?.rate), start: showDate(c.loan?.start), fixedUntil: showDate(c.loan?.fixedUntil),
+    payoutDate: showDate(c.saving?.payoutDate), payoutType: c.saving?.payoutType ?? 'monthly', expected: show(c.saving?.expected), guaranteed: show(c.saving?.guaranteed), paidIn: show(c.saving?.paidIn),
     covered: show(c.insurance?.covered), deductible: show(c.insurance?.deductible),
     meter: c.home?.meter ?? '', usage: show(c.home?.usage), unitPrice: show(c.home?.unitPrice), basePrice: show(c.home?.basePrice), deposit: show(c.home?.deposit),
   };
@@ -82,6 +82,31 @@ export function parseNumber(value: string, label: string, isRate = false): numbe
   return number;
 }
 
+/** Day first and with dots in every language, so nobody has to guess which number is the month. */
+export const showDate = (iso: string | null | undefined) => (iso ?? '').split('-').reverse().join('.');
+/** Reads 1.9.2026, 01/09/26 and 2026-09-01. Null if it is not a date. */
+export function readDate(value: string): string | null {
+  const parts = value.split(/[.,/\-\s]+/).filter(Boolean);
+  const [day, month, year] = parts[0]?.length === 4 ? parts.toReversed() : parts;
+  if (parts.length !== 3 || !/^\d{1,2}-\d{1,2}-(\d\d|[1-9]\d{3})$/.test(`${day}-${month}-${year}`)) return null;
+  const iso = [year.length === 4 ? year : `${Number(year) < 70 ? 20 : 19}${year}`, month.padStart(2, '0'), day.padStart(2, '0')].join('-');
+  const date = new Date(`${iso}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null; // not 31 February
+}
+export function parseDate(value: string, label: string): string | undefined {
+  if (!value.trim()) return undefined;
+  const date = readDate(value);
+  if (!date) throw new Error(t.problems.notADate(label, value));
+  return date;
+}
+/** Sets the dots while someone types, as the number pad of a phone may have none. */
+export function withDots(value: string, before: string): string {
+  if (!value.startsWith(before)) return value; // corrected in the middle, where the cursor has to stay
+  const text = value.replace(/[.,/\-\s]+/g, '.');
+  if (/^\d{4}\./.test(text)) return text;
+  return text.replace(/^(\d\d)(?=\d)/, '$1.').replace(/^(\d{1,2}\.\d\d)(?=\d)/, '$1.').replace(/^(\d\d|\d{1,2}\.\d\d)$/, '$1.');
+}
+
 /** Null if nothing is filled in. */
 const orNull = <T extends object>(details: T): T | null => (Object.values(details).some((value) => value !== undefined) ? details : null);
 
@@ -89,6 +114,7 @@ type Details = 'terms' | 'loan' | 'saving' | 'insurance' | 'home';
 /** What does not belong to the kind is left out, so it stays stored in case someone only picked the wrong one. */
 export function toInput(d: Draft, today: string, original?: Contract): Omit<ContractInput, Details> & Partial<Pick<ContractInput, Details>> {
   const number = parseNumber;
+  const date = parseDate;
   const { labels } = t.problems;
   let terms: Terms | undefined;
   if (runs(d)) {
@@ -96,8 +122,8 @@ export function toInput(d: Draft, today: string, original?: Contract): Omit<Cont
     const before: Terms = original && cancelMode(original.terms) === d.cancel ? original.terms : {};
     terms = d.cancel === 'unknown' ? before : d.cancel === 'any-time'
       ? { noticeTo: 'any-time', ...before }
-      : { ...before, termEnd: d.termEnd || undefined, noticeValue: number(d.noticeValue, labels.notice) ?? (before === original?.terms && before.noticeValue === undefined && (!d.remind || original?.remind) ? undefined : 0), noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, labels.renewal) };
-    if (d.cancel === 'term' && !d.termEnd && terms.noticeTo !== 'year-end') throw new Error(t.problems.needTerm);
+      : { ...before, termEnd: date(d.termEnd, t.fields.termEnd), noticeValue: number(d.noticeValue, labels.notice) ?? (before === original?.terms && before.noticeValue === undefined && (!d.remind || original?.remind) ? undefined : 0), noticeUnit: d.noticeUnit, renewalMonths: number(d.renewalMonths, labels.renewal) };
+    if (d.cancel === 'term' && !terms.termEnd && terms.noticeTo !== 'year-end') throw new Error(t.problems.needTerm);
   }
   // After a change of kind the form does not know what is stored, so empty fields say nothing.
   const empty = original && original.kind !== d.kind ? undefined : null;
@@ -105,15 +131,16 @@ export function toInput(d: Draft, today: string, original?: Contract): Omit<Cont
   if (d.kind === 'loan' && (d.principal || d.rate || d.start || d.fixedUntil)) {
     const principal = number(d.principal, labels.borrowed);
     const rate = number(d.rate, labels.rate, true);
-    if (principal === undefined || rate === undefined || !d.start) throw new Error(t.problems.needLoan);
-    loan = { principal, rate, start: d.start, fixedUntil: d.fixedUntil || undefined };
+    const start = date(d.start, t.fields.started);
+    if (principal === undefined || rate === undefined || !start) throw new Error(t.problems.needLoan);
+    loan = { principal, rate, start, fixedUntil: date(d.fixedUntil, t.fields.fixedUntil) };
   }
   let saving: ContractInput['saving'] | undefined;
   if (d.kind === 'saving' && (empty === null || d.payoutDate || d.expected || d.guaranteed || d.paidIn)) {
     const paidIn = number(d.paidIn, labels.paidIn);
     const unchanged = original?.saving && paidIn === original.saving.paidIn;
     saving = {
-      payoutDate: d.payoutDate || undefined, payoutType: d.payoutType, expected: number(d.expected, labels.expected), guaranteed: number(d.guaranteed, labels.guaranteed),
+      payoutDate: date(d.payoutDate, t.fields.paysFrom), payoutType: d.payoutType, expected: number(d.expected, labels.expected), guaranteed: number(d.guaranteed, labels.guaranteed),
       paidIn, paidInDate: paidIn === undefined ? undefined : unchanged ? original.saving!.paidInDate : today,
     };
   }
@@ -121,10 +148,11 @@ export function toInput(d: Draft, today: string, original?: Contract): Omit<Cont
   const home = d.kind !== 'home' ? undefined : orNull({
     meter: d.meter.trim() || undefined, usage: number(d.usage, labels.usage), unitPrice: number(d.unitPrice, labels.unitPrice, true), basePrice: number(d.basePrice, labels.basePrice), deposit: number(d.deposit, labels.deposit),
   }) ?? empty;
+  const since = d.kind === 'loan' ? readDate(d.since) : date(d.since, t.fields.since); // not shown for a loan, so nobody could correct it
   if (!d.name.trim()) throw new Error(t.problems.needName);
   return {
     kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, d.kind === 'income' ? labels.amount : labels.cost) ?? 0,
-    frequency: d.frequency, notes: original ? joinNotes(d.notes, original) : d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
+    frequency: d.frequency, notes: original ? joinNotes(d.notes, original) : d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: since ?? null, memberIds: d.memberIds,
     remind: runs(d) && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
     keep: d.keep && !d.remind, // being asked and being left alone exclude each other
     terms, loan, saving, insurance, home,

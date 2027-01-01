@@ -7,6 +7,8 @@ import { runs } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
 const LAST = 6;
+/** Asked in step 5, so the steps before it cannot fail because of them. */
+const LATER = { cancel: 'unknown', principal: '', rate: '', start: '', fixedUntil: '', payoutDate: '', expected: '', guaranteed: '', paidIn: '' } as const;
 
 export function Add() {
   const { members, today, change } = useHousehold();
@@ -20,7 +22,7 @@ export function Add() {
     e.preventDefault();
     try {
       setProblem('');
-      const input = toInput(draft, today); // checks what is there so far
+      const input = toInput(step < 5 ? { ...draft, ...LATER } : draft, today); // checks what is there so far
       if (step < LAST) return setStep(step + 1);
       const made = await change<{ id: number }>('POST', '/contracts', input);
       if (made) setSaved(made.id);

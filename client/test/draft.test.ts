@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
 import { cost, costOf, costSoFar, detailsOf, eventMessage, growthOf, isKept, mailLink, moneyOf, pricesOf, progressOf, webLink, when } from '../src/copy.ts';
-import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
+import { emptyDraft, parseDate, parseNumber, readDate, showDate, toDraft, toInput, withDots } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
 
@@ -14,11 +14,36 @@ test('numbers as people type them', () => {
   assert.throws(() => parseNumber('-5', 'Cost'));
 });
 
+test('dates start with the day, in every language', () => {
+  for (const [text, iso] of [
+    ['01.09.2026', '2026-09-01'], ['1.9.2026', '2026-09-01'], ['01/09/2026', '2026-09-01'], [' 1. 9. 26 ', '2026-09-01'], ['2026-09-01', '2026-09-01'], ['1.9.98', '1998-09-01'], ['01.09.2026.', '2026-09-01'], ['29.02.2028', '2028-02-29'], ['31.12.9999', '9999-12-31'],
+    ['', null], ['09.13.2026', null], ['31.02.2026', null], ['29.02.2027', null], ['0.1.2026', null], ['1.9.', null], ['1.9.202', null], ['01.09.0026', null], ['1 Sep 2026', null], ['1.9.2026.1', null], ['soon', null],
+  ] as const) assert.equal(readDate(text), iso, text);
+  assert.deepEqual([showDate('2026-09-01'), showDate(''), showDate(undefined), showDate(null)], ['01.09.2026', '', '', '']);
+  assert.equal(parseDate(' ', 'Since'), undefined);
+  assert.throws(() => parseDate('31.02.2026', 'Since'), /^Error: Since: “31.02.2026” is not a date/);
+});
+
+test('the dots appear while typing', () => {
+  const typed = (keys: string) => [...keys].reduce((text, key) => (key === '<' ? withDots(text.slice(0, -1), text) : withDots(text + key, text)), '');
+  for (const [keys, text] of [
+    ['01092026', '01.09.2026'], ['01.09.2026', '01.09.2026'], ['1.9.2026', '1.9.2026'], ['1.12.2026', '1.12.2026'], ['01/09/2026', '01.09.2026'], ['01-09-2026', '01.09.2026'],
+    ['01<', '01'], ['01<<2', '02.'], ['01<092026', '01.09.2026'], ['0109<<<<<<', ''], ['01092026<<<<7', '01.09.7'],
+  ]) assert.equal(typed(keys), text, keys);
+  // Corrected in the middle: nothing may move, or the cursor jumps to the end
+  for (const [value, before] of [['01.0.2026', '01.09.2026'], ['01..2026', '01.0.2026'], ['01.1.2026', '01..2026'], ['101.09.2026', '01.09.2026'], ['01.092026', '01.09.2026']]) assert.equal(withDots(value, before), value);
+  assert.deepEqual(['01092026', '01.09.2026', '2026-09-01'].map((pasted) => readDate(withDots(pasted, ''))), ['2026-09-01', '2026-09-01', '2026-09-01']);
+});
+
 test('a form becomes a contract', () => {
-  const d = { ...emptyDraft('subscription'), name: 'Magazine', cancel: 'term' as const, termEnd: '2027-06-30' };
+  const d = { ...emptyDraft('subscription'), name: 'Magazine', cancel: 'term' as const, termEnd: '30.06.2027' };
   assert.deepEqual(toInput(d, '2027-03-02').terms, { termEnd: '2027-06-30', noticeValue: 1, noticeUnit: 'months', renewalMonths: 0 });
   assert.equal(toInput({ ...d, noticeValue: '' }, '2027-03-02').terms?.noticeValue, 0);
   assert.throws(() => toInput({ ...d, termEnd: '' }, '2027-03-02'), /term ends/);
+  assert.throws(() => toInput({ ...d, termEnd: '06/30/2027' }, '2027-03-02'), /Current term ends on: .* is not a date/);
+  const car = { ...emptyDraft('loan'), name: 'Car', principal: '9000', rate: '2', start: '01.09.2026', fixedUntil: '1.9.36' };
+  assert.deepEqual(toInput(car, '2027-03-02').loan, { principal: 9000, rate: 2, start: '2026-09-01', fixedUntil: '2036-09-01' });
+  assert.equal(toInput({ ...car, since: 'typed before it became a loan' }, '2027-03-02').since, null);
   assert.throws(() => toInput({ ...emptyDraft('loan'), name: 'Car', principal: '9000' }, '2027-03-02'), /A loan needs/);
   assert.equal(toInput({ ...emptyDraft('saving'), name: 'Pension', paidIn: '500' }, '2027-03-02').saving?.paidInDate, '2027-03-02');
 });
@@ -27,6 +52,9 @@ test('saving without changes keeps every value', () => {
   const marked = { ...toInput({ ...emptyDraft('subscription'), name: 'Old' }, '2027-03-02'), remind: true, terms: { termEnd: '2027-06-30' }, since: '2020-01-01', contact: { email: 'a@example.com' } } as Contract;
   const again = toInput(toDraft(marked), '2027-03-02', marked);
   assert.deepEqual([again.remind, again.terms!.noticeValue, again.since, again.contact], [true, undefined, '2020-01-01', { email: 'a@example.com' }]); // no made-up notice
+  const loan = { ...toInput({ ...emptyDraft('loan'), name: 'Car' }, '2027-03-02'), terms: {}, loan: { principal: 9000, rate: 2, start: '2026-09-01', fixedUntil: '2036-09-01' } } as Contract;
+  const pension = { ...toInput({ ...emptyDraft('saving'), name: 'Pension' }, '2027-03-02'), terms: {}, saving: { payoutType: 'once', payoutDate: '2050-01-31' } } as Contract;
+  assert.deepEqual([toDraft(loan).start, toInput(toDraft(loan), '2027-03-02', loan).loan, toInput(toDraft(pension), '2027-03-02', pension).saving?.payoutDate], ['01.09.2026', loan.loan, '2050-01-31']);
   const all: Terms[] = [{}, { renewalMonths: 12 }, { termEnd: '2027-06-30' }, { noticeTo: 'any-time', termEnd: '2027-06-30' }, { noticeTo: 'quarter-end', noticeValue: 6, noticeUnit: 'weeks' }];
   for (const terms of all) {
     const c = { ...toInput({ ...emptyDraft('subscription'), name: 'Old' }, '2027-03-02'), amount: 83.333, terms } as Contract;

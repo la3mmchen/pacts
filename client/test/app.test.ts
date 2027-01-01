@@ -336,10 +336,10 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.see('Add what your bank says is left');
   await page.click('Add a statement');
   await page.type('Still to pay in €', '3.500');
-  await page.type('Date of the statement', '2027-03-03');
+  await page.type('Date of the statement', '03.03.2027');
   await page.click('Save');
   await page.see('The date can’t be in the future.');
-  await page.type('Date of the statement', '2027-03-01');
+  await page.type('Date of the statement', '1.3.2027');
   await page.click('Save');
   await page.see('75% paid back, €3,500 to go.');
   assert.equal(page.d.querySelector('.progress i').style.width, '75%');
@@ -355,7 +355,7 @@ test('statements show how far a loan is and what a pension really earns', async 
   assert.match(readout(), /^Today:/);
   await page.click('Add a statement');
   await page.type('Worth in €', '21.100');
-  await page.type('Date of the statement', '2027-02-01');
+  await page.type('Date of the statement', '01/02/2027');
   await page.click('Save');
   await page.until(() => page.d.querySelectorAll('.chart circle.worth').length === 4, 'Expected the new statement in the chart');
   assert.match(readout(), /^Today:/); // nobody moved it
@@ -548,7 +548,7 @@ test('choosing which contracts ask first', async () => {
   await page.click('Gas heating');
   await page.click('Save');
   await page.see('Please add when the term ends');
-  await page.type('Current term ends on', '2027-12-31');
+  await page.type('Current term ends on', '31.12.2027');
   await page.type('Notice', '');
   await page.click('Save');
   await page.see('Please add the notice');
@@ -572,7 +572,10 @@ test('contact details become links', async () => {
   await page.type('Username', 'lena');
   await page.type('Password', 'a-better-password');
   await page.click('Sign in');
-  await page.type('Since', '2020-05-01');
+  await page.type('Since', '05/31/2020');
+  await page.click('Save');
+  await page.see('is not a date. Day, month and year');
+  await page.type('Since', '31.5.2020');
   await page.type('Email', 'service@example.com');
   await page.type('Website', 'example.com');
   await page.click('Save');
@@ -709,6 +712,40 @@ test('found documents, links to related contracts and the switch', async () => {
   await page.until(() => page.d.defaultView.location.search === '', 'Expected all contracts again');
 });
 
+test('a wrong date only stops the page that asks for it', async () => {
+  const page = open('/add');
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.click('Something I’m saving for');
+  await page.type('Name', 'Old age');
+  for (const _ of [2, 3, 4]) await page.click('Next');
+  await page.type('Pays out from', '31.02.2050');
+  await page.click('Next');
+  await page.see('Pays out from: “31.02.2050” is not a date.');
+  await page.click('Back');
+  await page.see('Question 4 of 6');
+  await page.click('Next');
+  await page.see('Question 5 of 6');
+  await page.type('Pays out from', '28.02.2050');
+  await page.click('Next');
+  await page.see('Question 6 of 6');
+
+  // A start that cannot be right was stored long ago
+  const { id, terms, since, remind } = db.prepare("SELECT id, terms, since, remind FROM contracts WHERE name = 'Gas heating'").get() as { id: number; terms: string; since: string | null; remind: number };
+  db.prepare("UPDATE contracts SET terms = '{}', since = '0026-09-01', remind = 0 WHERE id = ?").run(id);
+  const other = open(`/contracts/${id}`);
+  await other.type('Username', 'lena');
+  await other.type('Password', 'a-better-password');
+  await other.click('Sign in');
+  await other.click('Add a date');
+  await other.type('Current term ends on', '31.12.2027');
+  await other.type('Notice', '1');
+  await other.click('Save', '.panel');
+  await other.until(() => (db.prepare('SELECT terms FROM contracts WHERE id = ?').get(id) as any).terms.includes('2027-12-31'), 'Expected the term to be stored');
+  db.prepare('UPDATE contracts SET terms = ?, since = ?, remind = ? WHERE id = ?').run(terms, since, remind, id);
+});
+
 test('what brings in money, and leaving the form without saving', async () => {
   const page = open('/add');
   await page.type('Username', 'lena');
@@ -819,6 +856,38 @@ test('everything in German, and switching the language', async () => {
   await page.click('Speichern'); // "1,9" is read back as it was shown
   await page.see('1,9 %');
   await page.click('Alles bearbeiten');
+
+  // Dates look the same in every browser, and the calendar fills in the same field
+  const start = () => [...page.d.querySelectorAll('.field')].find((f: any) => f.textContent.startsWith('Beginn')) as any;
+  await page.until(start, 'Expected the start of the loan');
+  const [written, calendar] = start().querySelectorAll('input');
+  const { start: stored } = JSON.parse((db.prepare("SELECT loan FROM contracts WHERE name = 'Mortgage'").get() as any).loan);
+  assert.deepEqual([written.type, written.value, written.placeholder, calendar.type, calendar.value], ['text', stored.split('-').reverse().join('.'), 'TT.MM.JJJJ', 'date', stored]);
+  const put = (field: any, value: string) => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
+    field.dispatchEvent(new page.d.defaultView.Event('input', { bubbles: true }));
+  };
+  put(calendar, '2018-09-01');
+  await page.until(() => written.value === '01.09.2018', 'Expected the picked date');
+  written.focus();
+  put(written, '2.9.18');
+  await page.until(() => calendar.value === '2018-09-02', 'Expected the calendar to follow');
+  written.blur();
+  await page.until(() => written.value === '02.09.2018', 'Expected the date in full');
+  // Keys pressed after picking a date belong to the field people see
+  const press = (key: string) => !calendar.dispatchEvent(new page.d.defaultView.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  for (const key of ['Backspace', 'Delete', 'ArrowUp', '3']) {
+    calendar.focus();
+    assert.equal(press(key), true, key);
+    assert.equal(page.d.activeElement, written);
+  }
+  await page.until(() => written.value === '3', 'Expected a new date to begin');
+  calendar.focus();
+  assert.deepEqual([press('Tab'), press('Escape'), page.d.activeElement === calendar], [false, false, true]);
+  put(written, '');
+  await page.until(() => calendar.value === '', 'Expected an empty calendar');
+  put(calendar, stored);
+
   await page.type('Name', 'Half a na');
   const box = page.d.querySelector('main form');
   await page.menu('English');

@@ -1,5 +1,5 @@
-import { type ReactNode, useId } from 'react';
-import { CATEGORIES, type Draft, KINDS } from './draft.ts';
+import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
+import { CATEGORIES, type Draft, KINDS, readDate, showDate, withDots } from './draft.ts';
 import { t } from './i18n/index.ts';
 import type { Member } from './types.ts';
 
@@ -16,6 +16,35 @@ export function Field({ label, value, onChange, type = 'text', hint, big, money,
       <label htmlFor={id} className={big ? 'sr-only' : undefined}>{label}</label>
       <input id={id} className={big ? 'big' : undefined} type={type} inputMode={money ? 'decimal' : undefined} value={value} placeholder={big ? label : undefined}
         aria-describedby={hint ? `${id}-hint` : undefined} onChange={(e) => onChange(e.target.value)} {...rest} />
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
+    </div>
+  );
+}
+/** The date field of a browser follows the language of the browser, not of Pacts, and may put the month first. Only its calendar is used here. */
+export function DateField({ label, value, onChange, hint }: Pick<Input, 'label' | 'value' | 'onChange' | 'hint'>) {
+  const id = useId();
+  const text = useRef<HTMLInputElement>(null);
+  const iso = readDate(value);
+  // After a look at the calendar, keys would change a date nobody sees. They belong to the text.
+  const goOn = (e: KeyboardEvent) => {
+    if (e.metaKey || e.ctrlKey || e.altKey || !/^(.|Backspace|Delete|Arrow.+|Page.+|Home|End)$/.test(e.key)) return;
+    e.preventDefault();
+    text.current?.focus();
+    if (/^\d$/.test(e.key)) onChange(e.key);
+    else text.current?.select();
+  };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="date">
+        <input id={id} ref={text} inputMode="numeric" autoComplete="off" value={value} placeholder={t.fields.dateFormat} aria-describedby={hint ? `${id}-hint` : undefined}
+          onChange={(e) => onChange(withDots(e.target.value, value))} onBlur={() => iso && onChange(showDate(iso))} />
+        <span title={t.fields.calendar}>
+          <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5" /></svg>
+          <input type="date" tabIndex={-1} aria-hidden="true" value={iso ?? ''} onChange={(e) => onChange(showDate(e.target.value))}
+            onKeyDown={goOn} />
+        </span>
+      </div>
       {hint && <small id={`${id}-hint`}>{hint}</small>}
     </div>
   );
@@ -82,8 +111,8 @@ export function KindFields({ draft, set }: FieldsProps) {
           <Field label={t.fields.rate} money value={draft.rate} onChange={(rate) => set({ rate })} />
         </Row>
         <Row>
-          <Field label={t.fields.started} type="date" value={draft.start} onChange={(start) => set({ start })} />
-          <Field label={t.fields.fixedUntil} type="date" value={draft.fixedUntil} onChange={(fixedUntil) => set({ fixedUntil })} hint={t.fields.fixedHint} />
+          <DateField label={t.fields.started} value={draft.start} onChange={(start) => set({ start })} />
+          <DateField label={t.fields.fixedUntil} value={draft.fixedUntil} onChange={(fixedUntil) => set({ fixedUntil })} hint={t.fields.fixedHint} />
         </Row>
       </>
     );
@@ -92,7 +121,7 @@ export function KindFields({ draft, set }: FieldsProps) {
     return (
       <>
         <Row>
-          <Field label={t.fields.paysFrom} type="date" value={draft.payoutDate} onChange={(payoutDate) => set({ payoutDate })} />
+          <DateField label={t.fields.paysFrom} value={draft.payoutDate} onChange={(payoutDate) => set({ payoutDate })} />
           <Select label={t.fields.paidOut} value={draft.payoutType} onChange={(t) => set({ payoutType: t as Draft['payoutType'] })} options={Object.entries(t.fields.payout)} />
         </Row>
         <Row>
@@ -109,7 +138,7 @@ export function KindFields({ draft, set }: FieldsProps) {
         options={Object.entries(t.fields.cancel)} />
       {draft.cancel === 'term' && (
         <>
-          <Field label={t.fields.termEnd} type="date" value={draft.termEnd} onChange={(termEnd) => set({ termEnd })} />
+          <DateField label={t.fields.termEnd} value={draft.termEnd} onChange={(termEnd) => set({ termEnd })} />
           <Row>
             <Field label={t.fields.notice} money value={draft.noticeValue} onChange={(noticeValue) => set({ noticeValue })} />
             <Select label={t.fields.countedIn} value={draft.noticeUnit} onChange={(u) => set({ noticeUnit: u as Draft['noticeUnit'] })} options={Object.entries(t.fields.units)} />
