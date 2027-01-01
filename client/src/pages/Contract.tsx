@@ -9,6 +9,7 @@ import { useHousehold } from '../household.tsx';
 import { t } from '../i18n/index.ts';
 import { Notes } from '../Notes.tsx';
 import { withOldDetails } from '../notes.ts';
+import { toList } from '../place.ts';
 import { CopyButton, TaskView } from '../TaskView.tsx';
 import { TermsForm } from '../TermsForm.tsx';
 import { Statements } from '../Statements.tsx';
@@ -49,7 +50,7 @@ export function ContractPage() {
 
   return (
     <main className="page contract">
-      <div className="bar"><Link className="link" to="/contracts">{t.allContracts}</Link><Link className="link" to={`/contracts/${id}/edit`}>{w.editAll}</Link></div>
+      <div className="bar"><Link className="link" {...toList()}>{t.allContracts}</Link><Link className="link" to={`/contracts/${id}/edit`}>{w.editAll}</Link></div>
       <div className="columns">
         <div className="lead">
           {task ? <><TaskView key={task.type} task={task} contract={c} bare onDone={() => {}} /><About contract={c} /></> : <header><h1>{c.name}</h1><About contract={c} /></header>}

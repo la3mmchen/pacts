@@ -5,6 +5,7 @@ import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
 import { LanguageButton } from './LanguageButton.tsx';
 import { Lately } from './Lately.tsx';
+import { usePlace } from './place.ts';
 import { SearchBox } from './SearchBox.tsx';
 
 export function Layout() {
@@ -13,10 +14,8 @@ export function Layout() {
   const menu = useRef<HTMLDialogElement>(null);
   const open = () => menu.current?.showModal();
   const close = () => menu.current?.close();
-  useEffect(() => {
-    close();
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  useEffect(() => close(), [pathname]);
+  usePlace();
   const users = members.filter((m) => m.access === 'login').map((m) => m.name);
   const pages = [['/', t.nav.now], ['/contracts', t.nav.contracts], ['/overview', t.nav.overview]];
   const links = pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={close}>{label}</NavLink>);

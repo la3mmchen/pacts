@@ -225,7 +225,9 @@ details[open] > summary::after { content: '–'; }
 @media (forced-colors: active) { .progress div { border: 1px solid; } .progress i { background: Highlight; forced-color-adjust: none; } }
 .statements .link { align-self: flex-start; }
 .types + .types { margin-top: 28px; }
-.types label { min-width: 0; overflow-wrap: anywhere; }
+.types label { flex: 1; min-width: 0; }
+.types label a { display: block; color: inherit; font-weight: inherit; text-decoration: none; }
+.types label a:hover span { text-decoration: underline; text-underline-offset: 4px; }
 .types select { flex: 0 1 auto; min-width: 0; max-width: 52%; height: 44px; border: 0; border-bottom: 2px solid var(--blue); background: #fff; color: var(--blue); font-weight: 600; }
 
 /* Parts of a whole, as bars. One color, because the length says it all. */

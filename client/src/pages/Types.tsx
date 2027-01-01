@@ -39,7 +39,7 @@ export function Types() {
             <ul className="rows">
               {items.map((c) => (
                 <li key={c.id} className="row small">
-                  <label htmlFor={`kind${c.id}`}>{c.name}{c.company && <small>{c.company}</small>}</label>
+                  <label htmlFor={`kind${c.id}`}><Link to={`/contracts/${c.id}`}><span>{c.name}</span>{c.company && <small>{c.company}</small>}</Link></label>
                   <select id={`kind${c.id}`} value={chosen[c.id] ?? c.kind} onChange={(e) => set(c.id, e.target.value as Kind)}>{KINDS.map((k) => <option key={k} value={k}>{t.kinds[k]}</option>)}</select>
                 </li>
               ))}

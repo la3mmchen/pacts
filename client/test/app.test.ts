@@ -62,7 +62,7 @@ function open(path = '/', language = 'en') {
     return res;
   };
   // Not part of jsdom
-  w.scrollTo = () => {};
+  w.scrollTo = (_x: number, y: number) => { w.scrollY = y; };
   w.HTMLDialogElement.prototype.showModal ??= function (this: any) { this.open = true; };
   w.HTMLDialogElement.prototype.close ??= function (this: any) { this.open = false; };
   w.console.error = (...args: unknown[]) => errors.push(args.join(' '));
@@ -653,6 +653,7 @@ test('linking documents from Paperless', async () => {
 });
 
 test('every contract a page names can be opened from there', async () => {
+  db.exec('CREATE TEMP TABLE sure AS SELECT id, kind_guessed FROM contracts; UPDATE contracts SET kind_guessed = 1');
   const page = open();
   await page.type('Username', 'lena');
   await page.type('Password', 'a-better-password');
@@ -661,7 +662,7 @@ test('every contract a page names can be opened from there', async () => {
   const w = page.d.defaultView;
   const all = db.prepare("SELECT id, name FROM contracts").all() as { id: number; name: string }[];
   const { contracts } = await (await w.fetch('/api/state')).json();
-  for (const path of ['/', '/ahead', '/ask', '/tired', '/overview', '/overview?by=who&show=number', '/changes', '/contracts', '/contracts?by=company']) {
+  for (const path of ['/', '/ahead', '/ask', '/tired', '/overview', '/overview?by=who&show=number', '/changes', '/contracts', '/contracts?by=company', '/types']) {
     w.history.pushState({}, '', path);
     w.dispatchEvent(new w.PopStateEvent('popstate'));
     await new Promise((r) => setTimeout(r, 100));
@@ -674,6 +675,72 @@ test('every contract a page names can be opened from there', async () => {
     const lost = named.filter((c) => !main.querySelector(`a[href="/contracts/${c.id}"]`) && !line.includes(c.name));
     assert.deepEqual(lost.map((c) => c.name), [], path);
   }
+  db.exec('UPDATE contracts SET kind_guessed = (SELECT kind_guessed FROM sure WHERE sure.id = contracts.id); DROP TABLE sure');
+});
+
+test('back leads to the same place in a list, with the same parts open', async () => {
+  const page = open('/contracts?by=company');
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see('Only one contract');
+  const w = page.d.defaultView;
+  const at = () => [w.location.pathname + w.location.search, w.scrollY, ...[...page.d.querySelectorAll('main details')].map((d: any) => d.open)].join();
+  const arrive = (place: string) => page.until(() => at() === place, `Expected ${place} instead of ${at()}`);
+  const scroll = (y: number) => {
+    w.scrollY = y;
+    w.dispatchEvent(new w.Event('scroll'));
+  };
+  /** Opens the last part and scrolls down to it. */
+  const settle = async () => {
+    const last = [...page.d.querySelectorAll('main details')].at(-1) as any;
+    last.open = true;
+    await new Promise((r) => setTimeout(r, 30)); // the browser says so a moment later
+    scroll(900);
+    return at();
+  };
+  const fresh = at();
+  const list = await settle();
+  assert.notEqual(list, fresh);
+  const contract = async () => {
+    [...page.d.querySelectorAll('main details a')].at(-1)!.click();
+    await page.until(() => /^\/contracts\/\d+$/.test(w.location.pathname) && w.scrollY === 0, 'Expected the top of a contract');
+  };
+
+  await contract();
+  scroll(300);
+  w.history.back();
+  await arrive(list);
+  await contract();
+  await page.click('Edit all');
+  await page.click('Save');
+  await page.click('All contracts'); // the link does the same, with the grouping
+  await arrive(list);
+  await page.type('Showing', '1'); // another choice stays where it is
+  await page.until(() => w.location.search === '?by=company&for=1' && w.scrollY === 900, 'Expected no jump');
+
+  page.nav('Overview');
+  await page.see('Where it goes');
+  assert.equal(w.scrollY, 0);
+  const overview = await settle();
+  await contract();
+  await page.click('All contracts');
+  await page.see('Grouped by');
+  assert.deepEqual([w.location.pathname + w.location.search, w.scrollY], ['/contracts', 0]); // from the top, as nobody came from there
+  w.history.go(-2);
+  await arrive(overview);
+  // A new visit starts over, also for the next way back
+  page.nav('Contracts');
+  await page.see('Grouped by');
+  page.nav('Overview');
+  await page.see('Where it goes');
+  const closed = at();
+  assert.notEqual(closed, overview);
+  page.nav('Now');
+  await page.click('What’s ahead');
+  await page.see('Choose what asks you first');
+  w.history.go(-2);
+  await arrive(closed);
 });
 
 test('found documents, links to related contracts and the switch', async () => {
