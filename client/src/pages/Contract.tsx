@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
-import { cost, costSoFar, detailsOf, euro, eventMessage, fixedEnd, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { cost, costSoFar, dateOf, detailsOf, euro, eventMessage, fixedEnd, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -159,6 +159,7 @@ function Details({ contract: c, today }: { contract: Contract; today: string }) 
     [w.number, c.reference && <>{c.reference} <CopyButton key={c.reference} text={c.reference} label={w.copy} /></>],
     [t.fields.kind, <Link to={`/contracts?kind=${c.kind}`}>{t.kinds[c.kind]}</Link>],
     [t.fields.category, c.category !== 'Other' && <Link to={`/contracts?category=${encodeURIComponent(c.category)}`}>{t.categories[c.category]}</Link>],
+    [w.updated, dateOf(c.updatedAt)],
   ];
   const reach: [string, ReactNode][] = [
     [t.fields.contact.person, person],

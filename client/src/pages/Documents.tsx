@@ -14,6 +14,7 @@ export function DocumentsPage() {
 }
 
 function Picker({ contract }: { contract: Contract }) {
+  const { refresh } = useHousehold();
   const path = `/contracts/${contract.id}/documents`;
   const [linked, setLinked] = useState<Doc[]>([]);
   const [found, setFound] = useState<Doc[] | null>(null); // null: still looking
@@ -42,6 +43,7 @@ function Picker({ contract }: { contract: Contract }) {
     try {
       setProblem('');
       await api(on ? 'PUT' : 'DELETE', `${path}/${id}`);
+      refresh(); // the contract shows when it was last updated
       await load();
     } catch (e) {
       setProblem((e as Error).message);

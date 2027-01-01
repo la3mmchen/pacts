@@ -132,6 +132,10 @@ export const MIGRATIONS = [
   // What brings in money becomes a kind of its own. The old app said which contracts do, so this is no guess.
   "UPDATE contracts SET kind = 'income', kind_guessed = 0 WHERE direction = 'income' AND kind NOT IN ('loan', 'saving')",
   'ALTER TABLE contracts ADD COLUMN revisit INTEGER NOT NULL DEFAULT 0',
+  // Only the form used to set the last update. Now that it is shown, it catches up with everything else that is known.
+  `UPDATE contracts SET updated_at = MAX(updated_at,
+    COALESCE((SELECT MAX(at) FROM changes WHERE contract_id = contracts.id), ''),
+    COALESCE((SELECT MAX(created_at) FROM decisions WHERE contract_id = contracts.id), ''))`,
 ];
 
 export type Db = DatabaseSync;

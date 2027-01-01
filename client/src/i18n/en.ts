@@ -128,7 +128,7 @@ export const en = {
     meter: 'Meter number', usage: 'Usage a year', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit',
     copy: 'Copy', edit: 'Edit', editAll: 'Edit all', askMe: 'Ask me before it renews', revisit: 'Come back to this soon', notSure: 'Not sure I’m keeping this', undoCancel: 'Undo cancellation', cancel: 'Cancel this contract',
     notes: 'Notes', writeNote: 'Write a note',
-    details: 'Details', termEnds: 'Term ends', notice: 'Notice', noNotice: 'None', renews: 'Then renews for', after: 'After that', anyTime: 'Cancel any time', sinceLabel: 'Since', number: 'Number',
+    details: 'Details', termEnds: 'Term ends', notice: 'Notice', noNotice: 'None', renews: 'Then renews for', after: 'After that', anyTime: 'Cancel any time', sinceLabel: 'Since', number: 'Number', updated: 'Last updated',
     noticeTo: { 'month-end': 'to the end of a month', 'quarter-end': 'to the end of a quarter', 'year-end': 'to the end of the year' } as Record<string, string>,
     addContact: (missing: string) => `Add ${missing}`, contactWords: { phone: 'phone', email: 'email', address: 'address' },
     /** Lines the import wrote into the notes. Everything else is shown as it is. */

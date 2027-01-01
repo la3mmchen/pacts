@@ -128,7 +128,7 @@ export const de: Messages = {
     meter: 'Zählernummer', usage: 'Verbrauch im Jahr', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution',
     copy: 'Kopieren', edit: 'Bearbeiten', editAll: 'Alles bearbeiten', askMe: 'Vor der Verlängerung fragen', revisit: 'Bald nochmal anschauen', notSure: 'Doch nicht sicher behalten', undoCancel: 'Kündigung zurücknehmen', cancel: 'Diesen Vertrag kündigen',
     notes: 'Notizen', writeNote: 'Notiz schreiben',
-    details: 'Angaben', termEnds: 'Laufzeit endet', notice: 'Kündigungsfrist', noNotice: 'Keine', renews: 'Verlängert sich um', after: 'Danach', anyTime: 'Jederzeit kündbar', sinceLabel: 'Seit', number: 'Nummer',
+    details: 'Angaben', termEnds: 'Laufzeit endet', notice: 'Kündigungsfrist', noNotice: 'Keine', renews: 'Verlängert sich um', after: 'Danach', anyTime: 'Jederzeit kündbar', sinceLabel: 'Seit', number: 'Nummer', updated: 'Zuletzt geändert',
     noticeTo: { 'month-end': 'zum Monatsende', 'quarter-end': 'zum Quartalsende', 'year-end': 'zum Jahresende' },
     addContact: (missing) => `${missing} eintragen`, contactWords: { phone: 'Telefon', email: 'E-Mail', address: 'Adresse' },
     oldLabels: { Since: 'Seit', 'Contract ID': 'Vertrags-ID', 'Full name': 'Voller Name', 'End date': 'Enddatum', Cost: 'Kosten', Tags: 'Schlagwörter', 'Belongs with': 'Gehört zu', Document: 'Dokument', 'Paperless tag': 'Paperless-Tag', 'Paperless documents': 'Paperless-Dokumente', email: 'E-Mail', phone: 'Telefon', website: 'Website', address: 'Adresse', contactPerson: 'Kontakt' },

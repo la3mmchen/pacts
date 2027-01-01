@@ -22,6 +22,7 @@ export function DocumentLink({ doc }: { doc: Doc }) {
 
 /** The documents on a contract's page, and below them what Paperless has that could belong here. */
 export function Documents({ contract }: { contract: Contract }) {
+  const { refresh } = useHousehold();
   const path = `/contracts/${contract.id}/documents`;
   const running = contract.status === 'active';
   const [docs, setDocs] = useState<Doc[] | null>(null);
@@ -39,6 +40,7 @@ export function Documents({ contract }: { contract: Contract }) {
     try {
       setProblem('');
       await api('PUT', `${path}/${doc.id}${belongs ? '' : '/rejected'}`);
+      if (belongs) refresh(); // the contract shows when it was last updated
       setFound((all) => all.filter((d) => d.id !== doc.id));
       if (belongs) setDocs((all) => [...(all ?? []), doc].sort((a, b) => (b.created ?? '').localeCompare(a.created ?? '')));
     } catch (e) {

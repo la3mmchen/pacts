@@ -899,6 +899,36 @@ test('found documents, links to related contracts and the switch', async () => {
   await page.until(() => page.d.defaultView.location.search === '', 'Expected all contracts again');
 });
 
+test('each contract shows when it was last updated', async () => {
+  const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Gas heating'").get() as { id: number };
+  const page = open(`/contracts/${id}`);
+  const today = `Last updated${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  const longAgo = async () => {
+    db.prepare("UPDATE contracts SET updated_at = '2026-05-03 10:00:00' WHERE id = ?").run(id);
+    page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange'));
+    await page.see('Last updated3 May 2026');
+  };
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see('Last updated');
+  await longAgo();
+  for (let i = 0; i < 2; i++) await page.click('Come back to this soon');
+  await page.see(today);
+  // Documents are linked without loading everything again, but the date has to follow
+  await longAgo();
+  await page.click('Add or remove documents');
+  await page.until(() => page.d.querySelector('button[aria-label="Remove Gas contract"]'), 'Expected the linked document');
+  page.d.querySelector('button[aria-label="Remove Gas contract"]').click();
+  await page.until(() => page.d.querySelector('button[aria-label="Add Gas contract"]'), 'Expected it to be removed');
+  await page.click('Back');
+  await page.see(today);
+  await longAgo();
+  await page.until(() => page.d.querySelector('button[aria-label="Add Gas contract"]'), 'Expected the document to be offered');
+  page.d.querySelector('button[aria-label="Add Gas contract"]').click();
+  await page.see(today);
+});
+
 test('a wrong date only stops the page that asks for it', async () => {
   const page = open('/add');
   await page.type('Username', 'lena');

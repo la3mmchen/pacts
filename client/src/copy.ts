@@ -12,6 +12,8 @@ export const longDate = (value: string) => format(value, { day: 'numeric', month
 /** "14 March", with the year only when it is not this one. */
 export const shortDate = (value: string, today: string) =>
   format(value, { day: 'numeric', month: 'long', ...(year(value) === year(today) ? {} : { year: 'numeric' }) });
+/** "14 March 2027" for a moment, in the time of this device. */
+export const dateOf = (at: string) => new Date(at).toLocaleDateString(t.locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
 export const euro = (value: number) => value.toLocaleString(t.locale, { style: 'currency', currency: 'EUR' });
 export const wholeEuro = (value: number) => Math.round(value).toLocaleString(t.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });

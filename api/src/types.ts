@@ -127,6 +127,7 @@ export interface Contract extends ContractInput {
   prices: Price[]; // newest first
   statements: Statement[]; // oldest first
   guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
+  updatedAt: string; // the last change of any sort
 }
 
 export interface Decision {

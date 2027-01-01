@@ -88,6 +88,7 @@ export interface Contract extends ContractInput {
   statements: Statement[]; // oldest first
   revisit: boolean; // someone wants to come back to it soon
   guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
+  updatedAt: string; // the last change of any sort
   progress: { left: number; paid: number; share: number } | null; // of a loan
   growth: { worth: number; on: string; paidIn: number | null; since: string; rate: number | null; lately: number | null } | null; // of savings
   energy: { need: number; short: number } | null; // a month, and missing (or too much) after a year

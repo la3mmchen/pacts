@@ -31,7 +31,7 @@ test('a database from the first version keeps its data when it is upgraded', (t)
   const db = openDb(dir);
   t.after(() => db.close());
   const store = createStore(db);
-  assert.deepEqual(store.contracts(), [{
+  assert.deepEqual(store.contracts().map(({ updatedAt: _u, ...c }) => c), [{
     id: 7, kind: 'loan', name: 'Mortgage', company: 'Kontor Bank', reference: 'KB-1', category: 'Home', amount: 1180.5, frequency: 'monthly', direction: 'expense',
     notes: 'Ask Tom', remind: false, terms: { noticeTo: 'any-time' }, loan: { principal: 300000, rate: 1.9, start: '2017-11-01' }, saving: null, contact: {}, since: null, keep: false, revisit: false,
     status: 'active', endsOn: null, memberIds: [1, 2], prices: [], statements: [], insurance: null, home: null, guessed: false,
@@ -87,7 +87,7 @@ test('an upgrade starts the list of changes with what is known', (t) => {
     INSERT INTO users VALUES (1, 1, 'lena', 'salt:hash');
   `);
   for (const [id, kind, name] of [[1, 'subscription', 'Gym'], [2, 'loan', 'House'], [3, 'subscription', 'Phone']] as const)
-    old.prepare("INSERT INTO contracts (id, kind, name, company, reference, category, amount, frequency, direction, notes, terms, created_at) VALUES (?, ?, ?, '', '', 'Other', 1, 'monthly', 'expense', '', '{}', '2026-05-01 10:00:00')").run(id, kind, name);
+    old.prepare("INSERT INTO contracts (id, kind, name, company, reference, category, amount, frequency, direction, notes, terms, created_at, updated_at) VALUES (?, ?, ?, '', '', 'Other', 1, 'monthly', 'expense', '', '{}', '2026-05-01 10:00:00', '2026-07-02 12:00:00')").run(id, kind, name);
   old.exec(`
     INSERT INTO decisions (id, contract_id, user_id, choice, created_at) VALUES
       (1, 1, 1, 'keep', '2026-06-01 10:00:00'), (2, 1, 1, 'cancel', '2026-07-01 10:00:00'), (3, 1, 1, 'sent', '2026-07-02 10:00:00'),
@@ -101,6 +101,8 @@ test('an upgrade starts the list of changes with what is known', (t) => {
   const lines = () => store.changes().map((c) => [c.at.slice(0, 10), c.by, c.action, ...c.parts, c.name].join(' '));
   // No "got it" for a loan, nothing an import only repeated, and no price from before it was added
   assert.deepEqual(lines(), ['2026-08-01  changed price Phone', '2026-07-02 Lena cancelled Gym', '2026-06-01 Lena kept Gym', '2026-05-01  added Phone', '2026-05-01  added House', '2026-05-01  added Gym']);
+  // The last update of each: saving the form, a decision and a new price
+  assert.deepEqual(store.contracts().map((c) => c.updatedAt), ['2026-07-02T12:00:00Z', '2026-07-03T10:00:00Z', '2026-08-01T12:00:00Z']);
   store.undo(1);
   assert.ok(!lines().some((line) => line.includes('cancelled'))); // also for what happened before the upgrade
 });

@@ -60,6 +60,7 @@ export async function seed(db: Db, today = realToday()) {
   db.exec("DELETE FROM changes WHERE action <> 'added'; UPDATE changes SET at = datetime('now', '-40 days')");
   for (const [who, contract, part, ago] of [[2, life, 'details', '-9 days'], [1, pension, 'statements', '-3 days'], [1, streaming, 'price', '-50 minutes']] as const)
     db.prepare("INSERT INTO changes (contract_id, user_id, action, parts, at) VALUES (?, (SELECT id FROM users WHERE member_id = ?), 'changed', ?, datetime('now', ?))").run(contract, who, JSON.stringify([part]), ago);
+  db.exec('UPDATE contracts SET updated_at = (SELECT MAX(at) FROM changes WHERE contract_id = contracts.id)');
 }
 
 export function clear(db: Db) {

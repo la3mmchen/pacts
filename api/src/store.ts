@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type Action, type ChangeRow, type Part, partsOf } from './changes.ts';
 import { addMonths } from './dates.ts';
 import { type Db, transaction } from './db.ts';
@@ -29,12 +30,14 @@ type Row = Record<string, any>;
 const SELECT = `SELECT c.*, (SELECT json_group_array(member_id) FROM (SELECT member_id FROM contract_members WHERE contract_id = c.id ORDER BY member_id)) AS member_ids,
   (SELECT json_group_array(json_object('id', id, 'amount', amount, 'frequency', frequency, 'until', until)) FROM (SELECT * FROM prices WHERE contract_id = c.id ORDER BY until DESC, id DESC)) AS prices,
   (SELECT json_group_array(json_object('id', id, 'date', date, 'value', value, 'paidIn', paid_in)) FROM (SELECT * FROM statements WHERE contract_id = c.id ORDER BY date)) AS statements FROM contracts c`;
+/** SQLite keeps moments in UTC, but does not say so. */
+const iso = (at: string) => `${at.replace(' ', 'T')}Z`;
 const toContract = (row: Row): Contract => ({
   id: row.id, kind: row.kind, name: row.name, company: row.company, reference: row.reference, category: row.category,
   amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
   loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving), insurance: row.insurance && JSON.parse(row.insurance), home: row.home && JSON.parse(row.home),
   contact: JSON.parse(row.contact), since: row.since, keep: Boolean(row.keep), revisit: Boolean(row.revisit),
-  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids), prices: JSON.parse(row.prices), statements: JSON.parse(row.statements), guessed: Boolean(row.kind_guessed),
+  status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids), prices: JSON.parse(row.prices), statements: JSON.parse(row.statements), guessed: Boolean(row.kind_guessed), updatedAt: iso(row.updated_at),
 });
 const toDecision = (row: Row): Decision => ({
   contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
@@ -44,8 +47,12 @@ const toDecision = (row: Row): Decision => ({
 type Who = number | null;
 
 export function createStore(db: Db) {
-  const log = (contractId: number, userId: Who, action: Action, parts: Part[] = [], decisionId: number | null = null) =>
-    void db.prepare('INSERT INTO changes (contract_id, user_id, action, parts, decision_id) VALUES (?, ?, ?, ?, ?)').run(contractId, userId, action, JSON.stringify(parts), decisionId);
+  /** A contract shows when it was last updated, so every change to one has to end up here. */
+  const touch = (contractId: number) => void db.prepare('UPDATE contracts SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(contractId);
+  const log = (contractId: number, userId: Who, action: Action, parts: Part[] = [], decisionId: number | null = null) => {
+    db.prepare('INSERT INTO changes (contract_id, user_id, action, parts, decision_id) VALUES (?, ?, ?, ?, ?)').run(contractId, userId, action, JSON.stringify(parts), decisionId);
+    touch(contractId);
+  };
   /** Runs one statement and remembers it, unless it changed nothing. */
   const logged = (contractId: number, userId: Who, part: Part, sql: string, ...params: (string | number | null)[]) =>
     transaction(db, () => {
@@ -102,9 +109,10 @@ export function createStore(db: Db) {
         if (kept) log(id, userId, 'kept');
         if (parts.length) log(id, userId, 'changed', parts);
         keepPrice(id, input, today);
-        db.prepare(`UPDATE contracts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(...values(input), id);
+        db.prepare(`UPDATE contracts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...values(input), id);
         setMembers(id, input.memberIds);
         for (const priceId of removedPrices) store.deletePrice(id, priceId, userId);
+        if (!isDeepStrictEqual(store.contract(id), old)) touch(id); // also for what is no news, but not if it was saved as it was
       }),
     deletePrice: (contractId: number, priceId: number, userId: Who = null) => logged(contractId, userId, 'price', 'DELETE FROM prices WHERE contract_id = ? AND id = ?', contractId, priceId),
     /** One per day: entering the same day again corrects it. */
@@ -125,7 +133,7 @@ export function createStore(db: Db) {
         SELECT h.id, h.contract_id, COALESCE(c.name, h.name, '') AS name, h.user_id, m.name AS who, h.action, h.parts, h.at
         FROM changes h LEFT JOIN contracts c ON c.id = h.contract_id LEFT JOIN users u ON u.id = h.user_id LEFT JOIN members m ON m.id = u.member_id ORDER BY h.at DESC, h.id DESC
       `).all() as Row[]).map((row) => ({
-        id: row.id, contractId: row.contract_id, name: row.name, userId: row.user_id, by: row.who, action: row.action, parts: JSON.parse(row.parts), at: `${row.at.replace(' ', 'T')}Z`,
+        id: row.id, contractId: row.contract_id, name: row.name, userId: row.user_id, by: row.who, action: row.action, parts: JSON.parse(row.parts), at: iso(row.at),
       })),
 
     documentIds: (contractId: number): number[] =>
@@ -150,6 +158,7 @@ export function createStore(db: Db) {
         // An import only repeats what happened long ago. For a loan, "keep" just means that someone has read the message.
         const news = d.userId === null ? null : d.choice === 'sent' ? 'cancelled' : d.choice === 'keep' && runs(store.contract(d.contractId)) ? 'kept' : null;
         if (news) log(d.contractId, d.userId, news, [], Number(lastInsertRowid));
+        else touch(d.contractId);
         if (d.choice === 'sent') db.prepare("UPDATE contracts SET status = 'cancelled', ends_on = ? WHERE id = ?").run(d.endsOn, d.contractId);
       }),
     undo: (contractId: number) =>
@@ -159,6 +168,7 @@ export function createStore(db: Db) {
         db.prepare('DELETE FROM changes WHERE decision_id = ?').run(last.id);
         db.prepare('DELETE FROM decisions WHERE id = ?').run(last.id);
         if (last.choice === 'sent') db.prepare("UPDATE contracts SET status = 'active', ends_on = NULL WHERE id = ?").run(contractId);
+        touch(contractId);
       }),
 
     members: (): Member[] =>
@@ -188,7 +198,10 @@ export function createStore(db: Db) {
     },
     deleteMember(id: number) {
       if (store.member(id).access === 'login') throw new HttpError(409, 'People with a login cannot be removed');
-      db.prepare('DELETE FROM members WHERE id = ?').run(id);
+      transaction(db, () => {
+        for (const c of store.contracts()) if (c.memberIds.includes(id)) touch(c.id); // no longer for them
+        db.prepare('DELETE FROM members WHERE id = ?').run(id);
+      });
     },
   };
   return store;

@@ -132,6 +132,46 @@ test('statements, documents and loans', async () => {
   assert.deepEqual(await lena.lately(1), ['I changed documents statements: Car loan']);
 });
 
+test('every change sets when a contract was last updated', async () => {
+  const lena = await person('lena');
+  const store = createStore(db);
+  const boat = await lena.call('POST', '/members', { name: 'Boat', kind: 'thing' });
+  const { id } = await lena.call('POST', '/contracts', { kind: 'saving', name: 'Savings', amount: 5, memberIds: [boat.id] });
+  const path = `/contracts/${id}`;
+  const edit = (body: object) => () => lena.call('PATCH', path, body);
+  const decide = (choice: string) => () => lena.call('POST', `${path}/decisions`, { choice });
+  const sets = async (run: () => unknown) => {
+    db.prepare("UPDATE contracts SET updated_at = '2020-01-01 10:00:00' WHERE id = ?").run(id);
+    await run();
+    const { updatedAt } = (await lena.call('GET', '/state')).contracts.find((c: any) => c.id === id);
+    assert.ok(updatedAt === '2020-01-01T10:00:00Z' || Math.abs(Date.now() - Date.parse(updatedAt)) < 60_000, updatedAt); // the right time zone
+    return updatedAt !== '2020-01-01T10:00:00Z';
+  };
+  const changes: [string, () => unknown][] = [
+    ['an edit', edit({ amount: 6, notes: 'x' })],
+    ['asking first', edit({ remind: true })],
+    ['keeping it', edit({ keep: true, remind: false })],
+    ['coming back to it', edit({ revisit: true })],
+    ['a statement', () => lena.call('POST', `${path}/statements`, { date: '2027-03-01', value: 100 })],
+    ['removing it', () => lena.call('DELETE', `${path}/statements/${store.contract(id).statements[0].id}`)],
+    ['a document', () => store.linkDocument(id, 7, 1)],
+    ['removing that', () => store.unlinkDocument(id, 7, 1)],
+    ['asking later', decide('later')],
+    ['starting to cancel', decide('cancel')],
+    ['cancelling', decide('sent')],
+    ['undoing it', () => lena.call('DELETE', `${path}/decisions/latest`)],
+    ['removing what it is for', () => lena.call('DELETE', `/members/${boat.id}`)],
+  ];
+  for (const [what, run] of changes) assert.equal(await sets(run), true, what);
+  const same: [string, () => unknown][] = [
+    ['saving it as it was', edit({ amount: 6, notes: 'x' })],
+    ['a document that was never there', () => store.unlinkDocument(id, 99, 1)],
+    ['a document that does not belong to it', () => store.rejectDocument(id, 8)],
+    ['a guessed type that is right', () => store.confirmKind(null)],
+  ];
+  for (const [what, run] of same) assert.equal(await sets(run), false, what);
+});
+
 test('a reset leaves no names behind', () => {
   clear(db);
   assert.equal(createStore(db).changes().length, 0);
