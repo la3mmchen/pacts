@@ -128,6 +128,7 @@ test('signing in and out', async () => {
   await page.type('Password', DEMO_PASSWORD);
   await page.click('Sign in');
   await page.see('Mobile plan. Keep it?');
+  assert.equal(Boolean(page.d.querySelector('main blockquote')), false); // a question comes first
   await page.menu('Sign out');
   await page.see('quiet until one needs you');
 });
@@ -225,6 +226,7 @@ test('answering questions, with undo and a letter', async () => {
 
 test('getting tired of a contract that just runs', async () => {
   const page = await signedIn('Nothing to do.');
+  assert.equal(page.d.querySelector('main > blockquote')?.textContent, 'that was a problem for future-me. now I am future me.');
   await page.click('Tired of something?');
   await page.see('The top five cost €345 of these €448 a month.');
   await page.click('Streaming');
@@ -686,7 +688,6 @@ test('marking contracts to come back to', async () => {
   await page.click('Sign in');
   const marked = () => (db.prepare('SELECT name FROM contracts WHERE revisit = 1 ORDER BY name').all() as any[]).map((c) => c.name).join();
   const reminder = () => page.d.querySelector('main a.revisit');
-  const quote = () => page.d.querySelector('main blockquote[lang=en]')?.textContent;
   const mark = async (name: string, expected: string) => {
     page.nav('Contracts');
     await page.click(name);
@@ -698,7 +699,7 @@ test('marking contracts to come back to', async () => {
   await page.see('What’s ahead');
   const button = () => page.d.querySelector('.top .marked > button');
   const rows = () => [...page.d.querySelectorAll('.marked .pop-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
-  assert.deepEqual([Boolean(reminder()), Boolean(button()), quote()], [false, false, undefined]); // nothing in the bar without a reason
+  assert.deepEqual([Boolean(reminder()), Boolean(button())], [false, false]); // nothing in the bar without a reason
 
   await mark('Streaming', 'Streaming');
   await page.until(() => page.d.querySelector('main .switch[aria-checked=true]'), 'Expected the switch to be on');
@@ -708,7 +709,6 @@ test('marking contracts to come back to', async () => {
   assert.equal(marked(), 'Streaming');
   page.nav('Now');
   await page.until(() => reminder()?.textContent === 'Come back to Streaming', 'Expected the name on the start page');
-  assert.equal(quote(), 'that was a problem for future-me. now I am future me.');
   reminder().click();
   await page.click('Come back to this soon');
   await page.until(() => marked() === '', 'Expected the mark to be gone');

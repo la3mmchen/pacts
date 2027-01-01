@@ -95,7 +95,6 @@ a.pop-row:is(:hover, :focus-visible), a.pop-row:is(:hover, :focus-visible) :is(s
 .answers { margin-top: auto; padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
 .answers .solid { flex: 1 1 140px; }
 .undo { font-weight: 500; }
-.future { padding: 12px 0; }
 blockquote { margin: 0; max-width: 20em; font-size: clamp(26px, 3.2vw, 40px); font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance; }
 .problem { font-weight: 600; }
 .problem::before { content: '! '; color: var(--blue); }
@@ -292,6 +291,12 @@ details[open] > summary::after { content: '–'; }
   .stop.quiet::before { content: ''; position: absolute; top: 106px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #b4bac4; }
   .stop.quiet .stop-text { top: 122px; width: auto; }
   .stop.quiet b { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+}
+/* The quote sits beside the rest, so the timeline stays in view. Below that width, it comes last. */
+@media (min-width: 1200px) {
+  .now:has(> blockquote) { display: grid; grid-template: repeat(4, auto) 1fr auto / minmax(0, 1fr) 380px; column-gap: 64px; align-items: start; justify-items: start; }
+  .now > blockquote { grid-area: 2 / 2 / span 4; }
+  .now:has(> blockquote) > .line { grid-area: 6 / 1 / auto / -1; width: 100%; }
 }
 @keyframes zoom { from { transform: translateX(var(--from)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
