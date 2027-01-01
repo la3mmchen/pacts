@@ -23,7 +23,7 @@ export function Lately() {
           <ul>{list.map((change) => <li key={change.id}><Row change={change} /></li>)}</ul>
         </section>
       ))}
-      {changes.length > ROOM && <Link className="lately-more" to="/changes">{t.changes.more}</Link>}
+      {changes.length > ROOM && <Link className="pop-more" to="/changes">{t.changes.more}</Link>}
     </Popover>
   );
 }
@@ -33,5 +33,5 @@ function Row({ change }: { change: Change }) {
   const [first, ...others] = change.contracts;
   const line = <><b>{others.length ? t.changes.contracts(change.contracts.length) : first.name}</b><span>{shortChange(change)}</span><small>{ago(change.at)}</small></>;
   const to = others.length ? '/changes' : first.id && `/contracts/${first.id}`;
-  return to ? <Link className="lately-row" to={to}>{line}</Link> : <div className="lately-row">{line}</div>;
+  return to ? <Link className="pop-row" to={to}>{line}</Link> : <div className="pop-row">{line}</div>;
 }

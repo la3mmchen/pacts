@@ -75,7 +75,7 @@ export function Now() {
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
       {!year && contracts.length > 0 && (
         <div className="choices-row">
-          {marked.length > 0 && <Link className="link revisit" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link>}
+          {marked.length > 0 && <Link className="link revisit narrow-only" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link>}
           {contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
           <Link className={`link quiet${soon ? ' wide-only' : ''}`} to="/ahead">{t.nav.ahead}</Link>
         </div>

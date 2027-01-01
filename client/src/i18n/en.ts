@@ -47,7 +47,7 @@ export const en = {
     next: (what: string, when: string) => `Next up: ${what}, in ${when}.`,
     justRuns: 'Everything just runs.',
     contracts: (n: number) => count(n, 'contract').toLowerCase(), have: (contracts: string, out: string, income: string) => (!income ? `You have ${contracts}${out && `, for ${out} a month`}.` : `You have ${contracts}. ${out && `${out} a month goes out, `}${income}${out ? '' : ' a month'} comes in.`),
-    soon: 'After that', revisit: (what: string) => `Come back to ${what}`,
+    soon: 'After that', marked: 'Come back soon', revisit: (what: string) => `Come back to ${what}`,
     undo: 'Undo',
   },
   ahead: { nothing: 'Nothing. Everything just runs.', open: (n: number) => `${count(n, 'question')} open`, choose: 'Choose what asks you first' },

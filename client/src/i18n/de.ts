@@ -47,7 +47,7 @@ export const de: Messages = {
     next: (what, when) => `Als Nächstes: ${what}, im ${when}.`,
     justRuns: 'Alles läuft einfach.',
     contracts: (n) => (n === 1 ? 'einen Vertrag' : lower(count(n, '', 'Verträge'))), have: (contracts, out, income) => (!income ? `Du hast ${contracts}${out && ` für ${out} im Monat`}.` : `Du hast ${contracts}. Im Monat ${out ? `gehen ${out} raus und ${income} kommen rein` : `kommen ${income} rein`}.`),
-    soon: 'Danach', revisit: (what) => `Nochmal anschauen: ${what}`,
+    soon: 'Danach', marked: 'Bald nochmal anschauen', revisit: (what) => `Nochmal anschauen: ${what}`,
     undo: 'Rückgängig',
   },
   ahead: { nothing: 'Nichts. Alles läuft einfach.', open: (n) => count(n, 'Frage', 'Fragen').replace(/^Ein /, 'Eine ') + ' offen', choose: 'Auswählen, wo Pacts vorher fragt' },

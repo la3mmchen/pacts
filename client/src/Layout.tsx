@@ -5,6 +5,7 @@ import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
 import { LanguageButton } from './LanguageButton.tsx';
 import { Lately } from './Lately.tsx';
+import { Marked } from './Marked.tsx';
 import { usePlace } from './place.ts';
 import { SearchBox } from './SearchBox.tsx';
 
@@ -30,6 +31,7 @@ export function Layout() {
         <nav className="top-links wide-only" aria-label={t.nav.main}>{links}</nav>
         <SearchBox />
         {add('wide-only')}
+        <Marked />
         <Lately />
         <button className="link ink account wide-only" aria-haspopup="dialog" onClick={open}><span>{me.name}</span></button>
         <button className="link ink narrow-only" aria-haspopup="dialog" onClick={open}>{t.nav.menu}</button>

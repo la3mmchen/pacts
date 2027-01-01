@@ -2,7 +2,7 @@ import { type MouseEvent, type ReactNode, useEffect, useLayoutEffect, useRef, us
 import { useLocation } from 'react-router';
 
 interface Props {
-  name: string; // class and id. What opens is called `${name}-list`
+  name: string; // class and id
   label: string;
   face: ReactNode;
   onOpen?: () => void;
@@ -39,9 +39,9 @@ export function Popover({ name, label, face, onOpen, children }: Props) {
   };
   const picked = (e: MouseEvent) => { if ((e.target as Element).closest('a, button')) close(); };
   return (
-    <div className={name} ref={box}>
+    <div className={`pop ${name}`} ref={box}>
       <button type="button" className="link ink" ref={button} aria-label={label} title={label} aria-expanded={open} aria-controls={name} onClick={toggle}>{face}</button>
-      {open && <div id={name} className={`${name}-list`} onClick={picked}>{children}</div>}
+      {open && <div id={name} className="pop-list" onClick={picked}>{children}</div>}
     </div>
   );
 }

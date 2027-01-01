@@ -149,7 +149,7 @@ test('few things in the bar, the rest behind the name', async () => {
   }
 
   const button = page.d.querySelector('.lately > button');
-  const list = () => page.d.querySelector('.lately-list');
+  const list = () => page.d.querySelector('.lately .pop-list');
   const shows = (open: boolean) => page.until(() => Boolean(list()) === open && button.getAttribute('aria-expanded') === String(open), `Expected the list to be ${open ? 'open' : 'closed'}`);
   button.click();
   await shows(true);
@@ -376,8 +376,8 @@ test('the eye in the bar shows what happened lately', async () => {
   const page = await signedIn('Nothing to do.');
   db.prepare("INSERT INTO changes (contract_id, user_id, action, parts, at) VALUES (?, 2, 'changed', '[\"price\"]', datetime('now', '-1 minutes'))").run(id); // meanwhile, by someone else
   const eye = page.d.querySelector('.lately > button');
-  const list = () => page.d.querySelector('.lately-list');
-  const rows = () => [...page.d.querySelectorAll('.lately-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
+  const list = () => page.d.querySelector('.lately .pop-list');
+  const rows = () => [...page.d.querySelectorAll('.lately .pop-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
   assert.equal(eye.getAttribute('aria-label'), 'Lately');
   const w = page.d.defaultView;
   const online = w.fetch;
@@ -398,7 +398,7 @@ test('the eye in the bar shows what happened lately', async () => {
   await page.until(() => !list(), 'Expected the list to close');
   eye.click();
   await page.until(list, 'Expected the list');
-  await page.click('More changes', '.lately-list');
+  await page.click('More changes', '.lately .pop-list');
   await page.see('18 contracts added');
   await page.click('18 contracts added');
   await page.click('Transit pass');
@@ -694,7 +694,9 @@ test('marking contracts to come back to', async () => {
   await page.see('Grouped by');
   page.nav('Now');
   await page.see('What’s ahead');
-  assert.equal(Boolean(reminder()), false);
+  const button = () => page.d.querySelector('.top .marked > button');
+  const rows = () => [...page.d.querySelectorAll('.marked .pop-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
+  assert.deepEqual([Boolean(reminder()), Boolean(button())], [false, false]); // nothing in the bar without a reason
 
   await mark('Streaming', 'Streaming');
   await page.until(() => page.d.querySelector('main .switch[aria-checked=true]'), 'Expected the switch to be on');
@@ -712,12 +714,34 @@ test('marking contracts to come back to', async () => {
   await mark('Streaming', 'Mortgage,Streaming');
   page.nav('Now');
   await page.until(() => reminder()?.textContent === 'Come back to two contracts', 'Expected both on the start page');
+  // On wide screens it is beside the eye, and opens in the same way
+  assert.deepEqual([button().getAttribute('aria-label'), button().parentElement.nextElementSibling.classList.contains('lately')], ['Come back soon', true]);
+  button().click();
+  await page.until(() => rows().length === 2, 'Expected both contracts');
+  const id = (name: string) => (db.prepare('SELECT id FROM contracts WHERE name = ?').get(name) as any).id;
+  assert.deepEqual(rows().sort(), [['Mortgage | Kontor Bank | €1,180.00 a month', `/contracts/${id('Mortgage')}`], ['Streaming | Filmhaus | €15.00 a month', `/contracts/${id('Streaming')}`]]);
+  assert.equal(Boolean(page.d.querySelector('.marked .pop-more')), false);
+  const quote = (where: string) => page.d.querySelector(`${where} p[lang=en] q`)?.textContent;
+  assert.equal(quote('.marked'), 'that was a problem for future-me. now I am future me.');
+  page.d.querySelector(`.marked a[href="/contracts/${id('Mortgage')}"]`).click();
+  await page.see('Paid off in 2045.');
+  await page.until(() => !rows().length, 'Expected the list to close');
+  page.nav('Now');
+  await page.until(reminder, 'Expected the start page');
   reminder().click();
   await page.see('Only the ones to come back to');
+  assert.equal(quote('main'), 'that was a problem for future-me. now I am future me.');
   const names = () => [...page.d.querySelectorAll('.group li')].map((li: any) => li.querySelector('span').textContent);
   assert.deepEqual(names(), ['MortgageHome · come back soon', 'StreamingLeisure · come back soon']);
   await page.click('Only the ones to come back to');
   await page.until(() => names().length > 2, 'Expected all contracts');
+  assert.equal(quote('main'), undefined); // only where it makes sense
+  db.exec('UPDATE contracts SET revisit = 1 WHERE id IN (SELECT id FROM contracts LIMIT 7)');
+  page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange'));
+  button().click();
+  await page.until(() => rows().length === 6, 'Expected only some of them');
+  await page.click('Come back to', '.marked');
+  await page.see('Only the ones to come back to');
   db.exec('UPDATE contracts SET revisit = 0');
 });
 
