@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
+import { companyKey } from '../companies.ts';
 import { cost, costSoFar, dateOf, detailsOf, euro, eventMessage, fixedEnd, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
@@ -157,6 +158,7 @@ function Details({ contract: c, today }: { contract: Contract; today: string }) 
     [w.basePrice, c.home?.basePrice && t.a(euro(c.home.basePrice))],
     [w.deposit, c.home?.deposit && euro(c.home.deposit)],
     [w.sinceLabel, !c.loan && c.since && monthYear(c.since)],
+    [t.fields.company, c.company && <Link to={`/contracts?company=${encodeURIComponent(companyKey(c.company))}`}>{c.company}</Link>],
     [w.number, c.reference && <>{c.reference} <CopyButton key={c.reference} text={c.reference} label={w.copy} /></>],
     [t.fields.kind, <Link to={`/contracts?kind=${c.kind}`}>{t.kinds[c.kind]}</Link>],
     [t.fields.category, c.category !== 'Other' && <Link to={`/contracts?category=${encodeURIComponent(c.category)}`}>{t.categories[c.category]}</Link>],

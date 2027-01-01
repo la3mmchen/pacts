@@ -904,6 +904,12 @@ test('found documents, links to related contracts and the switch', async () => {
   await page.see(`Only ${gas.company}`);
   assert.deepEqual(names(), expected('company', gas.company));
   await page.click('Gas heating');
+  const company = () => page.d.querySelector('.details a[href*="company="]');
+  await page.until(company, 'Expected a link to the company');
+  company().click();
+  await page.see(`Only ${gas.company}`);
+  assert.deepEqual(names(), expected('company', gas.company));
+  await page.click('Gas heating');
   const category = () => page.d.querySelector('.details a[href*="category="]');
   await page.until(category, 'Expected a link to the category');
   category().click();
