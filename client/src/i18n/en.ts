@@ -47,7 +47,7 @@ export const en = {
     next: (what: string, when: string) => `Next up: ${what}, in ${when}.`,
     justRuns: 'Everything just runs.',
     contracts: (n: number) => count(n, 'contract').toLowerCase(), have: (contracts: string, out: string, income: string) => (!income ? `You have ${contracts}${out && `, for ${out} a month`}.` : `You have ${contracts}. ${out && `${out} a month goes out, `}${income}${out ? '' : ' a month'} comes in.`),
-    soon: 'After that',
+    soon: 'After that', revisit: (what: string) => `Come back to ${what}`,
     undo: 'Undo',
   },
   ahead: { nothing: 'Nothing. Everything just runs.', open: (n: number) => `${count(n, 'question')} open`, choose: 'Choose what asks you first' },
@@ -126,7 +126,7 @@ export const en = {
     actualRate: (rate: string, since: string) => `That’s ${rate} interest a year since ${since}.`,
     lately: (rate: string) => `Since the statement before: ${rate} a year.`,
     meter: 'Meter number', usage: 'Usage a year', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit',
-    copy: 'Copy', edit: 'Edit', editAll: 'Edit all', askMe: 'Ask me before it renews', notSure: 'Not sure I’m keeping this', undoCancel: 'Undo cancellation', cancel: 'Cancel this contract',
+    copy: 'Copy', edit: 'Edit', editAll: 'Edit all', askMe: 'Ask me before it renews', revisit: 'Come back to this soon', notSure: 'Not sure I’m keeping this', undoCancel: 'Undo cancellation', cancel: 'Cancel this contract',
     notes: 'Notes', writeNote: 'Write a note',
     details: 'Details', termEnds: 'Term ends', notice: 'Notice', noNotice: 'None', renews: 'Then renews for', after: 'After that', anyTime: 'Cancel any time', sinceLabel: 'Since', number: 'Number',
     noticeTo: { 'month-end': 'to the end of a month', 'quarter-end': 'to the end of a quarter', 'year-end': 'to the end of the year' } as Record<string, string>,
@@ -144,7 +144,7 @@ export const en = {
     noneFit: 'Nothing in Paperless seems to belong here. The search above also looks inside the documents.',
   },
 
-  all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', income: 'Income', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
+  all: { marked: 'the ones to come back to', revisit: 'come back soon', only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', income: 'Income', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
   changes: {
     title: 'Lately', earlier: 'Earlier', more: 'More changes', none: 'Nothing has changed yet.', justNow: 'just now', you: 'You', contracts: (n: number) => `${n} contracts`,
     parts: {

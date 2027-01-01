@@ -257,14 +257,14 @@ test('what someone is keeping is not up for cancelling', async () => {
 
   await page.click('Gas heating');
   await page.see('You’re keeping this. It just runs.');
-  assert.equal(page.d.querySelector('[role="switch"]'), null);
+  assert.equal(page.d.querySelectorAll('.panel [role="switch"]').length, 0);
   page.nav('Now');
   await page.click('What’s ahead');
   await page.click('Choose what asks you first');
   await page.see('You’re keeping two more contracts');
   await page.click('Gas heating');
   await page.click('Not sure I’m keeping this');
-  await page.until(() => page.d.querySelector('[role="switch"]'), 'Expected the switch again');
+  await page.until(() => page.d.querySelector('.panel [role="switch"]'), 'Expected the switch again');
   db.prepare("UPDATE contracts SET keep = 0").run();
   db.prepare("UPDATE contracts SET amount = 4.9 WHERE name = 'Joint account'").run();
 });
@@ -676,6 +676,49 @@ test('every contract a page names can be opened from there', async () => {
     assert.deepEqual(lost.map((c) => c.name), [], path);
   }
   db.exec('UPDATE contracts SET kind_guessed = (SELECT kind_guessed FROM sure WHERE sure.id = contracts.id); DROP TABLE sure');
+});
+
+test('marking contracts to come back to', async () => {
+  const page = open('/contracts');
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  const marked = () => (db.prepare('SELECT name FROM contracts WHERE revisit = 1 ORDER BY name').all() as any[]).map((c) => c.name).join();
+  const reminder = () => page.d.querySelector('main a.revisit');
+  const mark = async (name: string, expected: string) => {
+    page.nav('Contracts');
+    await page.click(name);
+    await page.click('Come back to this soon');
+    await page.until(() => marked() === expected, `Expected ${expected} instead of ${marked()}`);
+  };
+  await page.see('Grouped by');
+  page.nav('Now');
+  await page.see('What’s ahead');
+  assert.equal(Boolean(reminder()), false);
+
+  await mark('Streaming', 'Streaming');
+  await page.until(() => page.d.querySelector('main .switch[aria-checked=true]'), 'Expected the switch to be on');
+  await page.click('Edit all');
+  await page.click('Save'); // the form knows nothing about it
+  await page.see('Come back to this soon');
+  assert.equal(marked(), 'Streaming');
+  page.nav('Now');
+  await page.until(() => reminder()?.textContent === 'Come back to Streaming', 'Expected the name on the start page');
+  reminder().click();
+  await page.click('Come back to this soon');
+  await page.until(() => marked() === '', 'Expected the mark to be gone');
+
+  await mark('Mortgage', 'Mortgage'); // also what is paid off
+  await mark('Streaming', 'Mortgage,Streaming');
+  page.nav('Now');
+  await page.until(() => reminder()?.textContent === 'Come back to two contracts', 'Expected both on the start page');
+  reminder().click();
+  await page.see('Only the ones to come back to');
+  const names = () => [...page.d.querySelectorAll('.group li')].map((li: any) => li.querySelector('span').textContent);
+  assert.deepEqual(names(), ['MortgageHome · come back soon', 'StreamingLeisure · come back soon']);
+  await page.click('Only the ones to come back to');
+  await page.until(() => names().length > 2, 'Expected all contracts');
+  db.exec('UPDATE contracts SET revisit = 0');
 });
 
 test('back leads to the same place in a list, with the same parts open', async () => {

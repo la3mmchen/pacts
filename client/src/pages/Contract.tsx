@@ -56,6 +56,7 @@ export function ContractPage() {
           {task ? <><TaskView key={task.type} task={task} contract={c} bare onDone={() => {}} /><About contract={c} /></> : <header><h1>{c.name}</h1><About contract={c} /></header>}
           <Cost contract={c} today={today} />
           {runs(c) || c.status === 'cancelled' ? <Status key={id} contract={c} today={today} asked={task?.type} /> : <Plan key={id} contract={c} today={today} asked={Boolean(task)} />}
+          <button className="switch" role="switch" aria-checked={c.revisit} onClick={() => change('PATCH', `/contracts/${id}`, { revisit: !c.revisit })}>{w.revisit}<i aria-hidden="true" /></button>
         </div>
         <Notes key={`notes${id}`} contract={stored} />
         <aside>

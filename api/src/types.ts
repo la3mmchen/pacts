@@ -82,6 +82,7 @@ export const contractSchema = z.object({
   contact: contactSchema,
   since: date.nullable(), // when it started
   remind: z.boolean(), // ask before it renews; otherwise it just runs
+  revisit: z.boolean(), // someone wants to come back to it soon
   keep: z.boolean(), // no plans to cancel, so Pacts neither asks about it nor offers to cancel it
   terms: termsSchema,
   loan: loanSchema.nullable(),
@@ -92,7 +93,7 @@ export const contractSchema = z.object({
 });
 const DEFAULTS = {
   company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '', contact: {}, since: null,
-  remind: false, keep: false, terms: {}, loan: null, saving: null, insurance: null, home: null, memberIds: [],
+  remind: false, revisit: false, keep: false, terms: {}, loan: null, saving: null, insurance: null, home: null, memberIds: [],
 };
 export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);
 /** Earlier prices that were typos. They go together with the other changes, or not at all. */

@@ -16,7 +16,7 @@ const contracts = [
   contract('Grüne Energie', { company: 'Stadtwerke München', category: 'Home', kind: 'home', monthly: 84, home: { meter: '1EMH0042' }, notes: 'The meter is in the cellar, behind the old shelf on the left side', deadline: { cancelBy: '2027-05-31', endsOn: '2027-06-30', anyTime: false, overdue: false } }),
   contract('Kasko', { company: 'Alba', category: 'Insurance', kind: 'insurance', monthly: 50, memberIds: [2], since: '2024-01-01' }),
   contract('Old gym', { company: 'Kletterhalle', category: 'Leisure', status: 'cancelled', endsOn: '2026-12-31', monthly: 45 }),
-  contract('Mystery', { amount: 0, monthly: 0 }),
+  contract('Mystery', { amount: 0, monthly: 0, revisit: true }),
   contract('Mortgage', { company: 'Alba Bank', category: 'Money', kind: 'loan', monthly: 1180, payoff: '2045-01-01', loan: { start: '2017-11-01' } }),
 ];
 const events = [{ contractId: 4, date: '2028-01-01', type: 'payment' }] as Event[];
@@ -77,6 +77,7 @@ test('amounts', () => {
   assert.deepEqual(names('unter 10'), ['Disney Plus']); // without a cost is not cheap, just unknown
   assert.deepEqual(names('alba over 100'), ['Mortgage']);
   assert.deepEqual(names('over 10 under 60'), ['Red M', 'Kasko']);
+  for (const query of ['come back', 'come back soon', 'vorgemerkt', 'Vorgemerkte', 'nochmal anschauen']) assert.deepEqual(names(query), ['Mystery'], query);
   assert.deepEqual(look('over 50').understood, ['More than €50 a month']);
   assert.deepEqual(look('over 600 a year').understood, ['More than €600 a year']);
   assert.deepEqual(names('over 1.000'), ['Mortgage']);

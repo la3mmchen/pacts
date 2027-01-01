@@ -53,6 +53,7 @@ export function Now() {
     return total ? wholeEuro(total) : '';
   };
   const count = t.now.contracts(active.length);
+  const marked = contracts.filter((c) => c.revisit);
   const soon = !year && !tasks.length && events.length > 1; // on narrow screens, which have no timeline
   let body;
   if (shown.length === 1) body = milestone(shown[0]);
@@ -74,6 +75,7 @@ export function Now() {
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
       {!year && contracts.length > 0 && (
         <div className="choices-row">
+          {marked.length > 0 && <Link className="link revisit" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link>}
           {contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
           <Link className={`link quiet${soon ? ' wide-only' : ''}`} to="/ahead">{t.nav.ahead}</Link>
         </div>

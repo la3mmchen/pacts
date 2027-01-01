@@ -86,6 +86,7 @@ export interface Contract extends ContractInput {
   leftAtFixedUntil: number | null;
   series: Series | null;
   statements: Statement[]; // oldest first
+  revisit: boolean; // someone wants to come back to it soon
   guessed: boolean; // Pacts chose the kind, and nobody has checked it yet
   progress: { left: number; paid: number; share: number } | null; // of a loan
   growth: { worth: number; on: string; paidIn: number | null; since: string; rate: number | null; lately: number | null } | null; // of savings

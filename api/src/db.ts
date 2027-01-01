@@ -131,6 +131,7 @@ export const MIGRATIONS = [
     ORDER BY at;`,
   // What brings in money becomes a kind of its own. The old app said which contracts do, so this is no guess.
   "UPDATE contracts SET kind = 'income', kind_guessed = 0 WHERE direction = 'income' AND kind NOT IN ('loan', 'saving')",
+  'ALTER TABLE contracts ADD COLUMN revisit INTEGER NOT NULL DEFAULT 0',
 ];
 
 export type Db = DatabaseSync;

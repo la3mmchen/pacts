@@ -47,7 +47,7 @@ export const de: Messages = {
     next: (what, when) => `Als Nächstes: ${what}, im ${when}.`,
     justRuns: 'Alles läuft einfach.',
     contracts: (n) => (n === 1 ? 'einen Vertrag' : lower(count(n, '', 'Verträge'))), have: (contracts, out, income) => (!income ? `Du hast ${contracts}${out && ` für ${out} im Monat`}.` : `Du hast ${contracts}. Im Monat ${out ? `gehen ${out} raus und ${income} kommen rein` : `kommen ${income} rein`}.`),
-    soon: 'Danach',
+    soon: 'Danach', revisit: (what) => `Nochmal anschauen: ${what}`,
     undo: 'Rückgängig',
   },
   ahead: { nothing: 'Nichts. Alles läuft einfach.', open: (n) => count(n, 'Frage', 'Fragen').replace(/^Ein /, 'Eine ') + ' offen', choose: 'Auswählen, wo Pacts vorher fragt' },
@@ -126,7 +126,7 @@ export const de: Messages = {
     actualRate: (rate, since) => `Das sind ${rate} Zinsen im Jahr seit ${since}.`,
     lately: (rate) => `Seit der vorigen Mitteilung: ${rate} im Jahr.`,
     meter: 'Zählernummer', usage: 'Verbrauch im Jahr', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution',
-    copy: 'Kopieren', edit: 'Bearbeiten', editAll: 'Alles bearbeiten', askMe: 'Vor der Verlängerung fragen', notSure: 'Doch nicht sicher behalten', undoCancel: 'Kündigung zurücknehmen', cancel: 'Diesen Vertrag kündigen',
+    copy: 'Kopieren', edit: 'Bearbeiten', editAll: 'Alles bearbeiten', askMe: 'Vor der Verlängerung fragen', revisit: 'Bald nochmal anschauen', notSure: 'Doch nicht sicher behalten', undoCancel: 'Kündigung zurücknehmen', cancel: 'Diesen Vertrag kündigen',
     notes: 'Notizen', writeNote: 'Notiz schreiben',
     details: 'Angaben', termEnds: 'Laufzeit endet', notice: 'Kündigungsfrist', noNotice: 'Keine', renews: 'Verlängert sich um', after: 'Danach', anyTime: 'Jederzeit kündbar', sinceLabel: 'Seit', number: 'Nummer',
     noticeTo: { 'month-end': 'zum Monatsende', 'quarter-end': 'zum Quartalsende', 'year-end': 'zum Jahresende' },
@@ -143,7 +143,7 @@ export const de: Messages = {
     noneFit: 'In Paperless scheint nichts hierher zu gehören. Die Suche oben schaut auch in die Dokumente hinein.',
   },
 
-  all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', income: 'Einnahmen', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  all: { marked: 'Vorgemerkte', revisit: 'bald nochmal anschauen', only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', income: 'Einnahmen', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
   changes: {
     title: 'Zuletzt', earlier: 'Früher', more: 'Mehr Änderungen', none: 'Noch keine Änderungen.', justNow: 'gerade eben', you: 'Du', contracts: (n) => `${n} Verträge`,
     parts: {

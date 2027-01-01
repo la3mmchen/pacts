@@ -170,6 +170,7 @@ function phrasesIn(query: string, { events, today }: Household) {
     understood.push(text);
   });
   say('cancell?ed|gek(?:ü|ue)ndigte?', t.all.cancelled, (c) => c.status === 'cancelled');
+  say('come back(?: to| soon)?|vorgemerkte?|noch ?mal anschauen', t.contract.revisit, (c) => c.revisit);
   say('cancel any ?time|any ?time|jederzeit(?: k(?:ü|ue)ndbar)?', t.contract.anyTime, (c) => Boolean(c.deadline?.anyTime));
   say('(?:no|without|missing) (?:cost|costs|price)|(?:ohne|fehlende) (?:kosten|preis)|kosten fehlen', t.tiredPage.noCost, (c) => c.status === 'active' && !c.amount);
   say('(?:no|without|missing) (?:a )?(?:date|end)|(?:ohne|fehlendes) datum|datum fehlt', t.ask.missing, (c) => runs(c) && c.status === 'active' && (!c.deadline || c.deadline.overdue));

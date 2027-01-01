@@ -303,6 +303,22 @@ test('a job for a limited time is over at its end', async () => {
   now = '2027-03-02';
 });
 
+test('a contract can be marked to come back to', async () => {
+  const { id } = (await call('POST', '/contracts', { kind: 'subscription', name: 'Look again', amount: 5 })).body;
+  const read = async () => named(await state(), 'Look again');
+  const logged = () => (db.prepare('SELECT COUNT(*) AS n FROM changes').get() as any).n;
+  assert.equal((await read()).revisit, false);
+  const before = logged();
+  assert.equal((await call('PATCH', `/contracts/${id}`, { revisit: true })).status, 200);
+  assert.deepEqual([(await read()).revisit, logged()], [true, before]); // a note to oneself is no news
+  await call('PATCH', `/contracts/${id}`, { amount: 6 });
+  assert.equal((await read()).revisit, true);
+  assert.equal((await call('GET', '/export')).body.contracts.find((c: any) => c.id === id).revisit, true);
+  await call('PATCH', `/contracts/${id}`, { revisit: false });
+  assert.equal((await read()).revisit, false);
+  await call('DELETE', `/contracts/${id}`);
+});
+
 test('people and things can be renamed and switched', async () => {
   const { id } = (await call('POST', '/members', { name: 'Cats', kind: 'person' })).body;
   const cats = async () => (await state()).members.find((m: any) => m.id === id);

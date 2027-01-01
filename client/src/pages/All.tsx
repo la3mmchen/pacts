@@ -31,12 +31,14 @@ export function All() {
   const company = params.get('company') ?? '';
   const category = params.get('category') ?? '';
   const kind = params.get('kind') ?? '';
-  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category) && (!kind || c.kind === kind || c.direction === kind)); // a pension that is paid out is income too
-  // Set by links on a contract's page
+  const marked = params.get('marked') ?? '';
+  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category) && (!marked || c.revisit) && (!kind || c.kind === kind || c.direction === kind)); // a pension that is paid out is income too
+  // Set by links on other pages
   const only = [
     company && { key: 'company', name: byCompany(contracts).find((x) => x.key === company)?.name ?? company },
     category && { key: 'category', name: t.categories[category as keyof typeof t.categories] ?? category },
     kind && { key: 'kind', name: t.kinds[kind as Contract['kind']] ?? kind },
+    marked && { key: 'marked', name: t.all.marked },
   ].filter((x) => x !== '');
   const groups = by === 'company' ? companyGroups(shown) : GROUPS.map(([name, test]): Group => {
     const items = shown.filter(test);
@@ -69,9 +71,9 @@ export function All() {
       <Link className="link" to="/tired">{t.tired}</Link>
       {!filled.length && <p className="muted">{t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p>}
       {filled.map((g, i) => (
-        <details key={`${who}${company}${category}${kind}${g.key}`} className="group" open={i === 0 || filled.length < 3 || only.length > 0}>
+        <details key={`${who}${company}${category}${kind}${marked}${g.key}`} className="group" open={i === 0 || filled.length < 3 || only.length > 0}>
           <summary><h2>{g.title}</h2><span className="muted">{g.about}</span></summary>
-          <ul>{g.items.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}><span>{c.name}<small>{g.small(c)}</small></span><span className="muted">{when(c, today)}</span></Link></li>)}</ul>
+          <ul>{g.items.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}><span>{c.name}<small>{[g.small(c), c.revisit && t.all.revisit].filter(Boolean).join(' · ')}</small></span><span className="muted">{when(c, today)}</span></Link></li>)}</ul>
         </details>
       ))}
     </main>
