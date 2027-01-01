@@ -36,7 +36,7 @@ export const de: Messages = {
 
   kinds: { subscription: 'Abo oder Dienst', insurance: 'Versicherung', home: 'Wohnen & Energie', loan: 'Kredit', saving: 'Rente oder Sparen' },
 
-  nav: { now: 'Jetzt', ahead: 'Was kommt', overview: 'Überblick', household: 'Haushalt', main: 'Hauptmenü', menu: 'Menü', close: 'Schließen', signOut: 'Abmelden', sharedBy: (names) => `Gemeinsam genutzt von ${names}`, signedInAs: (name) => `Angemeldet als ${name}` },
+  nav: { now: 'Jetzt', contracts: 'Verträge', add: 'Neu', ahead: 'Was kommt', overview: 'Überblick', household: 'Haushalt', main: 'Hauptmenü', menu: 'Menü', close: 'Schließen', signOut: 'Abmelden', sharedBy: (names) => `Gemeinsam genutzt von ${names}`, signedInAs: (name) => `Angemeldet als ${name}` },
 
   now: {
     openQuestions: (n) => `${n} offene Fragen`,

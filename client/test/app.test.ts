@@ -85,6 +85,12 @@ function open(path = '/', language = 'en') {
       find(label, inside).click();
     },
     nav: (label: string) => find(label, '.top-links').click(),
+    /** Something in the menu behind the name. */
+    account: async (label: string) => {
+      if (!d.querySelector('.account-list')) d.querySelector('.account > button').click();
+      await until(() => find(label, '.account-list'), `Expected “${label}” behind the name`);
+      find(label, '.account-list').click();
+    },
     type: async (label: string, value: string) => {
       const field = () => d.getElementById([...d.querySelectorAll('label')].find((l: any) => l.textContent === label)?.htmlFor);
       await until(field, `Expected a field “${label}”`);
@@ -119,8 +125,40 @@ test('signing in and out', async () => {
   await page.type('Password', DEMO_PASSWORD);
   await page.click('Sign in');
   await page.see('Mobile plan. Keep it?');
-  await page.click('Sign out', '.top-links');
+  await page.account('Sign out');
   await page.see('quiet until one needs you');
+});
+
+test('few things in the bar, the rest behind the name', async () => {
+  const page = await signedIn();
+  const w = page.d.defaultView;
+  const texts = (inside: string) => [...page.d.querySelectorAll(`${inside} :is(a, button)`)].map((x: any) => x.textContent);
+  assert.deepEqual(texts('.top'), ['Pacts', 'Now', 'Now', 'Contracts', 'Overview', '+ Add', 'Lena', 'Menu']);
+  assert.deepEqual([...page.d.querySelectorAll('.top .narrow-only')].map((x: any) => x.textContent), ['Now', 'Menu']); // all a phone shows, with the search
+  assert.deepEqual(texts('.menu'), ['Close', 'Now', 'Contracts', 'Overview', '+ Add', 'Household', 'Change password', 'Deutsch', 'Sign out']);
+
+  const button = page.d.querySelector('.account > button');
+  const list = () => page.d.querySelector('.account-list');
+  const shows = (open: boolean) => page.until(() => Boolean(list()) === open && button.getAttribute('aria-expanded') === String(open), `Expected the list to be ${open ? 'open' : 'closed'}`);
+  button.click();
+  await shows(true);
+  assert.deepEqual(texts('.account-list'), ['Household', 'Change password', 'Deutsch', 'Sign out']);
+  list().querySelector('a').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await shows(false);
+  assert.equal(page.d.activeElement, button);
+  for (const leave of [() => page.d.querySelector('main').dispatchEvent(new w.Event('pointerdown', { bubbles: true })), () => page.d.querySelector('.finder input').focus()]) {
+    button.click();
+    await shows(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    leave();
+    await shows(false);
+  }
+  await page.account('Household');
+  await page.see('Add someone or something');
+  await shows(false);
+  page.nav('Now');
+  await page.click('What’s ahead'); // no longer in the bar, but always on the start page
+  await page.see('Choose what asks you first');
 });
 
 test('zooming from years to months to dates and back', async () => {
@@ -165,7 +203,7 @@ test('answering questions, with undo and a letter', async () => {
   const { n, sum } = db.prepare("SELECT COUNT(*) AS n, SUM(CASE frequency WHEN 'yearly' THEN amount / 12 ELSE amount END) AS sum FROM contracts WHERE status = 'active'").get() as any;
   await page.see(`You have ${n} contracts, for €${Math.round(sum).toLocaleString('en-GB')} a month.`);
   await page.see('After that');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.see('Cancelled');
 });
 
@@ -177,11 +215,11 @@ test('getting tired of a contract that just runs', async () => {
   const row = [...page.d.querySelectorAll('main details')].find((e: any) => e.textContent.startsWith('Streaming')) as any;
   row.querySelector('.tired button').click();
   await page.see('Send your letter.');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Tired of something?');
   await page.see('The top five cost €345 of these €433 a month.');
   assert.equal([...page.d.querySelectorAll('main summary')].some((e: any) => e.textContent.startsWith('Streaming')), false); // on its way out already
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Streaming');
   await page.click('Keep it after all');
   await page.see('You can cancel any time.');
@@ -205,7 +243,8 @@ test('what someone is keeping is not up for cancelling', async () => {
   await page.click('Gas heating');
   await page.see('You’re keeping this. It just runs.');
   assert.equal(page.d.querySelector('[role="switch"]'), null);
-  page.nav('What’s ahead');
+  page.nav('Now');
+  await page.click('What’s ahead');
   await page.click('Choose what asks you first');
   await page.see('You’re keeping two more contracts');
   await page.click('Gas heating');
@@ -226,10 +265,10 @@ test('contracts without a cost do not count for the top five', async () => {
 test('a new price keeps the old one', async () => {
   db.prepare("UPDATE contracts SET created_at = '2020-01-01 00:00:00' WHERE name = 'Fibre internet'").run();
   const page = await signedIn('Nothing to do.');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Streaming');
   await page.see('€15.00 now, €12.99 until January 2026, €9.99 until August 2024. About €621 since January 2023.');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Fibre internet');
   await page.click('Edit all');
   assert.equal(page.d.querySelector('main').textContent.includes('Earlier prices'), false);
@@ -250,7 +289,7 @@ test('a new price keeps the old one', async () => {
 
 test('adding a contract and changing it', async () => {
   const page = await signedIn('Nothing to do.');
-  page.nav('Add one');
+  await page.click('+ Add', '.top');
   await page.click('Something I use');
   await page.type('Name', 'Magazine');
   await page.click('Next');
@@ -276,7 +315,7 @@ test('adding a contract and changing it', async () => {
 
 test('statements show how far a loan is and what a pension really earns', async () => {
   const page = await signedIn('Nothing to do.');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Car loan');
   await page.see('% paid back, €');
   await page.see('Add what your bank says is left');
@@ -293,7 +332,7 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.click('Tap again to delete for good');
   await page.until(() => !page.d.querySelector('main').textContent.includes('75% paid back'), 'Expected the statement to be gone');
 
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Private pension');
   await page.see('Worth €21,040 in January 2027, €2,920 more than you paid in. That’s 2.4% interest a year since June 2014.');
   assert.equal(page.d.querySelectorAll('.chart circle.worth').length, 3);
@@ -306,11 +345,11 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.until(() => page.d.querySelectorAll('.chart circle.worth').length === 4, 'Expected the new statement in the chart');
   assert.match(readout(), /^Today:/); // nobody moved it
   db.prepare("DELETE FROM statements WHERE date = '2027-02-01'").run();
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Electricity');
   await page.see('Expect to pay about €78 extra at the end of the year.');
   await page.see('1EMH0042');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Car insurance');
   await page.see('Covers up to €100,000,000. You pay the first €500 yourself.');
 });
@@ -387,7 +426,7 @@ test('checking the types Pacts guessed', async () => {
   db.prepare("UPDATE contracts SET kind_guessed = 1 WHERE name IN ('Streaming', 'Transit pass', 'Joint account')").run();
   const kindOf = (name: string) => (db.prepare('SELECT kind || kind_guessed AS k FROM contracts WHERE name = ?').get(name) as any).k;
   const page = await signedIn('Nothing to do.');
-  page.nav('All contracts');
+  page.nav('Contracts');
   await page.click('Check the types of 3 contracts');
   await page.see('Are the types right?');
   const label = [...page.d.querySelectorAll('label')].find((l: any) => l.textContent.startsWith('Joint account')) as any;
@@ -409,7 +448,7 @@ test('checking the types Pacts guessed', async () => {
 
 test('renaming someone and turning them into a thing', async () => {
   const page = await signedIn('Nothing to do.');
-  page.nav('Household');
+  await page.account('Household');
   await page.click('Add someone or something');
   await page.type('Name', 'Katzen');
   await page.click('Next');
@@ -431,7 +470,7 @@ test('renaming someone and turning them into a thing', async () => {
 
 test('inviting someone', async () => {
   const page = await signedIn('Nothing to do.');
-  page.nav('Household');
+  await page.account('Household');
   await page.click('Invite Mia');
   await page.see('It works once');
   const guest = open(page.d.querySelector('[aria-label="Invite link"]').value.replace(base, ''));
@@ -447,7 +486,7 @@ test('inviting someone', async () => {
 
 test('changing the password', async () => {
   const page = await signedIn('Nothing to do.');
-  page.nav('Household');
+  await page.account('Household');
   await page.click('Change password');
   await page.type('Current password', DEMO_PASSWORD);
   await page.type('New password', 'a-better-password');
@@ -542,7 +581,8 @@ test('keeping a contract stops the questions about its date', async () => {
   await page.click('Not sure I’m keeping this');
   await page.see('Add when you can cancel');
 
-  page.nav('What’s ahead');
+  page.nav('Now');
+  await page.click('What’s ahead');
   await page.click('Choose what asks you first');
   await page.click('Electricity');
   await page.click('I’m keeping this');
@@ -639,9 +679,9 @@ test('everything in German, and switching the language', async () => {
   await page.see('Benutzername oder Passwort ist falsch'); // comes from the API
   await page.type('Passwort', 'a-better-password');
   await page.click('Anmelden');
-  await page.until(() => page.d.querySelector('.top-links')?.textContent.startsWith('JetztWas kommtAlle Verträge'), 'Expected a German menu');
+  await page.until(() => page.d.querySelector('.top-links')?.textContent.startsWith('JetztVerträgeÜberblick'), 'Expected a German menu');
   assert.equal(page.d.documentElement.lang, 'de');
-  page.nav('Alle Verträge');
+  page.nav('Verträge');
   await page.see('Wird abbezahlt');
   await page.click('Mortgage');
   await page.see('Zinssatz');
@@ -652,13 +692,13 @@ test('everything in German, and switching the language', async () => {
   await page.click('Alles bearbeiten');
   await page.type('Name', 'Half a na');
   const box = page.d.querySelector('main form');
-  page.nav('English');
+  await page.account('English');
   await page.see('Save');
   assert.equal(page.d.defaultView.localStorage.getItem('pacts-language'), 'en');
   assert.equal(page.d.documentElement.lang, 'en');
   assert.equal(page.d.querySelector('main form'), box); // still the same form, with what was typed
   assert.equal([...box.querySelectorAll('input')][0].value, 'Half a na');
-  page.nav('Deutsch');
+  await page.account('Deutsch');
   await page.see('Speichern');
   assert.ok([...page.d.querySelectorAll('.menu-foot button')].some((b: any) => b.textContent === 'English')); // also on phones
 });

@@ -36,7 +36,7 @@ export const en = {
 
   kinds: { subscription: 'Subscription or service', insurance: 'Insurance', home: 'Home & energy', loan: 'Loan', saving: 'Pension or savings' } as Record<Kind, string>,
 
-  nav: { now: 'Now', ahead: 'What’s ahead', overview: 'Overview', household: 'Household', main: 'Main', menu: 'Menu', close: 'Close', signOut: 'Sign out', sharedBy: (names: string) => `Shared by ${names}`, signedInAs: (name: string) => `Signed in as ${name}` },
+  nav: { now: 'Now', contracts: 'Contracts', add: 'Add', ahead: 'What’s ahead', overview: 'Overview', household: 'Household', main: 'Main', menu: 'Menu', close: 'Close', signOut: 'Sign out', sharedBy: (names: string) => `Shared by ${names}`, signedInAs: (name: string) => `Signed in as ${name}` },
 
   now: {
     openQuestions: (n: number) => `${n} questions open`,

@@ -40,7 +40,16 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Frame */
 .top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px var(--side) 0; }
-.brand { font-weight: 700; letter-spacing: -0.02em; color: var(--ink); text-decoration: none; min-height: 44px; display: flex; align-items: center; }
+.brand, .home, .top-links a { min-height: 44px; display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; }
+.brand { font-weight: 700; letter-spacing: -0.02em; }
+.home[aria-current], .top-links a:hover, .top-links a[aria-current] { color: var(--blue); }
+.top .solid { flex: none; min-height: 44px; padding: 0 20px; }
+.account { position: relative; }
+.account > button::after { content: ''; width: 7px; height: 7px; margin: -4px 2px 0 9px; border: solid; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.account > button span { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-list { position: absolute; top: calc(100% + 8px); right: 0; min-width: 220px; padding: 8px 20px; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: 0 12px 40px rgb(14 17 22 / 0.16); white-space: nowrap; }
+.account-list .link { color: var(--ink); font-weight: 500; }
+.account-list .link:hover, .account-list .link[aria-current] { color: var(--blue); }
 .finder { flex: 1; min-width: 0; max-width: 420px; }
 .finder input { width: 100%; height: 44px; padding: 0 16px; border: 2px solid var(--line); border-radius: 22px; background: #fff; }
 .finder input:hover, .finder input:focus { border-color: var(--blue); }
@@ -51,7 +60,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 .found-list > p { font-size: 16px; }
 .found-list .rows { margin-top: 6px; }
 .found-list .rows:empty { display: none; }
-.top-links { display: none; }
 .menu { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 20px var(--side) 40px; border: 0; background: var(--blue); color: #fff; }
 .menu[open] { display: flex; flex-direction: column; }
 .menu .link { color: #fff; }
@@ -59,7 +67,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .menu nav { margin-top: auto; display: flex; flex-direction: column; gap: 4px; }
 .menu nav a { min-height: 60px; display: flex; align-items: center; font-size: 42px; font-weight: 600; letter-spacing: -0.03em; color: #fff; text-decoration: none; }
 .menu nav a[aria-current] { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 8px; }
-.menu-foot { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 24px; font-size: 16px; }
+.menu nav .solid { align-self: flex-start; min-height: 52px; margin-top: 20px; font-size: 18px; letter-spacing: 0; color: var(--blue); background: #fff; }
+.menu-foot { margin-top: 32px; display: flex; flex-direction: column; gap: 4px; font-size: 16px; }
 .menu :focus-visible { outline-color: #fff; }
 .error { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px var(--side) 0; padding: 4px 20px; border-radius: 16px; background: var(--ink); color: #fff; }
 .error .link { color: #fff; }
@@ -216,14 +225,16 @@ details[open] > summary::after { content: '–'; }
 .lately .row > :first-child, .rows summary > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .lately .row > .muted { flex: none; }
 
+@media (max-width: 959.98px) { .wide-only { display: none; } }
+
 /* The timeline is for wide screens; phones have "What's ahead" */
 .line { display: none; }
 
 @media (min-width: 960px) {
-  .top-links a { min-height: 44px; display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; }
-  .top-links a:hover, .top-links a[aria-current] { color: var(--blue); }
-  .top-links .quiet { margin-left: auto; }
-  .top-links .quiet + .quiet { margin-left: 0; }
+  .narrow-only { display: none; }
+  .top-links { display: flex; margin-left: 8px; gap: 24px; white-space: nowrap; }
+  .finder { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
+  .found-list { left: auto; right: 0; }
   .page { padding-top: 56px; gap: 24px; }
   .page:not(.now) > * { width: 100%; max-width: 640px; }
   .page > .link { width: auto; }
@@ -258,13 +269,6 @@ details[open] > summary::after { content: '–'; }
   .stop.quiet::before { content: ''; position: absolute; top: 106px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: #b4bac4; }
   .stop.quiet .stop-text { top: 122px; width: auto; }
   .stop.quiet b { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-}
-/* All pages side by side need more room than the rest of the wide layout. */
-@media (min-width: 1360px) {
-  .top { justify-content: flex-start; gap: 32px; }
-  .finder { flex: 0 0 200px; }
-  .menu-button { display: none; }
-  .top-links { flex: 1; display: flex; gap: clamp(18px, 1.600vw, 32px); white-space: nowrap; }
 }
 /* What happened lately sits beside the rest, so the timeline stays in view. */
 @media (min-width: 1200px) {

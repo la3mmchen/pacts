@@ -51,6 +51,7 @@ export function Now() {
   const active = contracts.filter((c) => c.status === 'active');
   const sum = active.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
   const count = t.now.contracts(active.length);
+  const soon = !year && !tasks.length && events.length > 1; // on narrow screens, which have no timeline
   let body;
   if (shown.length === 1) body = milestone(shown[0]);
   else if (shown.length) {
@@ -69,8 +70,13 @@ export function Now() {
       <p className="muted">{longDay(today)}{tasks.length > 1 && `, ${t.now.openQuestions(tasks.length)}`}</p>
       {body}
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
-      {!year && contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
-      {!year && !tasks.length && events.length > 1 && <section className="soon"><h2 className="label">{t.now.soon}</h2>{rows(items.slice(1, 4))}<Link className="link" to="/ahead">{t.nav.ahead}</Link></section>}
+      {!year && contracts.length > 0 && (
+        <div className="choices-row">
+          {contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
+          <Link className={`link quiet${soon ? ' wide-only' : ''}`} to="/ahead">{t.nav.ahead}</Link>
+        </div>
+      )}
+      {soon && <section className="soon"><h2 className="label">{t.now.soon}</h2>{rows(items.slice(1, 4))}<Link className="link" to="/ahead">{t.nav.ahead}</Link></section>}
       {!year && !tasks.length && contracts.length > 0 && changes.length > 0 && (
         <section className="lately">
           <h2 className="label">{t.changes.title}</h2>
