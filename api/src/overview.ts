@@ -1,12 +1,17 @@
 // Turns stored contracts into what the app shows: what to decide now, and what is ahead.
 import { addDays, addMonths } from './dates.ts';
-import { currentTermEnd, nextDeadline } from './deadlines.ts';
+import { currentTermEnd, type Deadline, nextDeadline } from './deadlines.ts';
 import { energyOf, growthOf, leftOn, loanEnd, loanProgress, loanSeries, monthlyCost, savingSeries } from './money.ts';
 import { type Contract, type Decision, runs } from './types.ts';
 
 const ASK_DAYS_BEFORE = 30;
 const RATE_MONTHS_BEFORE = 12;
 export const SNOOZE_DAYS = 7;
+
+/** A job for two years is over then, while a subscription just runs on. */
+const isFixed = ({ kind, terms }: Contract) => kind === 'income' && !terms.renewalMonths && (!terms.noticeTo || terms.noticeTo === 'term-end');
+const deadlineOf = (c: Contract, today: string): Deadline | null =>
+  isFixed(c) && c.terms.termEnd && c.terms.termEnd < today ? { cancelBy: null, endsOn: c.terms.termEnd, anyTime: false, overdue: true } : nextDeadline(c.terms, today);
 
 export function viewOf(contract: Contract, today: string) {
   const monthly = monthlyCost(contract);
@@ -21,7 +26,7 @@ export function viewOf(contract: Contract, today: string) {
     statements: runs(contract) ? [] : statements,
     monthly,
     prices: contract.prices.map((p) => ({ ...p, monthly: monthlyCost(p) })),
-    deadline: runs(contract) && contract.status === 'active' ? nextDeadline(contract.terms, today) : null,
+    deadline: runs(contract) && contract.status === 'active' ? deadlineOf(contract, today) : null,
     payoff,
     // Only if there is still something to pay by then
     rateEnd: payoff && loan?.fixedUntil && loan.fixedUntil < payoff ? loan.fixedUntil : null,
@@ -95,7 +100,7 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
     let term: string | null | undefined; // when the current term is over
     if (!asked && runs(c)) {
       const ask = c.remind && !kept ? deadline?.cancelBy : null;
-      const end = deadline ? deadline.endsOn && currentTermEnd(c.terms, today) : c.terms.termEnd;
+      const end = deadline && !isFixed(c) ? deadline.endsOn && currentTermEnd(c.terms, today) : c.terms.termEnd;
       add('deadline', ask);
       // Too late to cancel this time: the question is about a later term, but this one still renews.
       if (!ask || (end && end < ask)) {

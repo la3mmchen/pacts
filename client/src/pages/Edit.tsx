@@ -30,8 +30,7 @@ function Form({ contract }: { contract: Contract }) {
     e.preventDefault();
     try {
       setProblem('');
-      if (!(await change('PATCH', path, toInput(draft, today, contract)))) return;
-      for (const priceId of removed) if (!(await change('DELETE', `${path}/prices/${priceId}`))) return;
+      if (!(await change('PATCH', path, { ...toInput(draft, today, contract), removedPrices: removed }))) return;
       navigate(path);
     } catch (error) {
       setProblem((error as Error).message);

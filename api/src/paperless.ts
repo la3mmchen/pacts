@@ -90,7 +90,7 @@ export function createPaperless({ url, publicUrl, token }: { url?: string; publi
      * `others`: the other contracts. A document that fits one of them better is left out.
      */
     async suggest(contract: Named, { without = [], people = [], others = [] }: { without?: number[]; people?: string[]; others?: Named[] } = {}): Promise<Doc[]> {
-      const { ask, isSender, score } = matcher(contract.company, contract.name, people);
+      const { ask, isSender, score, hasTopic } = matcher(contract.company, contract.name, people);
       if (!ask.length) return [];
       const senders = (await all('/correspondents/', namedSchema)).filter((c) => isSender(c.name)).map((c) => c.id);
       // Not the full-text search: it also finds every card statement that lists a payment to the company
@@ -100,7 +100,8 @@ export function createPaperless({ url, publicUrl, token }: { url?: string; publi
       const rivals = others.map((other) => matcher(other.company, other.name, people));
       return (await named([...candidates.values()]))
         .map((doc) => ({ doc, fits: score(doc.title!, doc.from) }))
-        .filter(({ doc, fits }) => fits > 0 && !rivals.some((rival) => rival.score(doc.title!, doc.from) > fits))
+        // A name that does not say what it is about, such as "MagentaMobil M", does not lose a bill to "Old mobile plan" for that alone
+        .filter(({ doc, fits }) => fits > 0 && !rivals.some((rival) => rival.score(doc.title!, doc.from) > fits + Number(!hasTopic)))
         .sort((a, b) => b.fits - a.fits || newestFirst(a.doc, b.doc))
         .slice(0, SUGGESTIONS)
         .map(({ doc }) => doc);

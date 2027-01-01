@@ -4,7 +4,6 @@ export interface Company {
   key: string;
   name: string;
   contracts: Contract[];
-  monthly: number; // what the running ones cost together
 }
 
 // "Alba", "ALBA " and "Alba AG" are the same company.
@@ -21,10 +20,9 @@ export function byCompany(contracts: Contract[]): Company[] {
   for (const c of contracts) {
     const key = companyKey(c.company);
     if (!key) continue;
-    const company = found.get(key) ?? { key, name: c.company.trim(), contracts: [], monthly: 0 };
+    const company = found.get(key) ?? { key, name: c.company.trim(), contracts: [] };
     if (c.company.trim().length < company.name.length) company.name = c.company.trim();
     company.contracts.push(c);
-    if (c.status === 'active' && c.direction === 'expense') company.monthly += c.monthly;
     found.set(key, company);
   }
   return [...found.values()].sort((a, b) => b.contracts.length - a.contracts.length || a.name.localeCompare(b.name));

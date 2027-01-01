@@ -25,7 +25,10 @@ export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () =
   const latest = useRef(0);
   const load = useCallback(() => {
     const turn = ++latest.current; // an older, slower answer must not replace a newer one
-    return api<State>('GET', '/state').then((fresh) => { if (turn === latest.current) setState(fresh); }).catch(fail);
+    return api<State>('GET', '/state').then((fresh) => {
+      if (turn === latest.current) setState(fresh);
+      setError((old) => (old === t.noLink ? '' : old)); // it can be reached again
+    }).catch(fail);
   }, [fail]);
 
   useEffect(() => {

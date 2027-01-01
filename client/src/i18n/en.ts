@@ -25,7 +25,7 @@ export const en = {
   keeping: 'I’m keeping this',
   tired: 'Tired of something?',
   whichAsk: 'Which ones should ask you first?',
-  nothingRuns: 'Nothing is running right now.',
+  nothingRuns: 'There’s nothing to cancel here.',
   anyTime: 'You can cancel any time.',
   noLink: 'Pacts can’t be reached right now.',
   wentWrong: 'Something went wrong',
@@ -148,7 +148,7 @@ export const en = {
   changes: {
     title: 'Lately', earlier: 'Earlier', more: 'More changes', none: 'Nothing has changed yet.', justNow: 'just now', you: 'You', contracts: (n: number) => `${n} contracts`,
     parts: {
-      price: 'the price', terms: 'the terms', reminder: 'the reminder', type: 'the type', assignment: 'the assignment', contact: 'the contact details', notes: 'the notes', documents: 'the documents', statements: 'the statements', details: 'the details',
+      price: 'the amount', terms: 'the terms', reminder: 'the reminder', type: 'the type', assignment: 'the assignment', contact: 'the contact details', notes: 'the notes', documents: 'the documents', statements: 'the statements', details: 'the details',
     } as Record<ChangePart, string>,
     /** Below the name of the contract */
     short: { added: 'Added', deleted: 'Deleted', cancelled: 'Cancelled', kept: 'Kept', changed: (parts: string) => (parts ? `${upper(parts.replace(/\bthe /g, ''))} changed` : 'Changed') },
@@ -207,7 +207,7 @@ export const en = {
     category: 'Filed under', cost: 'Cost in €', income: 'Amount in €', incomeHint: 'What arrives in your account', often: 'How often',
     covered: 'Covers up to in €', deductible: 'Deductible in €', deductibleHint: 'What you pay yourself first',
     usage: 'Usage a year in kWh', usageHint: 'It’s on your last bill', unitPrice: 'Price per kWh in cents', basePrice: 'Base price a month in €', meter: 'Meter number', deposit: 'Deposit in €',
-    earlierPrices: 'Earlier prices', priceUntil: (price: string, until: string) => `${price}, until ${until}`, removePrice: (price: string) => `Remove: ${price}`,
+    earlierPrices: 'Earlier amounts', priceUntil: (price: string, until: string) => `${price}, until ${until}`, removePrice: (price: string) => `Remove: ${price}`,
     frequency: { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly', weekly: 'Weekly', 'bi-weekly': 'Every two weeks', 'one-time': 'Once' } as Record<Frequency, string>,
     borrowed: 'Amount borrowed in €', rate: 'Interest rate in %', started: 'Started on', fixedUntil: 'Rate fixed until', fixedHint: 'Leave empty if it’s fixed to the end',
     paysFrom: 'Pays out from', paidOut: 'Paid out', payout: { monthly: 'Every month', once: 'All at once' }, expected: 'Expected in €', guaranteed: 'Guaranteed in €', paidIn: 'Paid in so far in €', paidInHint: 'You find all this in your yearly statement',

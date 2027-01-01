@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
-import { cost, costOf, costSoFar, detailsOf, eventMessage, growthOf, isKept, mailLink, pricesOf, progressOf, webLink } from '../src/copy.ts';
+import { cost, costOf, costSoFar, detailsOf, eventMessage, growthOf, isKept, mailLink, moneyOf, pricesOf, progressOf, webLink, when } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -47,7 +47,7 @@ test('what someone or something costs', () => {
   const contract = (monthly: number, memberIds: number[], more = {}) => ({ monthly, memberIds, status: 'active', direction: 'expense', ...more }) as Contract;
   const contracts = [contract(10, [1]), contract(40, [1, 2]), contract(60, [2, 3]), contract(80, [1, 2, 3]), contract(5, [1], { status: 'cancelled' }), contract(7, [1], { direction: 'income' })];
   const said = (id: number, list = contracts) => costOf(members[id - 1], list, members);
-  assert.equal(said(1), 'Two contracts just for Leni, €10.00 a month. Two shared contracts.');
+  assert.equal(said(1), 'Two contracts just for Leni, €10.00 and +€7.00 a month. Two shared contracts.');
   assert.equal(said(2), 'One contract just for Alex, €60.00 a month. Two shared contracts.');
   assert.equal(said(3), 'Two contracts, €140.00 a month.'); // never only a part
   assert.equal(said(1, [contract(40, [1, 2])]), 'One shared contract.');
@@ -109,7 +109,8 @@ test('contracts by company', () => {
   assert.equal(companyKey('Alba Bank'), 'alba bank');
   const contract = (company: string, monthly: number, more = {}) => ({ company, monthly, status: 'active', direction: 'expense', ...more }) as Contract;
   const found = byCompany([contract('Zeta', 5), contract('Alba AG', 10), contract('', 1), contract('Alba', 20), contract('alba', 99, { status: 'cancelled' }), contract('Alba', 7, { direction: 'income' })]);
-  assert.deepEqual(found.map((x) => [x.name, x.contracts.length, x.monthly]), [['Alba', 4, 30], ['Zeta', 1, 5]]);
+  assert.deepEqual(found.map((x) => [x.name, x.contracts.length, moneyOf(x.contracts)]), [['Alba', 4, '€30.00 and +€7.00'], ['Zeta', 1, '€5.00']]);
+  assert.deepEqual([moneyOf([contract('Alba', 7, { direction: 'income' })]), moneyOf([contract('Alba', 0)])], ['+€7.00', '']);
 });
 
 test('details of insurances and power', () => {
@@ -152,6 +153,11 @@ test('what brings in money has a plus and asks nothing', () => {
   const job = { ...toInput({ ...emptyDraft('income'), name: 'Job', amount: '2.450' }, '2027-03-02'), status: 'active', direction: 'income', monthly: 2450, prices: [{ id: 1, amount: 2300, monthly: 2300, frequency: 'monthly', until: '2026-03-01' }] } as unknown as Contract;
   assert.deepEqual([cost(job), isKept(job), isKept({ ...job, remind: true })], ['+€2,450.00 a month', true, false]);
   assert.equal(pricesOf(job), '€2,450.00 now, €2,300.00 until March 2026.');
+  // For a limited time
+  const until = (termEnd: string, more = {}) => ({ ...job, terms: { termEnd, renewalMonths: 0 }, deadline: { cancelBy: null, endsOn: null, anyTime: true, overdue: false }, ...more }) as Contract;
+  assert.deepEqual([when(until('2027-06-30'), '2027-06-15'), when(until('2027-06-30', { kind: 'subscription' }), '2027-06-15')], ['until 30 June', 'any time']);
+  const over = until('2027-06-30', { deadline: { cancelBy: null, endsOn: '2027-06-30', anyTime: false, overdue: true } });
+  assert.deepEqual([isKept(over), when(over, '2027-07-15'), isKept({ ...over, keep: true })], [false, 'check end date', true]);
   assert.throws(() => toInput({ ...emptyDraft('income'), name: 'Job', amount: 'much' }, '2027-03-02'), /^Error: Amount/);
 });
 

@@ -48,6 +48,7 @@ export function SearchBox() {
     else if (e.key === 'Enter' && at < 0 && links.length) {
       navigate(links[0].getAttribute('href')!);
       close();
+      input.current?.blur(); // closes the keyboard of a phone
     } else return;
     e.preventDefault();
   };

@@ -93,7 +93,7 @@ export function createStore(db: Db) {
         log(Number(lastInsertRowid), userId, 'added');
         return Number(lastInsertRowid);
       }),
-    updateContract: (id: number, given: ContractInput, today: string, userId: Who = null) =>
+    updateContract: (id: number, given: ContractInput, today: string, userId: Who = null, removedPrices: number[] = []) =>
       transaction(db, () => {
         const old = store.contract(id);
         const input = withDirection(given, old);
@@ -104,6 +104,7 @@ export function createStore(db: Db) {
         keepPrice(id, input, today);
         db.prepare(`UPDATE contracts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(...values(input), id);
         setMembers(id, input.memberIds);
+        for (const priceId of removedPrices) store.deletePrice(id, priceId, userId);
       }),
     deletePrice: (contractId: number, priceId: number, userId: Who = null) => logged(contractId, userId, 'price', 'DELETE FROM prices WHERE contract_id = ? AND id = ?', contractId, priceId),
     /** One per day: entering the same day again corrects it. */

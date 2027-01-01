@@ -21,9 +21,10 @@ export function Overview() {
   const total = counted.reduce((sum, c) => sum + c.monthly, 0);
   const noCost = counted.filter((c) => !c.amount).length;
   const earning = contracts.filter((c) => c.status === 'active' && c.direction === 'income');
-  const income = earning.length > 0 && <p><Sentence text={w.income(wholeEuro(earning.reduce((sum, c) => sum + c.monthly, 0)), t.now.contracts(earning.length))} part={t.now.contracts(earning.length)} to="/contracts?kind=income" /></p>;
+  const earned = earning.reduce((sum, c) => sum + c.monthly, 0);
+  const income = earned > 0 && <p><Sentence text={w.income(wholeEuro(earned), t.now.contracts(earning.length))} part={t.now.contracts(earning.length)} to="/contracts?kind=income" /></p>;
   const most = Math.max(...shares.map((s) => s.value), 0) || 1;
-  if (!counted.length) return <main className="page"><h1>{w.title}</h1>{income}<p className="muted">{income ? w.nothing : t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p></main>;
+  if (!counted.length) return <main className="page"><h1>{w.title}</h1>{income}<p className="muted">{earning.length ? w.nothing : t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p></main>;
   return (
     <main className="page">
       <h1>{w.title}</h1>

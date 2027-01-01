@@ -10,9 +10,9 @@ import { TermsForm } from '../TermsForm.tsx';
 /** One place to choose which contracts ask before they renew, and to add the dates that are missing for it. */
 export function Ask() {
   const { contracts, tasks, today, change } = useHousehold();
-  const all = contracts.filter((c) => runs(c) && c.status === 'active' && (c.kind !== 'income' || c.remind) && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
-  const kept = all.filter(isKept);
-  const running = all.filter((c) => !isKept(c));
+  const all = contracts.filter((c) => runs(c) && c.status === 'active' && (c.kind !== 'income' || !isKept(c) || c.deadline?.cancelBy) && !tasks.some((t) => t.contractId === c.id && t.type === 'send'));
+  const kept = all.filter((c) => c.kind !== 'income' && isKept(c));
+  const running = all.filter((c) => !kept.includes(c));
   const dated = running.filter((c) => c.deadline?.cancelBy).sort((a, b) => a.deadline!.cancelBy!.localeCompare(b.deadline!.cancelBy!));
   const undated = running.filter((c) => !c.deadline || c.deadline.overdue);
   const missing = undated.sort((a, b) => Number(b.remind) - Number(a.remind) || b.monthly - a.monthly);

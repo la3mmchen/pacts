@@ -9,7 +9,7 @@ import { HttpError } from './errors.ts';
 import { cancellationLetter, eventsOf, SNOOZE_DAYS, tasksOf, viewOf } from './overview.ts';
 import type { Paperless } from './paperless.ts';
 import { createStore } from './store.ts';
-import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema, runs, statementSchema } from './types.ts';
+import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema, removedPricesSchema, runs, statementSchema } from './types.ts';
 
 const COOKIE = 'pacts_session';
 const userId = (res: Response) => (res.locals.user as User).id;
@@ -119,7 +119,8 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   app.patch('/api/contracts/:id', (req, res) => {
     const { id: contractId, status: _status, endsOn: _endsOn, ...current } = store.contract(id(req));
     const next = contractSchema.partial().parse(req.body);
-    store.updateContract(contractId, contractSchema.parse({ ...current, ...next }), today(), userId(res));
+    const { removedPrices } = removedPricesSchema.parse(req.body);
+    store.updateContract(contractId, contractSchema.parse({ ...current, ...next }), today(), userId(res), removedPrices);
     if (next.kind) store.confirmKind(contractId);
     res.json({ ok: true });
   });
@@ -144,12 +145,6 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   });
   app.delete('/api/contracts/:id/statements/:statementId', (req, res) => {
     store.deleteStatement(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.statementId), userId(res));
-    res.json({ ok: true });
-  });
-
-  /** For an earlier price that was a typo. */
-  app.delete('/api/contracts/:id/prices/:priceId', (req, res) => {
-    store.deletePrice(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.priceId), userId(res));
     res.json({ ok: true });
   });
 

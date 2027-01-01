@@ -62,6 +62,13 @@ test('contracts arrive with everything Pacts can hold', () => {
   assert.match(report.check.find((c) => c.name === 'Autokredit')!.what.join(), /no cost.*draft.*loan/);
 });
 
+test('a negative amount is income', () => {
+  const { db, store } = setUp();
+  const contracts = [{ ...base, id: 'a', contractId: 'JOB', name: 'Mini job', amount: -520 }, { ...base, id: 'b', contractId: 'RENT', name: 'Rent', amount: -900, direction: 'income' }, { ...base, id: 'c', contractId: 'GYM', name: 'Gym', amount: 30 }];
+  importContracts(db, { metadata: { exportType: 'json-backup' }, contracts }, true);
+  assert.deepEqual(store.contracts().map((c) => [c.name, c.kind, c.direction, c.amount]), [['Mini job', 'income', 'income', 520], ['Rent', 'income', 'income', 900], ['Gym', 'subscription', 'expense', 30]]);
+});
+
 test('an import is one line in the list of changes, and filling in later another', () => {
   const { db, store } = setUp();
   const lines = () => changesOf(store.changes(), 1).map((c) => [c.by, c.action, ...c.parts, c.contracts.length].join(' '));

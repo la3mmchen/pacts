@@ -1,6 +1,6 @@
 import { Link, useSearchParams } from 'react-router';
 import { byCompany, companyKey } from '../companies.ts';
-import { euro, when } from '../copy.ts';
+import { moneyOf, when } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
@@ -31,7 +31,7 @@ export function All() {
   const company = params.get('company') ?? '';
   const category = params.get('category') ?? '';
   const kind = params.get('kind') ?? '';
-  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category) && (!kind || c.kind === kind));
+  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category) && (!kind || c.kind === kind || c.direction === kind)); // a pension that is paid out is income too
   // Set by links on a contract's page
   const only = [
     company && { key: 'company', name: byCompany(contracts).find((x) => x.key === company)?.name ?? company },
@@ -85,7 +85,7 @@ function companyGroups(contracts: Contract[]): Group[] {
   const none = contracts.filter((c) => !c.company.trim());
   const category = (c: Contract) => t.categories[c.category];
   return [
-    ...companies.filter((x) => x.contracts.length > 1).map((x) => ({ key: `company ${x.key}`, title: x.name, about: [x.contracts.length, x.monthly > 0 && t.a(euro(x.monthly))].filter(Boolean).join(' · '), items: x.contracts, small: category })),
+    ...companies.filter((x) => x.contracts.length > 1).map((x) => ({ key: `company ${x.key}`, title: x.name, about: [x.contracts.length, moneyOf(x.contracts) && t.a(moneyOf(x.contracts))].filter(Boolean).join(' · '), items: x.contracts, small: category })),
     { key: 'single', title: t.all.single, about: String(singles.length), items: singles, small: (c) => c.company },
     { key: 'none', title: t.all.noCompany, about: String(none.length), items: none, small: category },
   ];

@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
-import { cost, costSoFar, detailsOf, euro, eventMessage, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { cost, costSoFar, detailsOf, euro, eventMessage, fixedEnd, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -25,8 +25,8 @@ function headline(c: Contract, today: string) {
     return c.payoff ? { title: t.messages.paidOff(year(c.payoff)), text: t.messages.sameRate(c.name) } : say(w.neverPaidOff);
   }
   const d = c.deadline;
-  const fixed = !d || (c.kind === 'income' && !c.remind && !c.terms.renewalMonths); // a job for two years is not simply kept
-  if (fixed && c.terms.termEnd && c.terms.termEnd >= today) return say(t.messages.runsUntil(date(c.terms.termEnd), isKept(c)));
+  const end = fixedEnd(c, today);
+  if (end) return say(t.messages.runsUntil(date(end), isKept(c) || Boolean(d)));
   if (isKept(c)) return say(keptText(c));
   if (!d) return say(w.addCancel);
   if (d.overdue) return say(w.termOver(date(d.endsOn!)));
@@ -101,7 +101,7 @@ function Status({ contract: c, today, asked }: { contract: Contract; today: stri
     <section className="panel">
       <p>{headline(c, today).text}</p>
       {(!kept || income) && ask}
-      {!willAsk(c) && !income && (
+      {!willAsk(c) && !(income && kept) && (
         <div>
           {undated && !kept && <button className="link" onClick={() => setAdding(true)}>{w.addDate}</button>}
           <button className="link" onClick={() => change('PATCH', path, { keep: !kept, remind: false })}>{kept ? w.notSure : t.keeping}</button>

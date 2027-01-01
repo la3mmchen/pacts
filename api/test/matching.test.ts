@@ -15,6 +15,31 @@ test('the sender is the company, however it is written', () => {
   ]) assert.ok(!fits(company, 'Something', 'Rechnung', sender), `${company} <- ${sender}`);
 });
 
+test('short names count as a whole, and the words beside them fit many companies', () => {
+  for (const [company, sender] of [
+    ['E.ON Energie', 'EON'], ['1&1 Internet', '1und1'], ['1&1 Telecom GmbH', '1&1'], ['VW Leasing', 'Volkswagen Leasing GmbH'], ['R+V Versicherung', 'R+V'], ['R+V Versicherung', 'R+V Allgemeine Versicherung AG'],
+    ['O2 Germany', 'O2'], ['O2 GmbH & Co. OHG', 'O2'], ['HP Deutschland', 'HP'], ['DA Direkt', 'DA Direkt Versicherung AG'], ['Dr. Klein', 'Dr. Klein Privatkunden AG'], ['MVV Energie', 'MVV'], ['Deutsche Bank AG', 'Deutsche Bank'],
+  ]) assert.ok(fits(company, 'Something', 'Rechnung', sender), `${company} <- ${sender}`);
+  for (const [company, sender] of [
+    ['E.ON Energie', 'MVV Energie AG'], ['MVV Energie', 'E.ON Energie Deutschland GmbH'], ['1&1 Internet', 'Vodafone Internet'], ['VW Leasing', 'Sixt Leasing SE'], ['M-net', 'GMX.net'], ['O2 Germany', 'CO2 Ausgleich'],
+    ['TK Krankenkasse', 'AOK Krankenkasse'], ['Gothaer Allgemeine Versicherung AG', 'R+V Allgemeine Versicherung AG'], ['Hannoversche Leben', 'Allianz Lebensversicherungs-AG'], ['Dr. Klein', 'Praxis Dr. med. Klein'],
+  ]) assert.ok(!fits(company, 'Something', 'Rechnung', sender), `${company} <- ${sender}`);
+});
+
+test('abbreviations are the same company', () => {
+  for (const [a, b] of [
+    ['TK', 'Techniker Krankenkasse'], ['TK', 'Die Techniker'], ['DKB', 'Deutsche Kreditbank AG'], ['ADAC', 'Allgemeiner Deutscher Automobil-Club e.V.'], ['DB Fernverkehr AG', 'Deutsche Bahn'], ['SWM', 'Stadtwerke München'],
+    ['VB Kraichgau', 'Volksbank Kraichgau'], ['Amex', 'American Express'], ['BVG', 'Berliner Verkehrsbetriebe'],
+  ]) for (const [company, sender] of [[a, b], [b, a]]) assert.ok(fits(company, 'Something', 'Rechnung', sender), `${company} <- ${sender}`);
+  for (const [company, sender] of [['DKB', 'Deutsche Bank'], ['Deutsche Bank', 'DB Fernverkehr'], ['TK', 'Telekom Techniker Service'], ['DIE ZEIT', 'Zeit für Brot'], ['Volksbank Kraichgau', 'Volksbank Stuttgart']]) assert.ok(!fits(company, 'Something', 'Rechnung', sender), `${company} <- ${sender}`);
+  assert.deepEqual(matcher('Techniker Krankenkasse', '').ask, ['techniker', 'tk']); // titles have one or the other
+});
+
+test('words with a common ending are about the word before it', () => {
+  for (const [company, name, title] of [['Vattenfall', 'Stromvertrag', 'Stromrechnung 2026'], ['', 'Gas', 'Gasrechnung 2026'], ['', 'Kita', 'Kitagebühren'], ['Fraenk', 'Handyvertrag', 'Handyrechnung Mai']]) assert.ok(fits(company, name, title), `${name} <- ${title}`);
+  for (const [name, title] of [['Gas', 'Gasse 5'], ['Auto', 'Automatik'], ['Reise-Krankenversicherung', 'Neue Preise ab 2026']]) assert.ok(!fits('', name, title), `${name} <- ${title}`);
+});
+
 test('a name counts as a whole', () => {
   assert.ok(!fits('', 'Hall-of-Game subscription', 'Jahreskontoauszug', 'BSH Bausparkasse Schwäbisch-Hall'));
   assert.ok(fits('', 'Hall-of-Game subscription', 'Rechnung', 'Hall of Game Ltd'));
@@ -45,5 +70,6 @@ test('what a contract is about only helps while the company is not known', () =>
 test('asks for parts of words that are the same in every spelling', () => {
   assert.deepEqual(matcher('Württembergische', 'Wohngebäude').ask, ['rttembergische', 'wohngeb']);
   assert.deepEqual(matcher('1&1', 'DSL').ask, ['1&1', 'dsl']);
-  assert.deepEqual(matcher('Deutsche Bank', 'Service').ask, ['Deutsche Bank']);
+  for (const company of ['Deutsche Bank', 'Deutsche Bank AG']) assert.deepEqual(matcher(company, 'Service').ask, ['deutsche bank']);
+  assert.deepEqual(matcher('O2 GmbH & Co. OHG', 'Handyvertrag').ask, ['o2', 'handy']);
 });

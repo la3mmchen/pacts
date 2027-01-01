@@ -95,6 +95,8 @@ const DEFAULTS = {
   remind: false, keep: false, terms: {}, loan: null, saving: null, insurance: null, home: null, memberIds: [],
 };
 export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);
+/** Earlier prices that were typos. They go together with the other changes, or not at all. */
+export const removedPricesSchema = z.object({ removedPrices: z.array(z.number().int()).max(100).default([]) });
 export const memberSchema = z.object({ name: text(60).min(1), kind: z.enum(['person', 'thing']) });
 export const credentialsSchema = z.object({
   username: z.string().trim().toLowerCase().regex(/^[a-z0-9._@-]{2,60}$/),

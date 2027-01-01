@@ -25,7 +25,7 @@ export const de: Messages = {
   keeping: 'Den behalte ich',
   tired: 'Von etwas genug?',
   whichAsk: 'Bei welchen soll Pacts vorher fragen?',
-  nothingRuns: 'Gerade läuft nichts.',
+  nothingRuns: 'Hier gibt es nichts zu kündigen.',
   anyTime: 'Du kannst jederzeit kündigen.',
   noLink: 'Pacts ist gerade nicht erreichbar.',
   wentWrong: 'Etwas ist schiefgegangen',
@@ -147,7 +147,7 @@ export const de: Messages = {
   changes: {
     title: 'Zuletzt', earlier: 'Früher', more: 'Mehr Änderungen', none: 'Noch keine Änderungen.', justNow: 'gerade eben', you: 'Du', contracts: (n) => `${n} Verträge`,
     parts: {
-      price: 'den Preis', terms: 'die Laufzeit', reminder: 'die Erinnerung', type: 'die Art', assignment: 'die Zuordnung', contact: 'die Kontaktdaten', notes: 'die Notizen', documents: 'die Dokumente', statements: 'die Mitteilungen', details: 'die Angaben',
+      price: 'den Betrag', terms: 'die Laufzeit', reminder: 'die Erinnerung', type: 'die Art', assignment: 'die Zuordnung', contact: 'die Kontaktdaten', notes: 'die Notizen', documents: 'die Dokumente', statements: 'die Mitteilungen', details: 'die Angaben',
     },
     short: { added: 'Angelegt', deleted: 'Gelöscht', cancelled: 'Gekündigt', kept: 'Bleibt', changed: (parts) => (parts ? `${parts.replace(/\b(den|die) /g, '')} geändert` : 'Geändert') },
     added: (who, what) => `${has(who)}${what} angelegt`,
@@ -203,7 +203,7 @@ export const de: Messages = {
     category: 'Bereich', cost: 'Kosten in €', income: 'Betrag in €', incomeHint: 'Was auf deinem Konto ankommt', often: 'Wie oft',
     covered: 'Zahlt bis zu (in €)', deductible: 'Selbstbeteiligung in €', deductibleHint: 'Was du zuerst selbst zahlst',
     usage: 'Verbrauch im Jahr in kWh', usageHint: 'Steht auf deiner letzten Rechnung', unitPrice: 'Preis pro kWh in Cent', basePrice: 'Grundpreis im Monat in €', meter: 'Zählernummer', deposit: 'Kaution in €',
-    earlierPrices: 'Frühere Preise', priceUntil: (price, until) => `${price}, bis ${until}`, removePrice: (price) => `Entfernen: ${price}`,
+    earlierPrices: 'Frühere Beträge', priceUntil: (price, until) => `${price}, bis ${until}`, removePrice: (price) => `Entfernen: ${price}`,
     frequency: { monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich', weekly: 'Wöchentlich', 'bi-weekly': 'Alle zwei Wochen', 'one-time': 'Einmalig' },
     borrowed: 'Geliehener Betrag in €', rate: 'Zinssatz in %', started: 'Beginn', fixedUntil: 'Zins fest bis', fixedHint: 'Leer lassen, wenn der Zins bis zum Ende fest ist',
     paysFrom: 'Auszahlung ab', paidOut: 'Auszahlung', payout: { monthly: 'Jeden Monat', once: 'Alles auf einmal' }, expected: 'Erwartet in €', guaranteed: 'Garantiert in €', paidIn: 'Bisher eingezahlt in €', paidInHint: 'Das steht alles in deiner jährlichen Mitteilung',

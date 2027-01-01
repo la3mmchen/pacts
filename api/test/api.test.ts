@@ -190,9 +190,11 @@ test('an old price is kept, and a correction is not', async () => {
 
   const [newest] = named(await state(), 'Paper').prices;
   const other = named(await state(), 'Streaming').id;
-  await call('DELETE', `/contracts/${other}/prices/${newest.id}`); // belongs to another contract
+  await call('PATCH', `/contracts/${other}`, { removedPrices: [newest.id] }); // belongs to another contract
   assert.equal(named(await state(), 'Paper').prices.length, 3);
-  assert.equal((await call('DELETE', `/contracts/${id}/prices/${newest.id}`)).status, 200);
+  assert.equal((await call('PATCH', `/contracts/${id}`, { name: '', removedPrices: [newest.id] })).status, 400);
+  assert.equal(named(await state(), 'Paper').prices.length, 3); // all or nothing
+  assert.equal((await call('PATCH', `/contracts/${id}`, { removedPrices: [newest.id] })).status, 200);
   assert.equal(named(await state(), 'Paper').prices.length, 2);
   assert.equal((await call('GET', '/export')).body.contracts.find((c: any) => c.id === id).prices.length, 2);
   await call('DELETE', `/contracts/${id}`);
@@ -212,7 +214,7 @@ test('typos, contracts that end and contracts that start later leave no wrong pr
   assert.deepEqual(await set({ amount: 540 }, '2027-03-28'), []);
   assert.deepEqual(await set({ amount: 54 }, '2027-04-10'), []); // noticed more than a month after adding
   assert.deepEqual(await set({ amount: 60 }, '2027-06-01'), [[54, '2027-06-01']]);
-  await call('DELETE', `/contracts/${id}/prices/${named(await state(), 'Paper').prices[0].id}`);
+  await call('PATCH', `/contracts/${id}`, { removedPrices: [named(await state(), 'Paper').prices[0].id] });
   assert.deepEqual(await set({ amount: 60.5 }, '2027-06-04'), []); // still a correction after removing the old price
   assert.deepEqual(await set({ amount: 60.501 }, '2027-08-01'), []); // the same in cents
 
@@ -282,6 +284,23 @@ test('what brings in money is a type of its own', async () => {
   await call('PATCH', `/contracts/${id}`, { direction: 'income' });
   assert.equal((await read()).direction, 'expense'); // the type decides
   await call('DELETE', `/contracts/${id}`);
+});
+
+test('a job for a limited time is over at its end', async () => {
+  const terms = { termEnd: '2027-06-30', noticeValue: 1, noticeUnit: 'months', renewalMonths: 0 };
+  const { id } = (await call('POST', '/contracts', { kind: 'income', name: 'Project', amount: 900, terms })).body;
+  const on = async (day: string) => {
+    now = day;
+    const { contracts, events } = await state();
+    return [events.filter((e: any) => e.contractId === id).map((e: any) => [e.type, e.date]), named({ contracts }, 'Project').deadline?.overdue];
+  };
+  assert.deepEqual(await on('2027-05-20'), [[['ends', '2027-06-30']], false]);
+  assert.deepEqual(await on('2027-06-20'), [[['ends', '2027-06-30']], false]); // also once it is too late to give notice
+  assert.deepEqual(await on('2027-07-15'), [[], true]);
+  await call('PATCH', `/contracts/${id}`, { kind: 'subscription' });
+  assert.deepEqual(await on('2027-07-15'), [[], false]); // anything else runs on
+  await call('DELETE', `/contracts/${id}`);
+  now = '2027-03-02';
 });
 
 test('people and things can be renamed and switched', async () => {

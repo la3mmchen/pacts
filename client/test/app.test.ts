@@ -86,11 +86,12 @@ function open(path = '/', language = 'en') {
       find(label, inside).click();
     },
     nav: (label: string) => find(label, '.top-links').click(),
-    /** Something in the menu behind the name. */
-    account: async (label: string) => {
-      if (!d.querySelector('.account-list')) d.querySelector('.account > button').click();
-      await until(() => find(label, '.account-list'), `Expected “${label}” behind the name`);
-      find(label, '.account-list').click();
+    /** Something in the menu that covers the page. */
+    menu: async (label: string) => {
+      d.querySelector('.account').click();
+      await until(() => d.querySelector('.menu').open, 'Expected the name to open the menu');
+      find(label, '.menu').click();
+      await until(() => !d.querySelector('.menu')?.open, 'Expected the menu to close');
     },
     type: async (label: string, value: string) => {
       const field = () => d.getElementById([...d.querySelectorAll('label')].find((l: any) => l.textContent === label)?.htmlFor);
@@ -126,7 +127,7 @@ test('signing in and out', async () => {
   await page.type('Password', DEMO_PASSWORD);
   await page.click('Sign in');
   await page.see('Mobile plan. Keep it?');
-  await page.account('Sign out');
+  await page.menu('Sign out');
   await page.see('quiet until one needs you');
 });
 
@@ -138,13 +139,22 @@ test('few things in the bar, the rest behind the name', async () => {
   assert.deepEqual([...page.d.querySelectorAll('.top .narrow-only')].map((x: any) => x.textContent), ['Now', 'Menu']); // all a phone shows, with the search
   assert.deepEqual(texts('.menu'), ['Close', 'Now', 'Contracts', 'Overview', '+ Add', 'Household', 'Change password', 'Deutsch', 'Sign out']);
 
-  const button = page.d.querySelector('.account > button');
-  const list = () => page.d.querySelector('.account-list');
+  // The name and "Menu" open the same one
+  const menu = page.d.querySelector('.menu');
+  for (const button of page.d.querySelectorAll('.account, .top button.narrow-only')) {
+    button.click();
+    assert.equal(menu.open, true);
+    await page.click('Close', '.menu');
+    assert.equal(menu.open, false);
+  }
+
+  const button = page.d.querySelector('.lately > button');
+  const list = () => page.d.querySelector('.lately-list');
   const shows = (open: boolean) => page.until(() => Boolean(list()) === open && button.getAttribute('aria-expanded') === String(open), `Expected the list to be ${open ? 'open' : 'closed'}`);
   button.click();
   await shows(true);
-  assert.deepEqual(texts('.account-list'), ['Household', 'Change password', 'Deutsch', 'Sign out']);
-  list().querySelector('a').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  page.d.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); // wherever the focus is
   await shows(false);
   assert.equal(page.d.activeElement, button);
   for (const leave of [() => page.d.querySelector('main').dispatchEvent(new w.Event('pointerdown', { bubbles: true })), () => page.d.querySelector('.finder input').focus()]) {
@@ -154,10 +164,13 @@ test('few things in the bar, the rest behind the name', async () => {
     leave();
     await shows(false);
   }
-  await page.account('Household');
+  await page.menu('Household');
   await page.see('Add someone or something');
+  button.click();
+  await shows(true);
+  w.history.back();
+  await page.see('Keep it?');
   await shows(false);
-  page.nav('Now');
   await page.click('What’s ahead'); // no longer in the bar, but always on the start page
   await page.see('Choose what asks you first');
 });
@@ -273,14 +286,14 @@ test('a new price keeps the old one', async () => {
   page.nav('Contracts');
   await page.click('Fibre internet');
   await page.click('Edit all');
-  assert.equal(page.d.querySelector('main').textContent.includes('Earlier prices'), false);
+  assert.equal(page.d.querySelector('main').textContent.includes('Earlier amounts'), false);
   await page.type('Cost in €', '44.90');
   await page.click('Save');
   await page.see('€44.90 now, €39.90 until March 2027.');
   await page.click('Edit all');
   await page.see('€39.90 a month, until March 2027');
   await page.click('Remove');
-  await page.until(() => !page.d.querySelector('main').textContent.includes('Earlier prices'), 'Expected the old price to be gone');
+  await page.until(() => !page.d.querySelector('main').textContent.includes('Earlier amounts'), 'Expected the old price to be gone');
   const kept = () => (db.prepare("SELECT COUNT(*) AS n FROM prices WHERE contract_id = (SELECT id FROM contracts WHERE name = 'Fibre internet')").get() as any).n;
   assert.equal(kept(), 1); // nothing is final before saving
   await page.type('Cost in €', '39.90');
@@ -366,8 +379,17 @@ test('the eye in the bar shows what happened lately', async () => {
   const list = () => page.d.querySelector('.lately-list');
   const rows = () => [...page.d.querySelectorAll('.lately-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
   assert.equal(eye.getAttribute('aria-label'), 'Lately');
+  const w = page.d.defaultView;
+  const online = w.fetch;
+  w.fetch = () => Promise.reject(new TypeError('offline'));
   eye.click();
-  await page.until(() => rows()[0]?.[0] === 'Dog insurance | Price changed · Tom | 1 minute ago', 'Expected what Tom just did');
+  await page.until(() => page.d.querySelector('.error')?.textContent.includes('can’t be reached'), 'Expected to hear that the list may be old');
+  eye.click();
+  w.fetch = online;
+  await page.until(() => !list(), 'Expected the list to close');
+  eye.click();
+  await page.until(() => !page.d.querySelector('.error'), 'Expected the message to go away');
+  await page.until(() => rows()[0]?.[0] === 'Dog insurance | Amount changed · Tom | 1 minute ago', 'Expected what Tom just did');
   assert.deepEqual([rows()[0][1], rows()[1], rows().length], [`/contracts/${id}`, ['Old paper | Deleted · You | 2 minutes ago', null], 6]);
   const titles = [...list().querySelectorAll('h2')].map((h: any) => h.textContent);
   assert.ok(titles.join() === 'Today,Earlier' || titles.join() === 'Earlier', titles.join()); // just after midnight, two minutes ago was yesterday
@@ -409,6 +431,7 @@ test('searching from any page', async () => {
   press('Enter');
   await page.see('Transit pass');
   await page.until(() => !list() && input.value === '', 'Expected the search to close');
+  assert.notEqual(page.d.activeElement, input); // or the eye stays away on phones
   input.focus();
   type('xyzzy');
   await page.until(() => list()?.textContent.includes('Nothing found'), 'Expected to hear that there is nothing');
@@ -458,7 +481,7 @@ test('checking the types Pacts guessed', async () => {
 
 test('renaming someone and turning them into a thing', async () => {
   const page = await signedIn('Nothing to do.');
-  await page.account('Household');
+  await page.menu('Household');
   await page.click('Add someone or something');
   await page.type('Name', 'Katzen');
   await page.click('Next');
@@ -480,7 +503,7 @@ test('renaming someone and turning them into a thing', async () => {
 
 test('inviting someone', async () => {
   const page = await signedIn('Nothing to do.');
-  await page.account('Household');
+  await page.menu('Household');
   await page.click('Invite Mia');
   await page.see('It works once');
   const guest = open(page.d.querySelector('[aria-label="Invite link"]').value.replace(base, ''));
@@ -496,7 +519,7 @@ test('inviting someone', async () => {
 
 test('changing the password', async () => {
   const page = await signedIn('Nothing to do.');
-  await page.account('Household');
+  await page.menu('Household');
   await page.click('Change password');
   await page.type('Current password', DEMO_PASSWORD);
   await page.type('New password', 'a-better-password');
@@ -717,12 +740,63 @@ test('what brings in money, and leaving the form without saving', async () => {
   await page.click('Edit all');
   await page.until(() => [...page.d.querySelectorAll('input')].some((i: any) => i.value === '1200.5'), 'Expected the form to start over');
 
+  // For a limited time, with someone asking to be reminded
+  const set = db.prepare('UPDATE contracts SET terms = ?, remind = ?, keep = 0 WHERE id = ?');
+  const panel = () => [page.d.querySelector('.panel p')?.textContent, ...[...page.d.querySelectorAll('.panel button')].map((b: any) => b.textContent)].join(' | ');
+  const reload = () => page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange')); // as if someone came back to the tab
+  const reopen = async (expected: string) => {
+    page.nav('Contracts');
+    await page.click('Rent from tenants');
+    reload();
+    await page.until(() => panel() === expected, `Expected “${expected}” instead of “${panel()}”`);
+  };
+  const term = (termEnd: string) => JSON.stringify({ termEnd, noticeValue: 1, noticeUnit: 'months', renewalMonths: 0 });
+  set.run('{}', 1, id);
+  await reopen('Add when you can cancel, and Pacts reminds you in time. | Add a date | I’m keeping this');
+  set.run(term('2027-03-20'), 0, id);
+  await reopen('It runs until 20 March.');
+  set.run(term('2027-02-20'), 0, id);
+  await reopen('The term ended on 20 February. Please add how it goes on. | Add a date | I’m keeping this');
+  await page.click('I’m keeping this');
+  await page.see('It just runs.');
+
+  // What asks can be switched off and on again in the same list
+  set.run(term('2028-12-31'), 1, id);
+  reload();
+  page.nav('Overview');
+  await page.see('from two contracts.');
+  page.nav('Now');
+  await page.click('What’s ahead');
+  await page.click('Choose what asks you first');
+  const box = () => [...page.d.querySelectorAll('.check')].find((l: any) => l.textContent.startsWith('Rent from tenants'))?.querySelector('input') as any;
+  await page.until(() => box()?.checked, 'Expected the rent to ask');
+  box().click();
+  await page.until(() => box() && !box().checked, 'Expected the rent to stay in the list');
+  set.run('{}', 0, id);
+  reload();
+
   page.nav('Overview');
   await page.see('€3,651 a month comes in, from two contracts.');
   assert.ok(![...page.d.querySelectorAll('.bars li li')].some((li: any) => li.textContent.startsWith('Rent from tenants'))); // that is where it goes
   await page.click('two contracts');
   await page.see('Only Income');
   assert.deepEqual([...page.d.querySelectorAll('.group h2')].map((h: any) => h.textContent), ['Income']);
+
+  // A pension that is paid out counts as income as well
+  db.prepare("UPDATE contracts SET kind = 'saving' WHERE id = ?").run(id);
+  reload();
+  page.nav('Overview');
+  await page.click('two contracts');
+  await page.until(() => page.d.querySelectorAll('.group li').length === 2, 'Expected as many as the line says');
+  // Without an amount there is nothing to say about it
+  db.exec("CREATE TEMP TABLE earned AS SELECT id, amount FROM contracts WHERE direction = 'income'; UPDATE contracts SET amount = 0 WHERE direction = 'income'");
+  const again = open('/overview');
+  await again.type('Username', 'lena');
+  await again.type('Password', 'a-better-password');
+  await again.click('Sign in');
+  await again.see('a year');
+  assert.ok(!again.d.querySelector('main').textContent.includes('comes in'));
+  db.exec('UPDATE contracts SET amount = (SELECT amount FROM earned WHERE earned.id = contracts.id) WHERE id IN (SELECT id FROM earned); DROP TABLE earned');
   db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
 });
 
@@ -747,13 +821,13 @@ test('everything in German, and switching the language', async () => {
   await page.click('Alles bearbeiten');
   await page.type('Name', 'Half a na');
   const box = page.d.querySelector('main form');
-  await page.account('English');
+  await page.menu('English');
   await page.see('Save');
   assert.equal(page.d.defaultView.localStorage.getItem('pacts-language'), 'en');
   assert.equal(page.d.documentElement.lang, 'en');
   assert.equal(page.d.querySelector('main form'), box); // still the same form, with what was typed
   assert.equal([...box.querySelectorAll('input')][0].value, 'Half a na');
-  await page.account('Deutsch');
+  await page.menu('Deutsch');
   await page.see('Speichern');
   assert.ok([...page.d.querySelectorAll('.menu-foot button')].some((b: any) => b.textContent === 'English')); // also on phones
 });

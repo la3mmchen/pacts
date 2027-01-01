@@ -58,7 +58,7 @@ interface Plan {
 function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan {
   const check: string[] = [];
   const euro = !old.currency || old.currency === 'EUR';
-  const amountIsFine = typeof old.amount === 'number' && old.amount >= 0;
+  const amountIsFine = typeof old.amount === 'number';
   if (!euro) check.push(`cost was ${old.amount ?? '?'} ${old.currency}, not converted`);
   else if (!amountIsFine) check.push('has no cost');
   const frequency = FREQUENCIES.includes(old.frequency) ? old.frequency : 'monthly';
@@ -109,14 +109,14 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
   const mentioned = [old.familyMember, ...old.coveredPersons].flatMap((value) => value.split(/[,;&/]/)).map((value) => value.trim().slice(0, 60)).filter(Boolean);
   const isEveryone = (value: string) => everyone.includes(value.toLowerCase());
   const category = old.needs.map((need) => BY_NEED[need]).find(Boolean) ?? BY_CATEGORY[old.category] ?? 'Other';
-  const income = old.direction === 'income';
+  const income = old.direction === 'income' || (old.amount ?? 0) < 0; // older ones only have a negative amount
   const kind = income ? 'income' : old.needs.includes('retirement') ? 'saving' : category === 'Insurance' ? 'insurance' : category === 'Home' ? 'home' : 'subscription';
   const { memberIds: _, ...input } = newContractSchema.parse({
     // Only a confirmed need says for sure that something is for retirement.
     kind,
     name: name.slice(0, NAME_LENGTH), company: old.company.slice(0, 120), reference: (old.reference || old.contractId).slice(0, 80),
     category,
-    amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: income ? 'income' : 'expense', notes, terms, contact, since: date(old.startDate) ?? null,
+    amount: euro && amountIsFine ? Math.abs(old.amount!) : 0, frequency, direction: income ? 'income' : 'expense', notes, terms, contact, since: date(old.startDate) ?? null,
     remind: runs({ kind }) && !ended && Boolean(old.optimizable), // what could be better is worth a question
   });
   return {

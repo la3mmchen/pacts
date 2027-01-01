@@ -1,16 +1,17 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { Account, AccountLinks } from './Account.tsx';
 import { list } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
+import { LanguageButton } from './LanguageButton.tsx';
 import { Lately } from './Lately.tsx';
 import { SearchBox } from './SearchBox.tsx';
 
 export function Layout() {
-  const { members, error, clearError } = useHousehold();
+  const { me, members, error, clearError, signOut } = useHousehold();
   const { pathname } = useLocation();
   const menu = useRef<HTMLDialogElement>(null);
+  const open = () => menu.current?.showModal();
   const close = () => menu.current?.close();
   useEffect(() => {
     close();
@@ -31,13 +32,21 @@ export function Layout() {
         <SearchBox />
         {add('wide-only')}
         <Lately />
-        <Account />
-        <button className="link ink narrow-only" onClick={() => menu.current?.showModal()}>{t.nav.menu}</button>
+        <button className="link ink account wide-only" aria-haspopup="dialog" onClick={open}><span>{me.name}</span></button>
+        <button className="link ink narrow-only" aria-haspopup="dialog" onClick={open}>{t.nav.menu}</button>
       </header>
       <dialog ref={menu} className="menu" aria-label={t.nav.menu}>
         <button className="link" onClick={close}>{t.nav.close}</button>
         <nav aria-label={t.nav.main}>{links}{add('')}</nav>
-        <div className="menu-foot"><span>{users.length > 1 ? t.nav.sharedBy(list(users)) : t.nav.signedInAs(users[0])}</span><div className="choices-row" onClick={close}><AccountLinks /></div></div>
+        <div className="menu-foot">
+          <span>{users.length > 1 ? t.nav.sharedBy(list(users)) : t.nav.signedInAs(users[0])}</span>
+          <div className="choices-row" onClick={close}>
+            <NavLink className="link" to="/household">{t.nav.household}</NavLink>
+            <NavLink className="link" to="/password">{t.login.change}</NavLink>
+            <LanguageButton />
+            <button type="button" className="link" onClick={signOut}>{t.nav.signOut}</button>
+          </div>
+        </div>
       </dialog>
       {error && <div className="error" role="alert"><span>{error}</span><button className="link" onClick={clearError}>OK</button></div>}
       <Outlet />

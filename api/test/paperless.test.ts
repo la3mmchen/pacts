@@ -161,6 +161,12 @@ test('nothing is offered only because of a word inside a document, or one word i
   // Of two contracts with one company, the better match gets the document
   const [giro, depot] = [add('ING', 'Girokonto'), add('ING', 'Depot')];
   assert.deepEqual([await offered(giro), await offered(depot)], [both('Girokonto Auszug', 'Neue Bedingungen'), both('Depotauszug', 'Neue Bedingungen')]);
+
+  // A name that does not say what it is about keeps the bills that an older contract would like to have too
+  SENDERS.push({ id: 24, name: 'Telekom Deutschland GmbH' });
+  DOCS.push({ id: 41, title: 'Mobilfunk-Rechnung', created: '2026-05-01', correspondent: 24, document_type: null, tags: [] });
+  const [mobile] = [add('Telekom', 'MagentaMobil M'), add('Telekom', 'Handy alt')];
+  assert.deepEqual(await offered(mobile), both('Mobilfunk-Rechnung'));
 });
 
 test('the import brings stored links and tagged documents', async () => {

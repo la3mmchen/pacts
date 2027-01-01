@@ -68,20 +68,20 @@ test('what happened lately, in both languages', () => {
   ];
   assert.deepEqual(all.map(changeText), [
     'Tom added Gym', '63 contracts added', 'You deleted Gym', 'Tom cancelled Gym', 'Tom decided to keep Gym', 'You decided to keep Gym',
-    'Tom changed the price of Gym', 'You changed the price and the notes of Gym', 'Tom changed Gym',
-    'You changed the type of 63 contracts', 'Price of Gym changed', '63 contracts changed',
+    'Tom changed the amount of Gym', 'You changed the amount and the notes of Gym', 'Tom changed Gym',
+    'You changed the type of 63 contracts', 'Amount of Gym changed', '63 contracts changed',
   ]);
   assert.deepEqual(all.map(shortChange), [
-    'Added · Tom', 'Added', 'Deleted · You', 'Cancelled · Tom', 'Kept · Tom', 'Kept · You', 'Price changed · Tom', 'Price and notes changed · You', 'Changed · Tom', 'Type changed · You', 'Price changed', 'Changed',
+    'Added · Tom', 'Added', 'Deleted · You', 'Cancelled · Tom', 'Kept · Tom', 'Kept · You', 'Amount changed · Tom', 'Amount and notes changed · You', 'Changed · Tom', 'Type changed · You', 'Amount changed', 'Changed',
   ]);
   setLanguage('de');
   assert.deepEqual(all.map(changeText), [
     'Tom hat Gym angelegt', '63 Verträge angelegt', 'Du hast Gym gelöscht', 'Tom hat Gym gekündigt', 'Tom hat entschieden, Gym zu behalten', 'Du hast entschieden, Gym zu behalten',
-    'Tom hat den Preis von Gym geändert', 'Du hast den Preis und die Notizen von Gym geändert', 'Tom hat Gym geändert',
-    'Du hast die Art von 63 Verträgen geändert', 'Preis von Gym geändert', '63 Verträge geändert',
+    'Tom hat den Betrag von Gym geändert', 'Du hast den Betrag und die Notizen von Gym geändert', 'Tom hat Gym geändert',
+    'Du hast die Art von 63 Verträgen geändert', 'Betrag von Gym geändert', '63 Verträge geändert',
   ]);
   assert.deepEqual(all.map(shortChange), [
-    'Angelegt · Tom', 'Angelegt', 'Gelöscht · Du', 'Gekündigt · Tom', 'Bleibt · Tom', 'Bleibt · Du', 'Preis geändert · Tom', 'Preis und Notizen geändert · Du', 'Geändert · Tom', 'Art geändert · Du', 'Preis geändert', 'Geändert',
+    'Angelegt · Tom', 'Angelegt', 'Gelöscht · Du', 'Gekündigt · Tom', 'Bleibt · Tom', 'Bleibt · Du', 'Betrag geändert · Tom', 'Betrag und Notizen geändert · Du', 'Geändert · Tom', 'Art geändert · Du', 'Betrag geändert', 'Geändert',
   ]);
 });
 

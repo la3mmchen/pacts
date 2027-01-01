@@ -39,6 +39,12 @@ type Amount = Pick<Contract, 'amount' | 'frequency'>;
 export const cost = (c: Amount & { direction?: Contract['direction'] }) => `${c.direction === 'income' ? '+' : ''}${euro(c.amount)} ${t.frequency[c.frequency]}`;
 
 export const membersOf = (c: Contract, members: Member[]) => members.filter((m) => c.memberIds.includes(m.id));
+/** What running contracts cost and bring in each month: "€15.00 and +€2,000.00" */
+export function moneyOf(contracts: Contract[]): string {
+  const sum = (direction: Contract['direction']) => contracts.filter((c) => c.status === 'active' && c.direction === direction).reduce((total, c) => total + c.monthly, 0);
+  const [out, income] = [sum('expense'), sum('income')];
+  return list([out ? euro(out) : '', income ? `+${euro(income)}` : ''].filter(Boolean));
+}
 /** What someone or something costs. Shared contracts are only counted, because nobody really pays an even part of them. */
 export function costOf(member: Member, contracts: Contract[], members: Member[]): string {
   const all = contracts.filter((c) => c.status === 'active' && c.memberIds.includes(member.id));
@@ -46,11 +52,15 @@ export function costOf(member: Member, contracts: Contract[], members: Member[])
   // For a thing, everything counts. A person shares a contract only with other people, not with the car it is for.
   const own = member.kind === 'thing' ? all : all.filter((c) => membersOf(c, members).filter((m) => m.kind === 'person').length === 1);
   const shared = all.length - own.length;
-  const sum = own.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
-  return [own.length && t.household.own(own.length, member.kind === 'person' ? member.name : '', sum ? euro(sum) : ''), shared && t.household.shared(shared)].filter(Boolean).join(' ');
+  return [own.length && t.household.own(own.length, member.kind === 'person' ? member.name : '', moneyOf(own)), shared && t.household.shared(shared)].filter(Boolean).join(' ');
 }
 /** Someone decided to keep it, or it brings in money, so nothing about cancelling comes up. */
-export const isKept = (c: Contract) => (c.keep || c.kind === 'income') && !c.remind;
+export const isKept = (c: Contract) => (c.keep || (c.kind === 'income' && !c.deadline?.overdue)) && !c.remind;
+/** When it is over, if it does not just run on: no notice is known, or it is a job for two years. */
+export function fixedEnd({ deadline, kind, remind, terms }: Contract, today: string): string | null {
+  const fixed = !deadline || (kind === 'income' && !terms.renewalMonths && (!remind || deadline.anyTime));
+  return fixed && terms.termEnd && terms.termEnd >= today ? terms.termEnd : null;
+}
 export const keptText = (c: Contract) => (c.kind === 'income' ? t.contract.justRuns : t.contract.keeping);
 /** Pacts will ask before it renews. Keeping it for good would silently switch that off. */
 export const willAsk = (c: Contract) => c.remind && Boolean(c.deadline?.cancelBy) && !c.deadline?.overdue;
@@ -172,8 +182,9 @@ export function when(c: Contract, today: string): string {
   if (c.status === 'cancelled') return c.endsOn ? w.ends(shortDate(c.endsOn, today)) : w.cancelled;
   if (c.kind === 'loan') return c.payoff ? w.until(year(c.payoff)) : '';
   if (c.kind === 'saving') return c.saving?.payoutDate ? (c.saving.payoutType === 'once' ? w.in : w.from)(year(c.saving.payoutDate)) : '';
-  if (!c.deadline) return c.terms.termEnd && c.terms.termEnd >= today ? w.until(shortDate(c.terms.termEnd, today)) : '';
-  if (isKept(c)) return '';
+  const end = fixedEnd(c, today);
+  if (end) return w.until(shortDate(end, today));
+  if (!c.deadline || isKept(c)) return '';
   if (c.deadline.overdue) return w.check;
   return c.deadline.anyTime ? w.anyTime : w.by(shortDate(c.deadline.cancelBy!, today));
 }
