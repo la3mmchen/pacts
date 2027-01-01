@@ -4,6 +4,7 @@ import { api } from '../api.ts';
 import { Field } from '../Fields.tsx';
 import { LanguageButton } from '../LanguageButton.tsx';
 import { t } from '../i18n/index.ts';
+import { Quote } from '../Quote.tsx';
 
 function Form({ path, withName, withCode, isNew, button, onDone }: { path: string; withName?: boolean; withCode?: boolean; isNew?: boolean; button: string; onDone: () => void }) {
   const [name, setName] = useState('');
@@ -42,6 +43,7 @@ export function SignIn({ setup, codeNeeded, onDone }: { setup: boolean; codeNeed
   return (
     <main className="page narrow">
       <div className="say"><h1>{setup ? t.login.welcome : 'Pacts'}</h1><p className="muted">{setup ? t.login.welcomeText : t.login.text}</p></div>
+      {!setup && <Quote />}
       {setup ? <Form path="/auth/setup" withName withCode={codeNeeded} isNew button={t.login.start} onDone={onDone} /> : <Form path="/auth/login" button={t.login.signIn} onDone={onDone} />}
       <LanguageButton />
     </main>

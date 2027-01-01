@@ -95,6 +95,8 @@ a.pop-row:is(:hover, :focus-visible), a.pop-row:is(:hover, :focus-visible) :is(s
 .answers { margin-top: auto; padding-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
 .answers .solid { flex: 1 1 140px; }
 .undo { font-weight: 500; }
+.future { padding: 12px 0; }
+blockquote { margin: 0; max-width: 20em; font-size: clamp(26px, 3.2vw, 40px); font-weight: 600; line-height: 1.15; letter-spacing: -0.025em; text-wrap: balance; }
 .problem { font-weight: 600; }
 .problem::before { content: '! '; color: var(--blue); }
 .letter { width: 100%; max-width: 640px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; font-size: 16px; line-height: 1.5; resize: vertical; }

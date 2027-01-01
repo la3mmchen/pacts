@@ -121,6 +121,7 @@ async function signedIn(greeting = 'Keep it?') {
 test('signing in and out', async () => {
   const page = open();
   await page.type('Username', 'lena');
+  assert.equal(page.d.querySelector('main blockquote')?.textContent, 'that was a problem for future-me. now I am future me.');
   await page.type('Password', 'wrong');
   await page.click('Sign in');
   await page.see('Wrong username or password');
@@ -685,6 +686,7 @@ test('marking contracts to come back to', async () => {
   await page.click('Sign in');
   const marked = () => (db.prepare('SELECT name FROM contracts WHERE revisit = 1 ORDER BY name').all() as any[]).map((c) => c.name).join();
   const reminder = () => page.d.querySelector('main a.revisit');
+  const quote = () => page.d.querySelector('main blockquote[lang=en]')?.textContent;
   const mark = async (name: string, expected: string) => {
     page.nav('Contracts');
     await page.click(name);
@@ -696,7 +698,7 @@ test('marking contracts to come back to', async () => {
   await page.see('What’s ahead');
   const button = () => page.d.querySelector('.top .marked > button');
   const rows = () => [...page.d.querySelectorAll('.marked .pop-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
-  assert.deepEqual([Boolean(reminder()), Boolean(button())], [false, false]); // nothing in the bar without a reason
+  assert.deepEqual([Boolean(reminder()), Boolean(button()), quote()], [false, false, undefined]); // nothing in the bar without a reason
 
   await mark('Streaming', 'Streaming');
   await page.until(() => page.d.querySelector('main .switch[aria-checked=true]'), 'Expected the switch to be on');
@@ -706,6 +708,7 @@ test('marking contracts to come back to', async () => {
   assert.equal(marked(), 'Streaming');
   page.nav('Now');
   await page.until(() => reminder()?.textContent === 'Come back to Streaming', 'Expected the name on the start page');
+  assert.equal(quote(), 'that was a problem for future-me. now I am future me.');
   reminder().click();
   await page.click('Come back to this soon');
   await page.until(() => marked() === '', 'Expected the mark to be gone');
@@ -721,8 +724,6 @@ test('marking contracts to come back to', async () => {
   const id = (name: string) => (db.prepare('SELECT id FROM contracts WHERE name = ?').get(name) as any).id;
   assert.deepEqual(rows().sort(), [['Mortgage | Kontor Bank | €1,180.00 a month', `/contracts/${id('Mortgage')}`], ['Streaming | Filmhaus | €15.00 a month', `/contracts/${id('Streaming')}`]]);
   assert.equal(Boolean(page.d.querySelector('.marked .pop-more')), false);
-  const quote = (where: string) => page.d.querySelector(`${where} p[lang=en] q`)?.textContent;
-  assert.equal(quote('.marked'), 'that was a problem for future-me. now I am future me.');
   page.d.querySelector(`.marked a[href="/contracts/${id('Mortgage')}"]`).click();
   await page.see('Paid off in 2045.');
   await page.until(() => !rows().length, 'Expected the list to close');
@@ -730,12 +731,10 @@ test('marking contracts to come back to', async () => {
   await page.until(reminder, 'Expected the start page');
   reminder().click();
   await page.see('Only the ones to come back to');
-  assert.equal(quote('main'), 'that was a problem for future-me. now I am future me.');
   const names = () => [...page.d.querySelectorAll('.group li')].map((li: any) => li.querySelector('span').textContent);
   assert.deepEqual(names(), ['MortgageHome · come back soon', 'StreamingLeisure · come back soon']);
   await page.click('Only the ones to come back to');
   await page.until(() => names().length > 2, 'Expected all contracts');
-  assert.equal(quote('main'), undefined); // only where it makes sense
   db.exec('UPDATE contracts SET revisit = 1 WHERE id IN (SELECT id FROM contracts LIMIT 7)');
   page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange'));
   button().click();

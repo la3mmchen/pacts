@@ -5,6 +5,7 @@ import { About, Sentence } from '../About.tsx';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
 import { TaskView } from '../TaskView.tsx';
+import { Quote } from '../Quote.tsx';
 import { Timeline } from '../Timeline.tsx';
 import { type Choice, type Contract, runs, type Task } from '../types.ts';
 import { t } from '../i18n/index.ts';
@@ -73,9 +74,14 @@ export function Now() {
       <p className="muted">{longDay(today)}{tasks.length > 1 && `, ${t.now.openQuestions(tasks.length)}`}</p>
       {body}
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
+      {!year && marked.length > 0 && (
+        <figure className="future">
+          <Quote />
+          <figcaption><Link className="link revisit" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link></figcaption>
+        </figure>
+      )}
       {!year && contracts.length > 0 && (
         <div className="choices-row">
-          {marked.length > 0 && <Link className="link revisit narrow-only" to={marked.length > 1 ? '/contracts?marked=1' : `/contracts/${marked[0].id}`}>{t.now.revisit(marked.length > 1 ? t.now.contracts(marked.length) : marked[0].name)}</Link>}
           {contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
           <Link className={`link quiet${soon ? ' wide-only' : ''}`} to="/ahead">{t.nav.ahead}</Link>
         </div>

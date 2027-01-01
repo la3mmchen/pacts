@@ -4,7 +4,6 @@ import { moneyOf, when } from '../copy.ts';
 import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
-import { FutureMe } from '../Marked.tsx';
 
 const GROUPS: ['loans' | 'savings' | 'home' | 'insurance' | 'subscriptions' | 'income' | 'cancelled', (c: Contract) => boolean][] = [
   ['loans', (c) => c.status === 'active' && c.kind === 'loan'],
@@ -52,7 +51,6 @@ export function All() {
   return (
     <main className="page">
       <h1>{t.allContracts}</h1>
-      {marked && <FutureMe />}
       <div className="filters">
         <div className="filter">
           <label htmlFor="who">{t.all.showing}</label>
