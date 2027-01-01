@@ -116,10 +116,14 @@ function Status({ contract: c, today, asked }: { contract: Contract; today: stri
 /** Loans and savings: how it goes on over the years. */
 function Plan({ contract: c, today, asked }: { contract: Contract; today: string; asked: boolean }) {
   const { title, text } = headline(c, today);
+  // Without these, there is no chart or no amount to look forward to
+  const noStart = c.kind === 'saving' && !c.since && c.saving?.paidIn === undefined && !c.statements.length;
+  const missing = c.kind === 'loan' ? !c.series : noStart || !c.saving?.payoutDate || !c.saving.expected;
   return (
     <section className="plan">
       {title !== c.name && <h2>{title}</h2>}
-      <p>{text}</p>
+      <p>{text}{noStart && ` ${t.contract.addStart}`}</p>
+      {missing && <p><Link to={`/contracts/${c.id}/edit`}>{t.contract.addDetails}</Link></p>}
       {c.progress && <div className="progress"><p>{progressOf(c.progress)}</p><div aria-hidden="true"><i style={{ width: `${c.progress.share * 100}%` }} /></div></div>}
       {c.growth && <p>{growthOf(c)}</p>}
       {c.series && <Chart series={c.series} today={today} unit={c.loan ? 'left' : 'paidIn'} label={c.loan ? t.chart.leftOf(c.name) : t.chart.paidInto(c.name)} />}

@@ -112,7 +112,7 @@ export const de: Messages = {
     addCancel: 'Trag ein, wann du kündigen kannst, dann erinnert dich Pacts rechtzeitig.',
     termOver: (date) => `Die Laufzeit endete am ${date}. Bitte trag ein, wie es weitergeht.`,
     by: (date, months) => `Kündbar bis zum ${date}${otherwise(months)}.`,
-    addDate: 'Datum eintragen',
+    addDate: 'Datum eintragen', addDetails: 'Zu den Angaben', addStart: 'Trag ein, wann es losging, dann siehst du, wie es wächst.',
     for: 'für',
     soFar: (amount, since) => `Seit ${since} etwa ${amount}.`, since: (date) => `Seit ${date}.`,
     prices: (now, earlier) => `Jetzt ${now}, ${earlier.map(([price, until]) => `bis ${until} ${price}`).join(', ')}.`,

@@ -112,7 +112,7 @@ export const en = {
     addCancel: 'Add when you can cancel, and Pacts reminds you in time.',
     termOver: (date: string) => `The term ended on ${date}. Please add how it goes on.`,
     by: (date: string, months?: number) => `Cancel by ${date}${otherwise(months)}.`,
-    addDate: 'Add a date',
+    addDate: 'Add a date', addDetails: 'Go to the details', addStart: 'Add when it started to see how it grows.',
     for: 'for',
     soFar: (amount: string, since: string) => `About ${amount} since ${since}.`, since: (date: string) => `Since ${date}.`,
     prices: (now: string, earlier: [price: string, until: string][]) => `${now} now, ${earlier.map(([price, until]) => `${price} until ${until}`).join(', ')}.`,

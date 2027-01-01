@@ -744,6 +744,52 @@ test('marking contracts to come back to', async () => {
   db.exec('UPDATE contracts SET revisit = 0');
 });
 
+test('a loan or pension without details leads to the form, and then shows its chart', async () => {
+  const id = (name: string) => (db.prepare('SELECT id FROM contracts WHERE name = ?').get(name) as any).id;
+  const [loan, pension] = [id('Car loan'), id('Private pension')];
+  const before = db.prepare('SELECT id, loan, saving, since FROM contracts WHERE id IN (?, ?)').all(loan, pension) as any[];
+  const statements = db.prepare('SELECT * FROM statements WHERE contract_id = ?').all(pension) as any[];
+  db.prepare('UPDATE contracts SET loan = NULL WHERE id = ?').run(loan);
+  db.prepare('UPDATE contracts SET saving = NULL, since = NULL WHERE id = ?').run(pension);
+  db.prepare('DELETE FROM statements WHERE contract_id = ?').run(pension);
+
+  const page = open(`/contracts/${loan}`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  const chart = () => Boolean(page.d.querySelector('.plan .chart'));
+  const link = () => [...page.d.querySelectorAll('.plan a')].some((a: any) => a.textContent === 'Go to the details');
+  await page.see('Add the loan details to see when it’s paid off.');
+  assert.equal(chart(), false);
+  await page.click('Go to the details');
+  await page.type('Amount borrowed in €', '14000');
+  await page.type('Interest rate in %', '3.9');
+  await page.type('Started on', '01.01.2025');
+  await page.click('Save');
+  await page.see('Paid off in 20');
+  assert.deepEqual([chart(), link()], [true, false]);
+
+  page.nav('Contracts');
+  await page.click('Private pension');
+  await page.see('Add the payout date to see what’s ahead. Add when it started to see how it grows.');
+  assert.equal(chart(), false);
+  await page.click('Go to the details');
+  await page.type('Pays out from', '01.07.2058');
+  await page.type('Expected in €', '380');
+  await page.click('Save');
+  await page.see('About €380 a month from 2058.');
+  await page.see('Add when it started to see how it grows.'); // an amount, but still no line to draw
+  assert.deepEqual([chart(), link()], [false, true]);
+  await page.click('Go to the details');
+  await page.type('Since', '01.06.2014');
+  await page.click('Save');
+  await page.see('Drag to any year');
+  assert.deepEqual([chart(), link()], [true, false]);
+
+  for (const c of before) db.prepare('UPDATE contracts SET loan = ?, saving = ?, since = ? WHERE id = ?').run(c.loan, c.saving, c.since, c.id);
+  for (const s of statements) db.prepare('INSERT INTO statements (id, contract_id, date, value, paid_in) VALUES (?, ?, ?, ?, ?)').run(s.id, s.contract_id, s.date, s.value, s.paid_in);
+});
+
 test('back leads to the same place in a list, with the same parts open', async () => {
   const page = open('/contracts?by=company');
   await page.type('Username', 'lena');
