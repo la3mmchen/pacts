@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
-import { costOf, costSoFar, detailsOf, eventMessage, growthOf, mailLink, pricesOf, progressOf, webLink } from '../src/copy.ts';
+import { cost, costOf, costSoFar, detailsOf, eventMessage, growthOf, isKept, mailLink, pricesOf, progressOf, webLink } from '../src/copy.ts';
 import { emptyDraft, parseNumber, toDraft, toInput } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -146,6 +146,13 @@ test('picking the wrong type by mistake loses nothing', () => {
   // Emptied on purpose
   assert.equal(sent(c, { meter: '' }).home, null);
   assert.deepEqual(sent({ ...c, kind: 'saving', saving: { payoutType: 'once', expected: 5 } } as Contract, { expected: '' }).saving, { payoutType: 'once' });
+});
+
+test('what brings in money has a plus and asks nothing', () => {
+  const job = { ...toInput({ ...emptyDraft('income'), name: 'Job', amount: '2.450' }, '2027-03-02'), status: 'active', direction: 'income', monthly: 2450, prices: [{ id: 1, amount: 2300, monthly: 2300, frequency: 'monthly', until: '2026-03-01' }] } as unknown as Contract;
+  assert.deepEqual([cost(job), isKept(job), isKept({ ...job, remind: true })], ['+€2,450.00 a month', true, false]);
+  assert.equal(pricesOf(job), '€2,450.00 now, €2,300.00 until March 2026.');
+  assert.throws(() => toInput({ ...emptyDraft('income'), name: 'Job', amount: 'much' }, '2027-03-02'), /^Error: Amount/);
 });
 
 test('how far a loan is, and how savings do', () => {

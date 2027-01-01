@@ -34,7 +34,9 @@ export function ago(at: string, now = new Date()): string {
 
 export const list = (names: string[]) => new Intl.ListFormat(t.locale).format(names);
 
-export const cost = (c: Pick<Contract, 'amount' | 'frequency'>) => `${euro(c.amount)} ${t.frequency[c.frequency]}`;
+type Amount = Pick<Contract, 'amount' | 'frequency'>;
+/** "€15.00 a month", and with a plus if it comes in. */
+export const cost = (c: Amount & { direction?: Contract['direction'] }) => `${c.direction === 'income' ? '+' : ''}${euro(c.amount)} ${t.frequency[c.frequency]}`;
 
 export const membersOf = (c: Contract, members: Member[]) => members.filter((m) => c.memberIds.includes(m.id));
 /** What someone or something costs. Shared contracts are only counted, because nobody really pays an even part of them. */
@@ -47,8 +49,9 @@ export function costOf(member: Member, contracts: Contract[], members: Member[])
   const sum = own.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
   return [own.length && t.household.own(own.length, member.kind === 'person' ? member.name : '', sum ? euro(sum) : ''), shared && t.household.shared(shared)].filter(Boolean).join(' ');
 }
-/** Someone decided to keep it, so nothing about cancelling comes up. */
-export const isKept = (c: Contract) => c.keep && !c.remind;
+/** Someone decided to keep it, or it brings in money, so nothing about cancelling comes up. */
+export const isKept = (c: Contract) => (c.keep || c.kind === 'income') && !c.remind;
+export const keptText = (c: Contract) => (c.kind === 'income' ? t.contract.justRuns : t.contract.keeping);
 /** Pacts will ask before it renews. Keeping it for good would silently switch that off. */
 export const willAsk = (c: Contract) => c.remind && Boolean(c.deadline?.cancelBy) && !c.deadline?.overdue;
 
@@ -56,7 +59,7 @@ export const willAsk = (c: Contract) => c.remind && Boolean(c.deadline?.cancelBy
 export function pricesOf(c: Contract): string {
   const earlier = c.prices.filter((p, i) => p.monthly !== (c.prices[i - 1] ?? c).monthly).slice(0, 3); // a removed typo can leave the same price twice
   if (!c.amount || !earlier.length) return '';
-  const show = [c, ...earlier].every((p) => p.frequency === 'monthly') ? (p: Pick<Contract, 'amount' | 'frequency'>) => euro(p.amount) : cost;
+  const show = [c, ...earlier].every((p) => p.frequency === 'monthly') ? (p: Amount) => euro(p.amount) : ({ amount, frequency }: Amount) => cost({ amount, frequency });
   return t.contract.prices(show(c), earlier.map((p) => [show(p), monthYear(p.until)]));
 }
 /** Roughly what a contract has cost so far. Months before the first known price count with that one. */
@@ -139,7 +142,7 @@ export function eventMessage(event: Event, c: Contract, today: string): Message 
   const date = shortDate(event.date, today);
   switch (event.type) {
     case 'deadline': return { title: m.keepIt(c.name), text: `${m.decide(date, c.terms.renewalMonths)} ${m.askBefore}` };
-    case 'renews': return { title: m.renews(c.name), text: isKept(c) ? t.contract.keeping : chanceToCancel(c, event.date, today) };
+    case 'renews': return { title: m.renews(c.name), text: isKept(c) ? keptText(c) : chanceToCancel(c, event.date, today) };
     case 'payment': return { title: m.payment(euro(c.amount), c.name), text: m.due(date) };
     case 'anniversary': {
       const soFar = costSoFar(c, today);
@@ -147,7 +150,7 @@ export function eventMessage(event: Event, c: Contract, today: string): Message 
     }
     case 'ends':
       if (c.status === 'cancelled') return { title: m.ends(c.name), text: m.cancelledUntil(date) };
-      return { title: m.termEnds(c.name), text: c.deadline?.cancelBy && !isKept(c) ? chanceToCancel(c, event.date, today) : m.runsUntil(date, c.keep || Boolean(c.deadline)) };
+      return { title: m.termEnds(c.name), text: c.deadline?.cancelBy && !isKept(c) ? chanceToCancel(c, event.date, today) : m.runsUntil(date, isKept(c) || Boolean(c.deadline)) };
     case 'rate': return { title: m.newRate(year(event.date)), text: m.rateEnds(c.name, monthYear(event.date), roundEuro(c.leftAtFixedUntil ?? 0)) };
     case 'payoff': return { title: m.paidOff(year(event.date)), text: `${m.sameRate(c.name)} ${m.lessToPay(euro(c.monthly))}` };
     case 'payout': return savingMessage(c);
@@ -184,6 +187,13 @@ export function changeText({ action, parts, by, mine, contracts }: Change): stri
   // More than two things are easier to look up than to read
   if (action === 'changed') return w.changed(who, parts.length < 3 ? list(parts.map((part) => w.parts[part])) : '', what, many);
   return w[action](who, what);
+}
+
+/** "Price changed · Tom", below the name of the contract */
+export function shortChange({ action, parts, by, mine }: Change): string {
+  const w = t.changes;
+  const what = action === 'changed' ? w.short.changed(parts.length < 3 ? list(parts.map((part) => w.parts[part])) : '') : w.short[action];
+  return [what, mine ? w.you : by].filter(Boolean).join(' · ');
 }
 
 /** Only real web addresses become links. */

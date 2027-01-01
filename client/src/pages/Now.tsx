@@ -1,17 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { eventLine, eventMessage, longDay, monthYear, shortDate, wholeEuro } from '../copy.ts';
+import { eventLine, eventMessage, isKept, longDay, monthYear, shortDate, wholeEuro } from '../copy.ts';
 import { About, Sentence } from '../About.tsx';
-import { ChangeList } from '../ChangeList.tsx';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
 import { TaskView } from '../TaskView.tsx';
 import { Timeline } from '../Timeline.tsx';
-import { type Choice, runs, type Task } from '../types.ts';
+import { type Choice, type Contract, runs, type Task } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
 export function Now() {
-  const { today, tasks, contracts, events, changes, me, change } = useHousehold();
+  const { today, tasks, contracts, events, me, change } = useHousehold();
   const [last, setLast] = useState<{ id: number; text: string } | null>(null);
   const [place, setPlace] = useState<Place>({});
   const contract = (id: number) => contracts.find((c) => c.id === id)!;
@@ -46,10 +45,13 @@ export function Now() {
 
   const next = events[0];
   const upNext = next ? eventLine(next, contract(next.contractId)) : '';
-  const running = contracts.filter((c) => runs(c) && c.status === 'active' && !c.keep);
+  const running = contracts.filter((c) => runs(c) && c.status === 'active' && !isKept(c));
   const nobodyAsks = running.length > 0 && !running.some((c) => c.remind && c.deadline?.cancelBy);
   const active = contracts.filter((c) => c.status === 'active');
-  const sum = active.filter((c) => c.direction === 'expense').reduce((total, c) => total + c.monthly, 0);
+  const sum = (direction: Contract['direction']) => {
+    const total = active.filter((c) => c.direction === direction).reduce((all, c) => all + c.monthly, 0);
+    return total ? wholeEuro(total) : '';
+  };
   const count = t.now.contracts(active.length);
   const soon = !year && !tasks.length && events.length > 1; // on narrow screens, which have no timeline
   let body;
@@ -62,7 +64,7 @@ export function Now() {
   else if (!contracts.length) {
     body = <><div className="say"><h1 className="huge">{t.now.hello(me.name)}</h1><p>{t.now.first}</p></div><div className="answers"><Link className="solid" to="/add">{t.addOne}</Link></div></>;
   } else {
-    body = <div className="say" aria-live="polite"><h1 className="huge">{t.now.nothing}</h1>{active.length > 0 && <p><Sentence text={t.now.have(count, sum ? wholeEuro(sum) : '')} part={count} to="/contracts" /></p>}<p>{next ? <Sentence text={t.now.next(upNext, monthYear(next.date))} part={upNext} to={`/contracts/${next.contractId}`} /> : t.now.justRuns}</p>{nobodyAsks && <Link className="link" to="/ask">{t.whichAsk}</Link>}</div>;
+    body = <div className="say" aria-live="polite"><h1 className="huge">{t.now.nothing}</h1>{active.length > 0 && <p><Sentence text={t.now.have(count, sum('expense'), sum('income'))} part={count} to="/contracts" /></p>}<p>{next ? <Sentence text={t.now.next(upNext, monthYear(next.date))} part={upNext} to={`/contracts/${next.contractId}`} /> : t.now.justRuns}</p>{nobodyAsks && <Link className="link" to="/ask">{t.whichAsk}</Link>}</div>;
   }
 
   return (
@@ -77,13 +79,6 @@ export function Now() {
         </div>
       )}
       {soon && <section className="soon"><h2 className="label">{t.now.soon}</h2>{rows(items.slice(1, 4))}<Link className="link" to="/ahead">{t.nav.ahead}</Link></section>}
-      {!year && !tasks.length && contracts.length > 0 && changes.length > 0 && (
-        <section className="lately">
-          <h2 className="label">{t.changes.title}</h2>
-          <ChangeList changes={changes.slice(0, 3)} short />
-          {changes.length > 3 && <Link className="link" to="/changes">{t.changes.more}</Link>}
-        </section>
-      )}
       {items.length > 0 && <Timeline items={items} today={today} place={shown.length ? place : {}} onPick={setPlace} />}
     </main>
   );

@@ -129,6 +129,8 @@ export const MIGRATIONS = [
     SELECT p.contract_id, NULL, NULL, 'changed', '["price"]', MIN(p.until || ' 12:00:00', CURRENT_TIMESTAMP)
       FROM prices p JOIN contracts c ON c.id = p.contract_id WHERE p.until > substr(c.created_at, 1, 10)
     ORDER BY at;`,
+  // What brings in money becomes a kind of its own. The old app said which contracts do, so this is no guess.
+  "UPDATE contracts SET kind = 'income', kind_guessed = 0 WHERE direction = 'income' AND kind NOT IN ('loan', 'saving')",
 ];
 
 export type Db = DatabaseSync;

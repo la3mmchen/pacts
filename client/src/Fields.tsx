@@ -39,7 +39,7 @@ export const KindField = ({ draft, set }: FieldsProps) => <Select label={t.field
 
 export const CostFields = ({ draft, set }: FieldsProps) => (
   <Row>
-    <Field label={t.fields.cost} money value={draft.amount} onChange={(amount) => set({ amount })} />
+    <Field label={draft.kind === 'income' ? t.fields.income : t.fields.cost} money value={draft.amount} onChange={(amount) => set({ amount })} hint={draft.kind === 'income' ? t.fields.incomeHint : undefined} />
     <Select label={t.fields.often} value={draft.frequency} onChange={(f) => set({ frequency: f as Draft['frequency'] })}
       options={Object.entries(t.fields.frequency)} />
   </Row>

@@ -190,17 +190,20 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   app.get('/api/contracts/:id/documents', async (req, res) => {
     res.json(await documents().documents(store.documentIds(store.contract(id(req)).id)));
   });
-  const people = () => store.members().map((m) => m.name);
+  /** What may belong to a contract, without what was turned down. Cancelled contracts still have their documents. */
+  const suggested = (contract: { id: number; company: string; name: string }, without: number[] = []) => documents().suggest(contract, {
+    without: [...without, ...store.rejectedIds(contract.id)], people: store.members().map((m) => m.name), others: store.contracts().filter((c) => c.id !== contract.id),
+  });
   /** Without a search text: what may belong to this contract. */
   app.get('/api/contracts/:id/documents/search', async (req, res) => {
-    const { id: contractId, company, name } = store.contract(id(req));
+    const contract = store.contract(id(req));
     const q = z.string().trim().max(200).default('').parse(req.query.q);
-    res.json(await (q ? documents().search(q) : documents().suggest(company, name, { without: store.rejectedIds(contractId), people: people() })));
+    res.json(await (q ? documents().search(q) : suggested(contract)));
   });
-  /** What the contract's page offers by itself: nothing linked, nothing turned down, and only good matches. */
+  /** What the contract's page offers by itself: only what is not linked yet. */
   app.get('/api/contracts/:id/documents/suggested', async (req, res) => {
-    const { id: contractId, company, name } = store.contract(id(req));
-    res.json(await documents().suggest(company, name, { without: [...store.documentIds(contractId), ...store.rejectedIds(contractId)], people: people(), sure: true }));
+    const contract = store.contract(id(req));
+    res.json(await suggested(contract, store.documentIds(contract.id)));
   });
   app.put('/api/contracts/:id/documents/:documentId/rejected', (req, res) => {
     store.rejectDocument(store.contract(id(req)).id, documentId(req));

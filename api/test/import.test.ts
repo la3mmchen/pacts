@@ -58,7 +58,7 @@ test('contracts arrive with everything Pacts can hold', () => {
   assert.deepEqual(people('Card'), ['Lena', 'Tom', 'Mia']); // "Familie" is everyone, but not the flat
   assert.deepEqual([get('Old gym').status, get('Old gym').endsOn], ['cancelled', '2025-06-30']);
   assert.deepEqual([get('Rente').kind, get('Rente').category], ['saving', 'Retirement']);
-  assert.equal(get('Solar').direction, 'income');
+  assert.deepEqual([get('Solar').kind, get('Solar').direction, get('Solar').guessed, get('Rente').guessed], ['income', 'income', false, true]); // the old app said so
   assert.match(report.check.find((c) => c.name === 'Autokredit')!.what.join(), /no cost.*draft.*loan/);
 });
 

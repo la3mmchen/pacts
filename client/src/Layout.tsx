@@ -4,6 +4,7 @@ import { Account, AccountLinks } from './Account.tsx';
 import { list } from './copy.ts';
 import { useHousehold } from './household.tsx';
 import { t } from './i18n/index.ts';
+import { Lately } from './Lately.tsx';
 import { SearchBox } from './SearchBox.tsx';
 
 export function Layout() {
@@ -20,7 +21,7 @@ export function Layout() {
   const links = pages.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'} onClick={close}>{label}</NavLink>);
   const add = (className: string) => <Link className={`solid ${className}`} to="/add" aria-label={t.addOne} onClick={close}>+ {t.nav.add}</Link>;
 
-  // Places first, then tools. Narrow screens have room for the start page, the search and the menu.
+  // Places first, then tools. Narrow screens have room for the start page, the search, the latest changes and the menu.
   return (
     <>
       <header className="top">
@@ -29,6 +30,7 @@ export function Layout() {
         <nav className="top-links wide-only" aria-label={t.nav.main}>{links}</nav>
         <SearchBox />
         {add('wide-only')}
+        <Lately />
         <Account />
         <button className="link ink narrow-only" onClick={() => menu.current?.showModal()}>{t.nav.menu}</button>
       </header>

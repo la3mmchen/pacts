@@ -62,7 +62,7 @@ function Picker({ contract }: { contract: Contract }) {
       <form className="search" onSubmit={submit}><Field label={t.documents.search} value={text} onChange={setText} autoComplete="off" /><button className="link">{t.search}</button></form>
       <section aria-live="polite">
         <h2>{searched ? t.documents.foundFor(searched) : t.documents.suggested}</h2>
-        {!others ? <p className="muted">{t.moment}</p> : !others.length ? <p className="muted">{problem ? '' : t.documents.nothing}</p> : (
+        {!others ? <p className="muted">{t.moment}</p> : !others.length ? <p className="muted">{problem ? '' : searched ? t.documents.nothing : t.documents.noneFit}</p> : (
           <ul className="rows">{others.map((d) => <li key={d.id} className="row"><DocumentLink doc={d} /><button className="link" aria-label={t.documents.addNamed(d.title ?? t.documents.unnamed(d.id))} onClick={() => set(d.id, true)}>{t.documents.add}</button></li>)}</ul>
         )}
       </section>

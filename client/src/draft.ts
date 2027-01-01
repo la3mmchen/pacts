@@ -41,9 +41,9 @@ export interface Draft {
 }
 
 /** As they are stored. The words shown are in i18n/. */
-export const KINDS: Kind[] = ['subscription', 'insurance', 'home', 'loan', 'saving'];
+export const KINDS: Kind[] = ['subscription', 'insurance', 'home', 'loan', 'saving', 'income'];
 export const CATEGORIES = ['Home', 'Insurance', 'Phone & Internet', 'Mobility', 'Leisure', 'Money', 'Retirement', 'Other'];
-const CATEGORY_FOR: Record<Kind, string> = { subscription: 'Other', insurance: 'Insurance', home: 'Home', loan: 'Money', saving: 'Retirement' };
+const CATEGORY_FOR: Record<Kind, string> = { subscription: 'Other', insurance: 'Insurance', home: 'Home', loan: 'Money', saving: 'Retirement', income: 'Money' };
 
 export const emptyDraft = (kind: Kind): Draft => ({
   kind, name: '', company: '', reference: '', category: CATEGORY_FOR[kind], amount: '', frequency: 'monthly', notes: '', contact: {}, since: '', memberIds: [],
@@ -123,7 +123,7 @@ export function toInput(d: Draft, today: string, original?: Contract): Omit<Cont
   }) ?? empty;
   if (!d.name.trim()) throw new Error(t.problems.needName);
   return {
-    kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, labels.cost) ?? 0,
+    kind: d.kind, name: d.name, company: d.company, reference: d.reference, category: d.category, amount: number(d.amount, d.kind === 'income' ? labels.amount : labels.cost) ?? 0,
     frequency: d.frequency, notes: original ? joinNotes(d.notes, original) : d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: d.since || null, memberIds: d.memberIds,
     remind: runs(d) && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
     keep: d.keep && !d.remind, // being asked and being left alone exclude each other

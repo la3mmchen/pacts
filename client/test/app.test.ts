@@ -23,8 +23,9 @@ const paperless = createServer((req, res) => {
   const { pathname, searchParams } = new URL(req.url!, 'http://x');
   const documents = [{ id: 7, title: 'Gas contract', created: '2024-05-01', correspondent: null, document_type: 3 }, { id: 8, title: 'Gas invoice', created: '2026-01-31', correspondent: null, document_type: null }];
   const wanted = searchParams.get('id__in')?.split(',').map(Number);
-  const results = pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }]
-    : searchParams.get('query') === 'invoice*' ? [documents[1]] : documents.filter((d) => !wanted || wanted.includes(d.id));
+  const words = (searchParams.get('title__icontains') ?? searchParams.get('query') ?? '').replaceAll('*', '').split(' ');
+  const results = pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }] : pathname !== '/api/documents/' ? []
+    : documents.filter((d) => (!wanted || wanted.includes(d.id)) && words.every((word) => d.title.toLowerCase().includes(word)));
   res.setHeader('content-type', 'application/json').end(JSON.stringify({ next: null, results }));
 });
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -133,7 +134,7 @@ test('few things in the bar, the rest behind the name', async () => {
   const page = await signedIn();
   const w = page.d.defaultView;
   const texts = (inside: string) => [...page.d.querySelectorAll(`${inside} :is(a, button)`)].map((x: any) => x.textContent);
-  assert.deepEqual(texts('.top'), ['Pacts', 'Now', 'Now', 'Contracts', 'Overview', '+ Add', 'Lena', 'Menu']);
+  assert.deepEqual(texts('.top'), ['Pacts', 'Now', 'Now', 'Contracts', 'Overview', '+ Add', '', 'Lena', 'Menu']);
   assert.deepEqual([...page.d.querySelectorAll('.top .narrow-only')].map((x: any) => x.textContent), ['Now', 'Menu']); // all a phone shows, with the search
   assert.deepEqual(texts('.menu'), ['Close', 'Now', 'Contracts', 'Overview', '+ Add', 'Household', 'Change password', 'Deutsch', 'Sign out']);
 
@@ -200,8 +201,9 @@ test('answering questions, with undo and a letter', async () => {
   await page.see('Climbing gym. Keep it?');
   await page.click('Ask me next week');
   await page.see('Nothing to do.');
-  const { n, sum } = db.prepare("SELECT COUNT(*) AS n, SUM(CASE frequency WHEN 'yearly' THEN amount / 12 ELSE amount END) AS sum FROM contracts WHERE status = 'active'").get() as any;
-  await page.see(`You have ${n} contracts, for €${Math.round(sum).toLocaleString('en-GB')} a month.`);
+  const { n } = db.prepare("SELECT COUNT(*) AS n FROM contracts WHERE status = 'active'").get() as any;
+  const { sum } = db.prepare("SELECT SUM(CASE frequency WHEN 'yearly' THEN amount / 12 ELSE amount END) AS sum FROM contracts WHERE status = 'active' AND kind <> 'income'").get() as any;
+  await page.see(`You have ${n} contracts. €${Math.round(sum).toLocaleString('en-GB')} a month goes out, €2,450 comes in.`);
   await page.see('After that');
   page.nav('Contracts');
   await page.see('Cancelled');
@@ -354,23 +356,31 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.see('Covers up to €100,000,000. You pay the first €500 yourself.');
 });
 
-test('the start page tells what happened lately', async () => {
-  db.exec("UPDATE changes SET at = datetime(at, '-2 hours')");
+test('the eye in the bar shows what happened lately', async () => {
+  db.exec("UPDATE changes SET at = datetime(at, '-3 days')");
   const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Dog insurance'").get() as { id: number };
-  db.prepare("INSERT INTO changes (contract_id, user_id, action, parts, at) VALUES (?, 2, 'changed', '[\"price\"]', datetime('now', '-10 minutes'))").run(id);
-  db.prepare("INSERT INTO changes (name, user_id, action, at) VALUES ('Old paper', 1, 'deleted', datetime('now', '-20 minutes'))").run();
+  db.prepare("INSERT INTO changes (name, user_id, action, at) VALUES ('Old paper', 1, 'deleted', datetime('now', '-2 minutes'))").run();
   const page = await signedIn('Nothing to do.');
-  const rows = () => [...page.d.querySelectorAll('.lately .row')].map((r: any) => [r.textContent, r.getAttribute('href')]);
-  assert.equal(rows().length, 3);
-  assert.deepEqual(rows().slice(0, 2), [['Tom changed the price of Dog insurance10 minutes ago', `/contracts/${id}`], ['You deleted Old paper20 minutes ago', null]]);
-  await page.click('More changes');
-  await page.see('17 contracts added');
-  await page.click('17 contracts added');
+  db.prepare("INSERT INTO changes (contract_id, user_id, action, parts, at) VALUES (?, 2, 'changed', '[\"price\"]', datetime('now', '-1 minutes'))").run(id); // meanwhile, by someone else
+  const eye = page.d.querySelector('.lately > button');
+  const list = () => page.d.querySelector('.lately-list');
+  const rows = () => [...page.d.querySelectorAll('.lately-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
+  assert.equal(eye.getAttribute('aria-label'), 'Lately');
+  eye.click();
+  await page.until(() => rows()[0]?.[0] === 'Dog insurance | Price changed · Tom | 1 minute ago', 'Expected what Tom just did');
+  assert.deepEqual([rows()[0][1], rows()[1], rows().length], [`/contracts/${id}`, ['Old paper | Deleted · You | 2 minutes ago', null], 6]);
+  const titles = [...list().querySelectorAll('h2')].map((h: any) => h.textContent);
+  assert.ok(titles.join() === 'Today,Earlier' || titles.join() === 'Earlier', titles.join()); // just after midnight, two minutes ago was yesterday
+  list().querySelector('a').click();
+  await page.see('Pfotenschutz');
+  await page.until(() => !list(), 'Expected the list to close');
+  eye.click();
+  await page.until(list, 'Expected the list');
+  await page.click('More changes', '.lately-list');
+  await page.see('18 contracts added');
+  await page.click('18 contracts added');
   await page.click('Transit pass');
   await page.see('Regiobahn');
-  page.nav('Now');
-  await page.stop('2027');
-  await page.until(() => !page.d.querySelector('.lately'), 'Expected only the year that was picked');
 });
 
 test('searching from any page', async () => {
@@ -433,7 +443,7 @@ test('checking the types Pacts guessed', async () => {
   // With the arrow keys, some browsers choose every type on the way
   const select = page.d.getElementById(label.htmlFor);
   select.focus();
-  for (const kind of ['insurance', 'home', 'loan', 'saving']) await page.type(label.textContent, kind);
+  for (const kind of ['insurance', 'home', 'loan', 'income', 'saving']) await page.type(label.textContent, kind);
   assert.equal(select.value, 'saving');
   await page.until(() => kindOf('Joint account') === 'saving0', 'Expected the last choice to be stored');
   await new Promise((r) => setTimeout(r, 200));
@@ -598,6 +608,9 @@ test('linking documents from Paperless', async () => {
   await page.type('Password', 'a-better-password');
   await page.click('Sign in');
   await page.click('Search in Paperless');
+  await page.see('Nothing in Paperless seems to belong here'); // both documents are about gas
+  await page.type('Search in Paperless', 'gas');
+  await page.click('Search');
   await page.see('Gas contract');
   await page.see('Gas invoice');
   const button = (label: string) => page.d.querySelector(`button[aria-label="${label}"]`);
@@ -664,11 +677,53 @@ test('found documents, links to related contracts and the switch', async () => {
   await page.see(`Only ${gas.company}`);
   assert.deepEqual(names(), expected('company', gas.company));
   await page.click('Gas heating');
-  await page.click(gas.category, '.details');
+  const category = () => page.d.querySelector('.details a[href*="category="]');
+  await page.until(category, 'Expected a link to the category');
+  category().click();
   await page.see(`Only ${gas.category}`);
   assert.deepEqual(names(), expected('category', gas.category));
   await page.click(`Only ${gas.category}`);
   await page.until(() => page.d.defaultView.location.search === '', 'Expected all contracts again');
+});
+
+test('what brings in money, and leaving the form without saving', async () => {
+  const page = open('/add');
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.click('Something that brings money');
+  await page.type('Name', 'Rent from tenants');
+  await page.click('Next');
+  await page.click('Next');
+  await page.see('What comes in?');
+  await page.type('Amount in €', '1.200,50');
+  for (let i = 0; i < 2; i++) await page.click('Next');
+  await page.click('Save');
+  await page.click('See it');
+  await page.see('+€1,200.50 a month');
+  await page.see('It just runs.');
+  assert.equal(page.d.querySelector('.panel button'), null); // no questions about keeping it
+  const stored = () => db.prepare("SELECT id, name, kind, direction, amount FROM contracts WHERE name = 'Rent from tenants'").get() as { id: number };
+  const { id, ...before } = stored();
+  assert.deepEqual(before, { name: 'Rent from tenants', kind: 'income', direction: 'income', amount: 1200.5 });
+
+  await page.click('Edit all');
+  await page.type('Amount in €', '9');
+  await page.type('Name', 'Oops');
+  await page.type('Type', 'loan');
+  await page.click('Discard changes');
+  await page.see('+€1,200.50 a month');
+  assert.deepEqual({ ...stored() }, { id, ...before });
+  await page.click('Edit all');
+  await page.until(() => [...page.d.querySelectorAll('input')].some((i: any) => i.value === '1200.5'), 'Expected the form to start over');
+
+  page.nav('Overview');
+  await page.see('€3,651 a month comes in, from two contracts.');
+  assert.ok(![...page.d.querySelectorAll('.bars li li')].some((li: any) => li.textContent.startsWith('Rent from tenants'))); // that is where it goes
+  await page.click('two contracts');
+  await page.see('Only Income');
+  assert.deepEqual([...page.d.querySelectorAll('.group h2')].map((h: any) => h.textContent), ['Income']);
+  db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
 });
 
 test('everything in German, and switching the language', async () => {

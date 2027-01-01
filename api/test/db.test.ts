@@ -57,6 +57,25 @@ test('an upgrade guesses what kind older contracts are, and says so', (t) => {
   ]);
 });
 
+test('an upgrade makes income a type of its own', (t) => {
+  const dir = folder(t);
+  const old = new DatabaseSync(join(dir, 'pacts.db'));
+  const before = MIGRATIONS.findIndex((m) => m.includes("kind = 'income'"));
+  for (const m of MIGRATIONS.slice(0, before)) old.exec(m);
+  old.exec(`PRAGMA user_version = ${before}`);
+  const rows = [['subscription', 'Salary', 'income'], ['home', 'Tenants', 'income'], ['saving', 'Pension', 'income'], ['subscription', 'Phone', 'expense']];
+  for (const row of rows) old.prepare("INSERT INTO contracts (kind, name, direction, kind_guessed, company, reference, category, amount, frequency, notes, terms) VALUES (?, ?, ?, 1, '', '', 'Other', 1, 'monthly', '', '{}')").run(...row);
+  old.close();
+  const db = openDb(dir);
+  t.after(() => db.close());
+  const store = createStore(db);
+  const read = () => store.contracts().map((c) => [c.name, c.kind, c.direction, c.guessed]);
+  const upgraded = [['Salary', 'income', 'income', false], ['Tenants', 'income', 'income', false], ['Pension', 'saving', 'income', true], ['Phone', 'subscription', 'expense', true]];
+  assert.deepEqual(read(), upgraded);
+  for (const { id, status: _s, endsOn: _e, prices: _p, statements: _t, guessed: _g, ...c } of store.contracts()) store.updateContract(id, { ...c, notes: 'x' }, '2027-01-01');
+  assert.deepEqual(read(), upgraded); // other changes leave the direction alone
+});
+
 test('an upgrade starts the list of changes with what is known', (t) => {
   const dir = folder(t);
   const old = new DatabaseSync(join(dir, 'pacts.db'));

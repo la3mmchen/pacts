@@ -266,6 +266,24 @@ test('the kind of a contract can be changed without losing the details', async (
   assert.equal((await call('PATCH', `/contracts/${id}`, { kind: 'running' })).status, 400);
 });
 
+test('what brings in money is a type of its own', async () => {
+  const { id } = (await call('POST', '/contracts', { kind: 'income', name: 'Rent from tenants', amount: 1200, frequency: 'yearly', since: '2026-04-01' })).body;
+  const read = async () => named(await state(), 'Rent from tenants');
+  assert.deepEqual([(await read()).direction, (await read()).monthly], ['income', 100]);
+  const due = async () => (await state()).events.filter((e: any) => e.contractId === id && e.type === 'payment').length;
+  assert.equal(await due(), 0); // nothing to pay
+  await call('PATCH', `/contracts/${id}`, { kind: 'home' });
+  assert.deepEqual([(await read()).direction, await due()], ['expense', 1]);
+  assert.equal((db.prepare('SELECT parts FROM changes ORDER BY id DESC LIMIT 1').get() as any).parts, '["type"]'); // one change, not two
+  for (const [kind, direction] of [['income', 'income'], ['loan', 'expense'], ['income', 'income'], ['subscription', 'expense']]) {
+    await call('PATCH', `/contracts/${id}`, { kind });
+    assert.equal((await read()).direction, direction, kind);
+  }
+  await call('PATCH', `/contracts/${id}`, { direction: 'income' });
+  assert.equal((await read()).direction, 'expense'); // the type decides
+  await call('DELETE', `/contracts/${id}`);
+});
+
 test('people and things can be renamed and switched', async () => {
   const { id } = (await call('POST', '/members', { name: 'Cats', kind: 'person' })).body;
   const cats = async () => (await state()).members.find((m: any) => m.id === id);

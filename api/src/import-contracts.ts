@@ -109,13 +109,14 @@ function planOf(old: Old, names: Map<string, string>, everyone: string[]): Plan 
   const mentioned = [old.familyMember, ...old.coveredPersons].flatMap((value) => value.split(/[,;&/]/)).map((value) => value.trim().slice(0, 60)).filter(Boolean);
   const isEveryone = (value: string) => everyone.includes(value.toLowerCase());
   const category = old.needs.map((need) => BY_NEED[need]).find(Boolean) ?? BY_CATEGORY[old.category] ?? 'Other';
-  const kind = old.needs.includes('retirement') ? 'saving' : category === 'Insurance' ? 'insurance' : category === 'Home' ? 'home' : 'subscription';
+  const income = old.direction === 'income';
+  const kind = income ? 'income' : old.needs.includes('retirement') ? 'saving' : category === 'Insurance' ? 'insurance' : category === 'Home' ? 'home' : 'subscription';
   const { memberIds: _, ...input } = newContractSchema.parse({
     // Only a confirmed need says for sure that something is for retirement.
     kind,
     name: name.slice(0, NAME_LENGTH), company: old.company.slice(0, 120), reference: (old.reference || old.contractId).slice(0, 80),
     category,
-    amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: old.direction === 'income' ? 'income' : 'expense', notes, terms, contact, since: date(old.startDate) ?? null,
+    amount: euro && amountIsFine ? old.amount! : 0, frequency, direction: income ? 'income' : 'expense', notes, terms, contact, since: date(old.startDate) ?? null,
     remind: runs({ kind }) && !ended && Boolean(old.optimizable), // what could be better is worth a question
   });
   return {
@@ -173,7 +174,7 @@ export function importContracts(db: Db, data: unknown, write: boolean, everyoneN
       for (const plan of fresh) {
         const memberIds = plan.everyone ? all.filter((m) => m.kind === 'person').map((m) => m.id) : plan.people.map(idOf);
         const id = store.addContract({ ...plan.input, memberIds });
-        db.prepare('UPDATE contracts SET source_id = ?, kind_guessed = 1 WHERE id = ?').run(plan.sourceId, id);
+        db.prepare('UPDATE contracts SET source_id = ?, kind_guessed = ? WHERE id = ?').run(plan.sourceId, Number(plan.input.kind !== 'income'), id);
         for (const documentId of documentsOf(plan, tagged)) store.linkDocument(id, documentId);
         // Recorded like a cancellation made here, so it can be undone here too.
         if (plan.ended) store.decide({ contractId: id, userId: null, choice: 'sent', deadline: null, endsOn: plan.endsOn, until: null });

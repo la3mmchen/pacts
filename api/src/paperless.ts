@@ -1,6 +1,7 @@
 // Reads documents from Paperless-ngx. Paperless owns them: Pacts only remembers their numbers and never changes anything there.
 import { z } from 'zod';
 import { HttpError } from './errors.ts';
+import { matcher } from './matching.ts';
 
 export interface Doc {
   id: number;
@@ -20,34 +21,7 @@ const pageOf = <T extends z.ZodType>(item: T) => z.object({ next: z.string().nul
 const rawSchema = z.object({ id: z.number(), title: z.string(), created: z.string().nullish(), correspondent: z.number().nullish(), document_type: z.number().nullish() });
 const namedSchema = z.object({ id: z.number(), name: z.string() });
 type Raw = z.infer<typeof rawSchema>;
-
-// Words that are in too many documents to say anything
-const COMMON = new Set(['gmbh', 'mbh', 'ohg', 'kgaa', 'und', 'and', 'the', 'der', 'die', 'das', 'für', 'von', 'mit', 'not']);
-export const wordsOf = (text: string) => [...new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u))].filter((word) => word.length > 2 && !COMMON.has(word)).slice(0, 10);
-// Words that are in the names of many contracts, so they do not tell which one it is
-const VAGUE = new Set(('plus premium basic basis standard classic komfort comfort family familie privat private abo abonnement subscription membership mitgliedschaft '
-  + 'vertrag verträge contract tarif plan paket service services versicherung versicherungen versicherungs insurance bank deutschland germany deutsche deutscher '
-  + 'europe group gruppe company holding international online digital').split(' '));
-
-/**
- * What a document has to mention to belong to a contract: every word of one of these groups.
- * That is the company, or one telling word of the name. "Plus" in "Disney Plus" or the name of a person says nothing.
- */
-export function clues(company: string, name: string, people: string[] = []): string[][] {
-  const ignored = new Set(people.flatMap(wordsOf));
-  const telling = (words: string[]) => words.filter((word) => !VAGUE.has(word) && !ignored.has(word));
-  const [ofCompany, ofName] = [wordsOf(company), wordsOf(name)];
-  const known = telling(ofCompany).slice(0, 2);
-  const sender = known.length ? known : ofCompany.length > 1 ? ofCompany.slice(0, 2) : []; // "Deutsche Bank"
-  const topics = telling(ofName);
-  const shared = topics.filter((word) => ofCompany.includes(word)); // of "Netflix Duo" by Netflix, only "Netflix" counts
-  const groups = [...(sender.length ? [sender] : []), ...(shared.length ? shared : topics).map((word) => [word])];
-  const all = groups.length ? groups : [[...ofName, ...ofCompany].slice(0, 3)].filter((words) => words.length);
-  return all.filter((words, i) => all.findIndex((other) => other.join() === words.join()) === i);
-}
-/** Whether a title or sender has this word, also inside a longer one: "haftpflicht" in "Privathaftpflicht". */
-const mentions = (text: string, word: string) =>
-  text.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => w === word || (word.length > 3 && w.startsWith(word)) || (word.length > 4 && w.includes(word)));
+type Named = { company: string; name: string };
 
 export function createPaperless({ url, publicUrl, token }: { url?: string; publicUrl?: string; token?: string }) {
   if (!url || !token) return null;
@@ -111,16 +85,25 @@ export function createPaperless({ url, publicUrl, token }: { url?: string; publi
       const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 10);
       return words.length ? (await find(words.map((word) => `${word.toLowerCase()}*`).join(' '))).slice(0, SUGGESTIONS) : [];
     },
-    /** What may belong to a contract, best match in title and sender first. `sure`: only with a match there. */
-    async suggest(company: string, name: string, { without = [], people = [], sure = false }: { without?: number[]; people?: string[]; sure?: boolean } = {}): Promise<Doc[]> {
-      const groups = clues(company, name, people);
-      if (!groups.length) return [];
-      const words = wordsOf(`${company} ${name}`);
-      const about = (d: Doc) => `${d.title} ${d.from ?? ''}`;
-      const score = (d: Doc) => words.filter((word) => mentions(about(d), word)).length;
-      const query = groups.map((group) => group.map((word) => (word.length > 3 ? `${word}*` : word)).join(' AND ')).map((part) => (groups.length > 1 && part.includes(' AND ') ? `(${part})` : part)).join(' OR ');
-      const found = (await find(query)).filter((d) => !without.includes(d.id) && (!sure || groups.some((group) => group.every((word) => mentions(about(d), word)))));
-      return found.sort((a, b) => score(b) - score(a) || newestFirst(a, b)).slice(0, SUGGESTIONS);
+    /**
+     * What may belong to a contract by its title and sender, best match first. Often that is nothing.
+     * `others`: the other contracts. A document that fits one of them better is left out.
+     */
+    async suggest(contract: Named, { without = [], people = [], others = [] }: { without?: number[]; people?: string[]; others?: Named[] } = {}): Promise<Doc[]> {
+      const { ask, isSender, score } = matcher(contract.company, contract.name, people);
+      if (!ask.length) return [];
+      const senders = (await all('/correspondents/', namedSchema)).filter((c) => isSender(c.name)).map((c) => c.id);
+      // Not the full-text search: it also finds every card statement that lists a payment to the company
+      const filters = [...(senders.length ? [`correspondent__id__in=${senders.join(',')}`] : []), ...ask.map((part) => `title__icontains=${encodeURIComponent(part)}`)];
+      const lists = await Promise.all(filters.map((filter) => get(`/documents/?${filter}&ordering=-created&${FIELDS}&page_size=${PAGE}`, pageOf(rawSchema))));
+      const candidates = new Map(lists.flatMap((list) => list.results).filter((d) => !without.includes(d.id)).map((d) => [d.id, d]));
+      const rivals = others.map((other) => matcher(other.company, other.name, people));
+      return (await named([...candidates.values()]))
+        .map((doc) => ({ doc, fits: score(doc.title!, doc.from) }))
+        .filter(({ doc, fits }) => fits > 0 && !rivals.some((rival) => rival.score(doc.title!, doc.from) > fits))
+        .sort((a, b) => b.fits - a.fits || newestFirst(a.doc, b.doc))
+        .slice(0, SUGGESTIONS)
+        .map(({ doc }) => doc);
     },
     /** The numbers of all documents with one of these tags. */
     async byTag(tags: string[]): Promise<Map<string, number[]>> {

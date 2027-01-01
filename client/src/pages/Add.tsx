@@ -43,7 +43,7 @@ export function Add() {
     );
   }
   const a = t.add;
-  const title = ['', a.what, a.call, a.withWhom, draft.kind === 'saving' ? a.payIn : a.cost, runs(draft) ? t.fields.whenCancel : a.details[draft.kind as 'loan' | 'saving'], t.fields.who][step];
+  const title = ['', a.what, a.call, a.withWhom, draft.kind === 'saving' ? a.payIn : draft.kind === 'income' ? a.earn : a.cost, runs(draft) ? t.fields.whenCancel : a.details[draft.kind as 'loan' | 'saving'], t.fields.who][step];
 
   return (
     <main className="page">

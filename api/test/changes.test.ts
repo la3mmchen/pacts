@@ -84,7 +84,7 @@ test('everything someone does leaves a line, with who it was', async () => {
   const lena = await person('lena');
   const tom = await person('tom');
   assert.deepEqual((await lena.lately(9)).map((line: string) => line.slice(0, 45)), [
-    'I changed price: Streaming', 'I changed statements: Private pension', 'Tom changed details: Life insurance', 'null added: Life insurance,Company pension,Pr',
+    'I changed price: Streaming', 'I changed statements: Private pension', 'Tom changed details: Life insurance', 'null added: Job,Life insurance,Company pensio',
   ]);
 
   const { id } = await lena.call('POST', '/contracts', { kind: 'subscription', name: 'Paper', amount: 30 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { ago, changeText, costOf, eventMessage, euro, monthYear, shortDate } from '../src/copy.ts';
+import { ago, changeText, costOf, eventMessage, euro, monthYear, shortChange, shortDate } from '../src/copy.ts';
 import { emptyDraft, toDraft, toInput } from '../src/draft.ts';
 import { de, errors } from '../src/i18n/de.ts';
 import { en } from '../src/i18n/en.ts';
@@ -71,11 +71,17 @@ test('what happened lately, in both languages', () => {
     'Tom changed the price of Gym', 'You changed the price and the notes of Gym', 'Tom changed Gym',
     'You changed the type of 63 contracts', 'Price of Gym changed', '63 contracts changed',
   ]);
+  assert.deepEqual(all.map(shortChange), [
+    'Added · Tom', 'Added', 'Deleted · You', 'Cancelled · Tom', 'Kept · Tom', 'Kept · You', 'Price changed · Tom', 'Price and notes changed · You', 'Changed · Tom', 'Type changed · You', 'Price changed', 'Changed',
+  ]);
   setLanguage('de');
   assert.deepEqual(all.map(changeText), [
     'Tom hat Gym angelegt', '63 Verträge angelegt', 'Du hast Gym gelöscht', 'Tom hat Gym gekündigt', 'Tom hat entschieden, Gym zu behalten', 'Du hast entschieden, Gym zu behalten',
     'Tom hat den Preis von Gym geändert', 'Du hast den Preis und die Notizen von Gym geändert', 'Tom hat Gym geändert',
     'Du hast die Art von 63 Verträgen geändert', 'Preis von Gym geändert', '63 Verträge geändert',
+  ]);
+  assert.deepEqual(all.map(shortChange), [
+    'Angelegt · Tom', 'Angelegt', 'Gelöscht · Du', 'Gekündigt · Tom', 'Bleibt · Tom', 'Bleibt · Du', 'Preis geändert · Tom', 'Preis und Notizen geändert · Du', 'Geändert · Tom', 'Art geändert · Du', 'Preis geändert', 'Geändert',
   ]);
 });
 

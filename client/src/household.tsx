@@ -6,6 +6,7 @@ import { t } from './i18n/index.ts';
 interface Household extends State {
   /** Runs a change, then loads the fresh state. Returns the result, or null if it failed. */
   change: <T = { ok: true }>(method: string, path: string, body?: unknown) => Promise<T | null>;
+  refresh: () => void;
   signOut: () => Promise<void>;
   error: string;
   clearError: () => void;
@@ -51,5 +52,5 @@ export function HouseholdProvider({ onSignedOut, children }: { onSignedOut: () =
   };
 
   if (!state) return <main className="page"><p className="muted" role="status">{error || t.moment}</p></main>;
-  return <Context value={{ ...state, change, signOut, error, clearError: () => setError('') }}>{children}</Context>;
+  return <Context value={{ ...state, change, refresh: () => void load(), signOut, error, clearError: () => setError('') }}>{children}</Context>;
 }

@@ -20,6 +20,11 @@ const values = (input: ContractInput) =>
     return typeof value === 'object' ? value && JSON.stringify(value) : value;
   });
 
+/** What brings in money is a kind of its own, so the direction follows the kind. Imported loans and savings keep theirs until someone changes the kind. */
+const withDirection = (input: ContractInput, old?: Contract): ContractInput => ({
+  ...input, direction: input.kind === 'income' ? 'income' : runs(input) || (old && old.kind !== input.kind) ? 'expense' : input.direction,
+});
+
 type Row = Record<string, any>;
 const SELECT = `SELECT c.*, (SELECT json_group_array(member_id) FROM (SELECT member_id FROM contract_members WHERE contract_id = c.id ORDER BY member_id)) AS member_ids,
   (SELECT json_group_array(json_object('id', id, 'amount', amount, 'frequency', frequency, 'until', until)) FROM (SELECT * FROM prices WHERE contract_id = c.id ORDER BY until DESC, id DESC)) AS prices,
@@ -80,16 +85,18 @@ export function createStore(db: Db) {
       if (!row) throw new HttpError(404, 'Contract not found');
       return toContract(row);
     },
-    addContract: (input: ContractInput, userId: Who = null): number =>
+    addContract: (given: ContractInput, userId: Who = null): number =>
       transaction(db, () => {
+        const input = withDirection(given);
         const { lastInsertRowid } = db.prepare(`INSERT INTO contracts (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`).run(...values(input));
         setMembers(Number(lastInsertRowid), input.memberIds);
         log(Number(lastInsertRowid), userId, 'added');
         return Number(lastInsertRowid);
       }),
-    updateContract: (id: number, input: ContractInput, today: string, userId: Who = null) =>
+    updateContract: (id: number, given: ContractInput, today: string, userId: Who = null) =>
       transaction(db, () => {
         const old = store.contract(id);
+        const input = withDirection(given, old);
         const kept = input.keep && !old.keep;
         const parts = partsOf(old, input).filter((part) => !kept || part !== 'reminder');
         if (kept) log(id, userId, 'kept');

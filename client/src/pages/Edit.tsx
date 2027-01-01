@@ -72,7 +72,7 @@ function Form({ contract }: { contract: Contract }) {
         <div className="field"><label htmlFor="notes">{t.fields.notes}</label><textarea id="notes" rows={3} value={draft.notes} onChange={(e) => set({ notes: e.target.value })} /></div>
         <div className="field"><h2>{t.fields.who}</h2><MemberPicker draft={draft} set={set} members={members} /></div>
         {problem && <p role="alert" className="problem">{problem}</p>}
-        <div className="answers"><button className="solid">{t.save}</button><button type="button" className="link quiet" onClick={remove}>{sure ? t.fields.deleteSure : t.fields.delete}</button></div>
+        <div className="answers"><button className="solid">{t.save}</button><Link className="link" to={path}>{t.fields.discard}</Link><button type="button" className="link quiet" onClick={remove}>{sure ? t.fields.deleteSure : t.fields.delete}</button></div>
       </form>
     </main>
   );

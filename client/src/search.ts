@@ -55,6 +55,7 @@ const ALSO: Record<string, string> = {
   insurance: 'police schutz haftpflicht hausrat cover policy liability',
   loan: 'darlehen hypothek finanzierung schulden mortgage debt',
   saving: 'rente pension altersvorsorge vorsorge riester ruerup sparplan etf retirement savings',
+  income: 'einkommen gehalt lohn verdienst arbeit job arbeitsvertrag anstellung mieteinnahmen kindergeld unterhalt salary wage employment work earnings benefit',
 };
 // Say nothing about which contract it is
 const FILLER = new Set(wordsIn('the my our all a an of for in with and contract contracts show find me der die das den mein meine meinen unsere alle für von mit im in und vertrag verträge zeig zeige suche'));

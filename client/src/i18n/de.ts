@@ -34,7 +34,7 @@ export const de: Messages = {
   frequency: { weekly: 'pro Woche', 'bi-weekly': 'alle zwei Wochen', monthly: 'im Monat', quarterly: 'im Quartal', yearly: 'im Jahr', 'one-time': 'einmalig' },
   categories: { Home: 'Wohnen', Insurance: 'Versicherungen', 'Phone & Internet': 'Telefon & Internet', Mobility: 'Mobilität', Leisure: 'Freizeit', Money: 'Geld', Retirement: 'Altersvorsorge', Other: 'Sonstiges' },
 
-  kinds: { subscription: 'Abo oder Dienst', insurance: 'Versicherung', home: 'Wohnen & Energie', loan: 'Kredit', saving: 'Rente oder Sparen' },
+  kinds: { subscription: 'Abo oder Dienst', insurance: 'Versicherung', home: 'Wohnen & Energie', loan: 'Kredit', saving: 'Rente oder Sparen', income: 'Einnahme' },
 
   nav: { now: 'Jetzt', contracts: 'Verträge', add: 'Neu', ahead: 'Was kommt', overview: 'Überblick', household: 'Haushalt', main: 'Hauptmenü', menu: 'Menü', close: 'Schließen', signOut: 'Abmelden', sharedBy: (names) => `Gemeinsam genutzt von ${names}`, signedInAs: (name) => `Angemeldet als ${name}` },
 
@@ -46,7 +46,7 @@ export const de: Messages = {
     nothing: 'Nichts zu tun.',
     next: (what, when) => `Als Nächstes: ${what}, im ${when}.`,
     justRuns: 'Alles läuft einfach.',
-    contracts: (n) => (n === 1 ? 'einen Vertrag' : lower(count(n, '', 'Verträge'))), have: (contracts, amount) => `Du hast ${contracts}${amount && ` für ${amount} im Monat`}.`,
+    contracts: (n) => (n === 1 ? 'einen Vertrag' : lower(count(n, '', 'Verträge'))), have: (contracts, out, income) => (!income ? `Du hast ${contracts}${out && ` für ${out} im Monat`}.` : `Du hast ${contracts}. Im Monat ${out ? `gehen ${out} raus und ${income} kommen rein` : `kommen ${income} rein`}.`),
     soon: 'Danach',
     undo: 'Rückgängig',
   },
@@ -108,7 +108,7 @@ export const de: Messages = {
     cancelledUntil: (date) => `Gekündigt. Der Vertrag läuft bis zum ${date}.`, cancelled: 'Gekündigt.',
     addLoan: 'Trag die Kreditdaten ein, dann siehst du, wann alles abbezahlt ist.',
     neverPaidOff: 'Mit dieser Rate wird der Kredit nie abbezahlt. Bitte prüf die Angaben.',
-    keeping: 'Den behältst du. Er läuft einfach.',
+    keeping: 'Den behältst du. Er läuft einfach.', justRuns: 'Läuft einfach.',
     addCancel: 'Trag ein, wann du kündigen kannst, dann erinnert dich Pacts rechtzeitig.',
     termOver: (date) => `Die Laufzeit endete am ${date}. Bitte trag ein, wie es weitergeht.`,
     by: (date, months) => `Kündbar bis zum ${date}${otherwise(months)}.`,
@@ -140,14 +140,16 @@ export const de: Messages = {
     add: 'Hinzufügen', addNamed: (title) => `${title} hinzufügen`, removeNamed: (title) => `${title} entfernen`, search: 'In Paperless suchen',
     belongs: (n) => `In Paperless gefunden. ${n === 1 ? 'Gehört das' : 'Gehören sie'} hierher?`, reject: 'Gehört nicht dazu', rejectNamed: (title) => `Gehört nicht dazu: ${title}`,
     foundFor: (text) => `Gefunden für „${text}“`, suggested: 'Könnte dazugehören', nothing: 'Nichts gefunden. Versuch ein anderes Wort.',
+    noneFit: 'In Paperless scheint nichts hierher zu gehören. Die Suche oben schaut auch in die Dokumente hinein.',
   },
 
-  all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', income: 'Einnahmen', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
   changes: {
-    title: 'Zuletzt', more: 'Mehr Änderungen', none: 'Noch keine Änderungen.', justNow: 'gerade eben', you: 'Du', contracts: (n) => `${n} Verträge`,
+    title: 'Zuletzt', earlier: 'Früher', more: 'Mehr Änderungen', none: 'Noch keine Änderungen.', justNow: 'gerade eben', you: 'Du', contracts: (n) => `${n} Verträge`,
     parts: {
       price: 'den Preis', terms: 'die Laufzeit', reminder: 'die Erinnerung', type: 'die Art', assignment: 'die Zuordnung', contact: 'die Kontaktdaten', notes: 'die Notizen', documents: 'die Dokumente', statements: 'die Mitteilungen', details: 'die Angaben',
     },
+    short: { added: 'Angelegt', deleted: 'Gelöscht', cancelled: 'Gekündigt', kept: 'Bleibt', changed: (parts) => (parts ? `${parts.replace(/\b(den|die) /g, '')} geändert` : 'Geändert') },
     added: (who, what) => `${has(who)}${what} angelegt`,
     deleted: (who, what) => `${has(who)}${what} gelöscht`,
     cancelled: (who, what) => `${has(who)}${what} gekündigt`,
@@ -163,6 +165,7 @@ export const de: Messages = {
   overview: {
     title: 'Wohin es geht', sum: (contracts, month, year) => `Du hast ${contracts}${month && ` für ${month} im Monat. Das sind ${year} im Jahr`}.`,
     measures: { cost: 'Kosten im Monat', number: 'Anzahl' }, by: 'nach', dimensions: { category: 'Bereich', kind: 'Art', who: 'Person oder Ding', company: 'Firma' },
+    income: (amount, contracts) => `Im Monat kommen ${amount} rein, durch ${contracts}.`, nothing: 'Noch geht nichts raus.',
     shared: 'Mehrere Personen', things: 'Mehrere Dinge', nobody: 'Niemandem zugeordnet', rest: (n) => `${n} weitere`,
     noCost: (n) => `Bei ${n === 1 ? 'einem Vertrag' : `${n} Verträgen`} fehlen die Kosten.`,
   },
@@ -197,7 +200,7 @@ export const de: Messages = {
 
   fields: {
     name: 'Name', company: 'Firma', with: 'Bei', kind: 'Art',
-    category: 'Bereich', cost: 'Kosten in €', often: 'Wie oft',
+    category: 'Bereich', cost: 'Kosten in €', income: 'Betrag in €', incomeHint: 'Was auf deinem Konto ankommt', often: 'Wie oft',
     covered: 'Zahlt bis zu (in €)', deductible: 'Selbstbeteiligung in €', deductibleHint: 'Was du zuerst selbst zahlst',
     usage: 'Verbrauch im Jahr in kWh', usageHint: 'Steht auf deiner letzten Rechnung', unitPrice: 'Preis pro kWh in Cent', basePrice: 'Grundpreis im Monat in €', meter: 'Zählernummer', deposit: 'Kaution in €',
     earlierPrices: 'Frühere Preise', priceUntil: (price, until) => `${price}, bis ${until}`, removePrice: (price) => `Entfernen: ${price}`,
@@ -209,23 +212,23 @@ export const de: Messages = {
     renewal: 'Danach verlängert er sich um (Monate)', renewalHint: '0, wenn du danach jederzeit kündigen kannst', remind: 'Vor der Verlängerung erinnern?', remindNo: 'Nein, laufen lassen', remindYes: 'Ja, frag mich vorher',
     who: 'Für wen oder was ist das?', number: 'Vertrags- oder Kundennummer', since: 'Seit', reach: 'So erreichst du die Firma',
     contact: { person: 'Kontaktperson', email: 'E-Mail', phone: 'Telefon', website: 'Website', address: 'Adresse' }, notes: 'Notizen',
-    delete: 'Vertrag löschen', deleteSure: 'Noch einmal tippen, um endgültig zu löschen',
+    discard: 'Änderungen verwerfen', delete: 'Vertrag löschen', deleteSure: 'Noch einmal tippen, um endgültig zu löschen',
   },
   problems: {
     notANumber: (label, value) => `${label}: „${value}“ ist keine Zahl.`,
     needTerm: 'Bitte trag ein, wann die Laufzeit endet, oder wähl „Weiß ich nicht“.',
     needLoan: 'Ein Kredit braucht den geliehenen Betrag, den Zinssatz und den Beginn.',
     needName: 'Bitte gib einen Namen ein.',
-    labels: { notice: 'Kündigungsfrist', renewal: 'Verlängerung', borrowed: 'Geliehener Betrag', rate: 'Zinssatz', paidIn: 'Bisher eingezahlt', expected: 'Erwartete Auszahlung', guaranteed: 'Garantiert', cost: 'Kosten', covered: 'Zahlt bis zu', deductible: 'Selbstbeteiligung', usage: 'Verbrauch', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution' },
+    labels: { notice: 'Kündigungsfrist', renewal: 'Verlängerung', borrowed: 'Geliehener Betrag', rate: 'Zinssatz', paidIn: 'Bisher eingezahlt', expected: 'Erwartete Auszahlung', guaranteed: 'Garantiert', cost: 'Kosten', amount: 'Betrag', covered: 'Zahlt bis zu', deductible: 'Selbstbeteiligung', usage: 'Verbrauch', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution' },
   },
 
   add: {
     kinds: {
       subscription: ['Etwas, das ich nutze', 'Handy, Streaming, Fitnessstudio'], insurance: ['Etwas, das mich absichert', 'Haftpflicht, Kfz, Hausrat'], home: ['Etwas für mein Zuhause', 'Miete, Strom, Gas'],
-      loan: ['Etwas, das ich abbezahle', 'Baukredit, Autokredit'], saving: ['Etwas, auf das ich spare', 'Rente, Lebensversicherung'],
+      loan: ['Etwas, das ich abbezahle', 'Baukredit, Autokredit'], saving: ['Etwas, auf das ich spare', 'Rente, Lebensversicherung'], income: ['Etwas, das Geld bringt', 'Arbeit, Mieteinnahmen, Kindergeld'],
     },
     step: (n, of) => `Frage ${n} von ${of}`,
-    what: 'Was ist es?', call: 'Wie nennst du es?', withWhom: 'Bei wem ist der Vertrag?', payIn: 'Was zahlst du ein?', cost: 'Was kostet es?',
+    what: 'Was ist es?', call: 'Wie nennst du es?', withWhom: 'Bei wem ist der Vertrag?', payIn: 'Was zahlst du ein?', cost: 'Was kostet es?', earn: 'Was kommt rein?',
     details: { loan: 'Wie läuft der Kredit?', saving: 'Wann wird ausgezahlt?' },
     many: 'Du kannst mehrere auswählen.', unsure: 'Nicht sicher? Lass es leer, du kannst es später nachtragen.', next: 'Weiter',
     saved: 'Das war’s.', savedText: 'Wir melden uns, wenn es wichtig wird.', see: 'Ansehen', another: 'Noch einen anlegen',

@@ -4,8 +4,8 @@ import type { ContractInput } from './types.ts';
 
 /** What someone can change, and the fields behind it. */
 const FIELDS = {
-  price: ['amount', 'frequency'], terms: ['terms'], reminder: ['remind', 'keep'], type: ['kind'], notes: ['notes'], contact: ['contact'], assignment: ['memberIds'],
-  details: ['name', 'company', 'reference', 'category', 'direction', 'since', 'loan', 'saving', 'insurance', 'home'],
+  price: ['amount', 'frequency'], terms: ['terms'], reminder: ['remind', 'keep'], type: ['kind', 'direction'], notes: ['notes'], contact: ['contact'], assignment: ['memberIds'],
+  details: ['name', 'company', 'reference', 'category', 'since', 'loan', 'saving', 'insurance', 'home'],
 } satisfies Record<string, (keyof ContractInput)[]>;
 export type Part = keyof typeof FIELDS | 'documents' | 'statements';
 const ORDER: Part[] = ['price', 'terms', 'reminder', 'type', 'assignment', 'contact', 'notes', 'documents', 'statements', 'details'];

@@ -34,7 +34,7 @@ export const en = {
   frequency: { weekly: 'a week', 'bi-weekly': 'every two weeks', monthly: 'a month', quarterly: 'a quarter', yearly: 'a year', 'one-time': 'once' } as Record<Frequency, string>,
   categories: { Home: 'Home', Insurance: 'Insurance', 'Phone & Internet': 'Phone & Internet', Mobility: 'Mobility', Leisure: 'Leisure', Money: 'Money', Retirement: 'Retirement', Other: 'Other' } as Record<string, string>,
 
-  kinds: { subscription: 'Subscription or service', insurance: 'Insurance', home: 'Home & energy', loan: 'Loan', saving: 'Pension or savings' } as Record<Kind, string>,
+  kinds: { subscription: 'Subscription or service', insurance: 'Insurance', home: 'Home & energy', loan: 'Loan', saving: 'Pension or savings', income: 'Income' } as Record<Kind, string>,
 
   nav: { now: 'Now', contracts: 'Contracts', add: 'Add', ahead: 'What’s ahead', overview: 'Overview', household: 'Household', main: 'Main', menu: 'Menu', close: 'Close', signOut: 'Sign out', sharedBy: (names: string) => `Shared by ${names}`, signedInAs: (name: string) => `Signed in as ${name}` },
 
@@ -46,7 +46,7 @@ export const en = {
     nothing: 'Nothing to do.',
     next: (what: string, when: string) => `Next up: ${what}, in ${when}.`,
     justRuns: 'Everything just runs.',
-    contracts: (n: number) => count(n, 'contract').toLowerCase(), have: (contracts: string, amount: string) => `You have ${contracts}${amount && `, for ${amount} a month`}.`,
+    contracts: (n: number) => count(n, 'contract').toLowerCase(), have: (contracts: string, out: string, income: string) => (!income ? `You have ${contracts}${out && `, for ${out} a month`}.` : `You have ${contracts}. ${out && `${out} a month goes out, `}${income}${out ? '' : ' a month'} comes in.`),
     soon: 'After that',
     undo: 'Undo',
   },
@@ -108,7 +108,7 @@ export const en = {
     cancelledUntil: (date: string) => `Cancelled. It runs until ${date}.`, cancelled: 'Cancelled.',
     addLoan: 'Add the loan details to see when it’s paid off.',
     neverPaidOff: 'At this payment it never gets paid off. Please check the details.',
-    keeping: 'You’re keeping this. It just runs.',
+    keeping: 'You’re keeping this. It just runs.', justRuns: 'It just runs.',
     addCancel: 'Add when you can cancel, and Pacts reminds you in time.',
     termOver: (date: string) => `The term ended on ${date}. Please add how it goes on.`,
     by: (date: string, months?: number) => `Cancel by ${date}${otherwise(months)}.`,
@@ -141,14 +141,17 @@ export const en = {
     add: 'Add', addNamed: (title: string) => `Add ${title}`, removeNamed: (title: string) => `Remove ${title}`, search: 'Search in Paperless',
     belongs: (n: number) => `Found in Paperless. ${n === 1 ? 'Does it' : 'Do they'} belong here?`, reject: 'Not this one', rejectNamed: (title: string) => `Not this one: ${title}`,
     foundFor: (text: string) => `Found for “${text}”`, suggested: 'Could belong here', nothing: 'Nothing found. Try another word.',
+    noneFit: 'Nothing in Paperless seems to belong here. The search above also looks inside the documents.',
   },
 
-  all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
+  all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', income: 'Income', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
   changes: {
-    title: 'Lately', more: 'More changes', none: 'Nothing has changed yet.', justNow: 'just now', you: 'You', contracts: (n: number) => `${n} contracts`,
+    title: 'Lately', earlier: 'Earlier', more: 'More changes', none: 'Nothing has changed yet.', justNow: 'just now', you: 'You', contracts: (n: number) => `${n} contracts`,
     parts: {
       price: 'the price', terms: 'the terms', reminder: 'the reminder', type: 'the type', assignment: 'the assignment', contact: 'the contact details', notes: 'the notes', documents: 'the documents', statements: 'the statements', details: 'the details',
     } as Record<ChangePart, string>,
+    /** Below the name of the contract */
+    short: { added: 'Added', deleted: 'Deleted', cancelled: 'Cancelled', kept: 'Kept', changed: (parts: string) => (parts ? `${upper(parts.replace(/\bthe /g, ''))} changed` : 'Changed') },
     /** Without a name if nobody knows who it was. */
     added: (who: string, what: string) => (who ? `${who} added ${what}` : `${what} added`),
     deleted: (who: string, what: string) => (who ? `${who} deleted ${what}` : `${what} deleted`),
@@ -166,6 +169,7 @@ export const en = {
   overview: {
     title: 'Where it goes', sum: (contracts: string, month: string, year: string) => `You have ${contracts}${month && `, for ${month} a month. That’s ${year} a year`}.`,
     measures: { cost: 'the cost a month', number: 'how many there are' }, by: 'by', dimensions: { category: 'category', kind: 'type', who: 'person or thing', company: 'company' },
+    income: (amount: string, contracts: string) => `${amount} a month comes in, from ${contracts}.`, nothing: 'Nothing goes out yet.',
     shared: 'Several people', things: 'Several things', nobody: 'Not assigned', rest: (n: number) => `${n} more`,
     noCost: (n: number) => `${count(n, 'contract')} ${n === 1 ? 'has' : 'have'} no cost entered.`,
   },
@@ -200,7 +204,7 @@ export const en = {
 
   fields: {
     name: 'Name', company: 'Company', with: 'With', kind: 'Type',
-    category: 'Filed under', cost: 'Cost in €', often: 'How often',
+    category: 'Filed under', cost: 'Cost in €', income: 'Amount in €', incomeHint: 'What arrives in your account', often: 'How often',
     covered: 'Covers up to in €', deductible: 'Deductible in €', deductibleHint: 'What you pay yourself first',
     usage: 'Usage a year in kWh', usageHint: 'It’s on your last bill', unitPrice: 'Price per kWh in cents', basePrice: 'Base price a month in €', meter: 'Meter number', deposit: 'Deposit in €',
     earlierPrices: 'Earlier prices', priceUntil: (price: string, until: string) => `${price}, until ${until}`, removePrice: (price: string) => `Remove: ${price}`,
@@ -212,23 +216,23 @@ export const en = {
     renewal: 'Then it runs on for (months)', renewalHint: '0 if you can cancel any time after that', remind: 'Remind you before it renews?', remindNo: 'No, let it run', remindYes: 'Yes, ask me first',
     who: 'Who or what is it for?', number: 'Contract or customer number', since: 'Since', reach: 'How to reach them',
     contact: { person: 'Contact person', email: 'Email', phone: 'Phone', website: 'Website', address: 'Address' }, notes: 'Notes',
-    delete: 'Delete contract', deleteSure: 'Tap again to delete for good',
+    discard: 'Discard changes', delete: 'Delete contract', deleteSure: 'Tap again to delete for good',
   },
   problems: {
     notANumber: (label: string, value: string) => `${label}: “${value}” is not a number.`,
     needTerm: 'Please add when the term ends, or choose “Not sure”.',
     needLoan: 'A loan needs the amount borrowed, the interest rate and the start.',
     needName: 'Please add a name.',
-    labels: { notice: 'Notice', renewal: 'Renewal', borrowed: 'Amount borrowed', rate: 'Interest rate', paidIn: 'Paid in so far', expected: 'Expected payout', guaranteed: 'Guaranteed', cost: 'Cost', covered: 'Covers up to', deductible: 'Deductible', usage: 'Usage', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit' },
+    labels: { notice: 'Notice', renewal: 'Renewal', borrowed: 'Amount borrowed', rate: 'Interest rate', paidIn: 'Paid in so far', expected: 'Expected payout', guaranteed: 'Guaranteed', cost: 'Cost', amount: 'Amount', covered: 'Covers up to', deductible: 'Deductible', usage: 'Usage', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit' },
   },
 
   add: {
     kinds: {
       subscription: ['Something I use', 'Phone, streaming, gym'], insurance: ['Something that covers me', 'Liability, car, household insurance'], home: ['Something for my home', 'Rent, power, gas'],
-      loan: ['Something I owe', 'Mortgage, car loan'], saving: ['Something I’m saving for', 'Pension, life insurance'],
+      loan: ['Something I owe', 'Mortgage, car loan'], saving: ['Something I’m saving for', 'Pension, life insurance'], income: ['Something that brings money', 'Job, rent from tenants, child benefit'],
     } as Record<Kind, [string, string]>,
     step: (n: number, of: number) => `Question ${n} of ${of}`,
-    what: 'What is it?', call: 'What do you call it?', withWhom: 'Who is it with?', payIn: 'What do you pay in?', cost: 'What does it cost?',
+    what: 'What is it?', call: 'What do you call it?', withWhom: 'Who is it with?', payIn: 'What do you pay in?', cost: 'What does it cost?', earn: 'What comes in?',
     details: { loan: 'How does the loan run?', saving: 'When does it pay out?' },
     many: 'Pick as many as you like.', unsure: 'Not sure? Leave it empty, you can add it later.', next: 'Next',
     saved: 'That’s it.', savedText: 'We’ll speak up when it matters.', see: 'See it', another: 'Add another',

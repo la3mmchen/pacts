@@ -54,6 +54,8 @@ export async function seed(db: Db, today = realToday()) {
   saving('Tom', 'Company pension', 'Alba', 100, { payoutDate: addMonths(today, 350), payoutType: 'monthly', expected: 310, guaranteed: 190, paidIn: 9600 });
   const life = saving('Tom', 'Life insurance', 'Hausgut', 65, { payoutDate: addMonths(today, 230), payoutType: 'once', expected: 31000, guaranteed: 26500, paidIn: 10140 });
 
+  add('Tom', { kind: 'income', name: 'Job', company: 'Nordwerk Design', category: 'Money', amount: 2450, since: addMonths(today, -40), terms: { noticeValue: 3, noticeUnit: 'months', noticeTo: 'month-end' } });
+
   // As if it had been in use for a while
   db.exec("DELETE FROM changes WHERE action <> 'added'; UPDATE changes SET at = datetime('now', '-40 days')");
   for (const [who, contract, part, ago] of [[2, life, 'details', '-9 days'], [1, pension, 'statements', '-3 days'], [1, streaming, 'price', '-50 minutes']] as const)

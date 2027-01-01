@@ -65,8 +65,8 @@ export const contactSchema = z.object({
   address: text(300).optional(),
 });
 
-/** The first three run until someone cancels them. Loans and savings run towards a goal. */
-export const KINDS = ['subscription', 'insurance', 'home', 'loan', 'saving'] as const;
+/** Loans and savings run towards a goal. The others run until someone cancels them. */
+export const KINDS = ['subscription', 'insurance', 'home', 'loan', 'saving', 'income'] as const;
 export const runs = (c: { kind: (typeof KINDS)[number] }) => c.kind !== 'loan' && c.kind !== 'saving';
 
 export const contractSchema = z.object({

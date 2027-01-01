@@ -2,7 +2,7 @@
 
 All your contracts, and quiet until one needs you.
 
-Pacts keeps track of what a household runs (phone, power, insurance), pays off (loans) and builds up (pensions). The start page shows one decision at a time, or "Nothing to do." Below is a timeline: renewals, contracts that end, yearly payments, round anniversaries, loans paid off and pensions starting. Yearly payments and anniversaries go by the day a contract began. "Lately" tells who changed what.
+Pacts keeps track of what a household runs (phone, power, insurance), pays off (loans) and builds up (pensions). The start page shows one decision at a time, or "Nothing to do." Below is a timeline: renewals, contracts that end, yearly payments, round anniversaries, loans paid off and pensions starting. Yearly payments and anniversaries go by the day a contract began. The eye in the bar shows who changed what lately.
 
 ## Try it
 
@@ -15,7 +15,7 @@ Without the example data, the first visit asks you to create the first login. `t
 
 Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking about a contract or offering to cancel it. "Tired of something?" lists everything else that runs, most expensive first. The search at the top finds names, notes, numbers and people, also with typos, and understands phrases such as "over 50 €", "ends 2027" or "no date". It works in the browser and asks no other service. "Overview" shows where the money goes: by category, type, person or company.
 
-There are five types of contracts:
+There are six types of contracts:
 
 | Type | What it shows besides the cost |
 |---|---|
@@ -24,6 +24,7 @@ There are five types of contracts:
 | Home & energy | The same, plus whether your payments cover the power or gas you use |
 | Loan | How much is paid back, and when it will be done |
 | Pension or savings | What it is worth, and the actual interest a year |
+| Income | What comes in, such as a salary, rent from tenants or benefits. It never counts as a cost, and Pacts does not ask about it unless you switch that on |
 
 For loans and savings, add the figures from the statement you get once a year. A loan is then counted on from there, so extra payments and a new rate are in it. For savings, Pacts compares what you paid in with what it is worth now. Contracts from before there were types got a guessed one: "All contracts" asks you to check them.
 
@@ -87,7 +88,7 @@ GitHub Actions tests every push and pull request, and publishes the images for `
 
 ## Documents from Paperless
 
-With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, and you can search for more. It stores only the document numbers, also of those you turned down, and never changes anything in Paperless.
+With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, going by the title and the sender of each document (`api/src/matching.ts`). Often nothing fits, and then it says so. You can search for more, which also looks inside the documents. It stores only the document numbers, also of those you turned down, and never changes anything in Paperless.
 
 **Everyone with a Pacts login can find the titles of all documents this token can see.** Opening one needs a Paperless login. Best use a Paperless user of its own that may only view what the household should see.
 

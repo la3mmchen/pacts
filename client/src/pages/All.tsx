@@ -5,12 +5,13 @@ import { useHousehold } from '../household.tsx';
 import type { Contract } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
-const GROUPS: ['loans' | 'savings' | 'home' | 'insurance' | 'subscriptions' | 'cancelled', (c: Contract) => boolean][] = [
+const GROUPS: ['loans' | 'savings' | 'home' | 'insurance' | 'subscriptions' | 'income' | 'cancelled', (c: Contract) => boolean][] = [
   ['loans', (c) => c.status === 'active' && c.kind === 'loan'],
   ['savings', (c) => c.status === 'active' && c.kind === 'saving'],
   ['home', (c) => c.status === 'active' && c.kind === 'home'],
   ['insurance', (c) => c.status === 'active' && c.kind === 'insurance'],
   ['subscriptions', (c) => c.status === 'active' && c.kind === 'subscription'],
+  ['income', (c) => c.status === 'active' && c.kind === 'income'],
   ['cancelled', (c) => c.status === 'cancelled'],
 ];
 
@@ -29,11 +30,13 @@ export function All() {
   const by = params.get('by') === 'company' ? 'company' : 'kind';
   const company = params.get('company') ?? '';
   const category = params.get('category') ?? '';
-  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category));
+  const kind = params.get('kind') ?? '';
+  const shown = contracts.filter((c) => (!who || c.memberIds.includes(who)) && (!company || companyKey(c.company) === company) && (!category || c.category === category) && (!kind || c.kind === kind));
   // Set by links on a contract's page
   const only = [
     company && { key: 'company', name: byCompany(contracts).find((x) => x.key === company)?.name ?? company },
     category && { key: 'category', name: t.categories[category as keyof typeof t.categories] ?? category },
+    kind && { key: 'kind', name: t.kinds[kind as Contract['kind']] ?? kind },
   ].filter((x) => x !== '');
   const groups = by === 'company' ? companyGroups(shown) : GROUPS.map(([name, test]): Group => {
     const items = shown.filter(test);
@@ -66,7 +69,7 @@ export function All() {
       <Link className="link" to="/tired">{t.tired}</Link>
       {!filled.length && <p className="muted">{t.all.none} <Link className="link" to="/add">{t.addOne}</Link></p>}
       {filled.map((g, i) => (
-        <details key={`${who}${company}${category}${g.key}`} className="group" open={i === 0 || filled.length < 3 || only.length > 0}>
+        <details key={`${who}${company}${category}${kind}${g.key}`} className="group" open={i === 0 || filled.length < 3 || only.length > 0}>
           <summary><h2>{g.title}</h2><span className="muted">{g.about}</span></summary>
           <ul>{g.items.map((c) => <li key={c.id}><Link className="row small" to={`/contracts/${c.id}`}><span>{c.name}<small>{g.small(c)}</small></span><span className="muted">{when(c, today)}</span></Link></li>)}</ul>
         </details>

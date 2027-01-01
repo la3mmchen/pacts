@@ -1,4 +1,4 @@
-export type Kind = 'subscription' | 'insurance' | 'home' | 'loan' | 'saving';
+export type Kind = 'subscription' | 'insurance' | 'home' | 'loan' | 'saving' | 'income';
 /** Runs until someone cancels it. Loans and savings run towards a goal instead. */
 export const runs = (c: { kind: Kind }) => c.kind !== 'loan' && c.kind !== 'saving';
 export type Choice = 'keep' | 'cancel' | 'later' | 'sent';

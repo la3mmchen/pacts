@@ -2,7 +2,7 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
-import { cost, costSoFar, detailsOf, euro, eventMessage, growthOf, isKept, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { cost, costSoFar, detailsOf, euro, eventMessage, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -25,8 +25,9 @@ function headline(c: Contract, today: string) {
     return c.payoff ? { title: t.messages.paidOff(year(c.payoff)), text: t.messages.sameRate(c.name) } : say(w.neverPaidOff);
   }
   const d = c.deadline;
-  if (!d && c.terms.termEnd && c.terms.termEnd >= today) return say(t.messages.runsUntil(date(c.terms.termEnd), c.keep));
-  if (isKept(c)) return say(w.keeping);
+  const fixed = !d || (c.kind === 'income' && !c.remind && !c.terms.renewalMonths); // a job for two years is not simply kept
+  if (fixed && c.terms.termEnd && c.terms.termEnd >= today) return say(t.messages.runsUntil(date(c.terms.termEnd), isKept(c)));
+  if (isKept(c)) return say(keptText(c));
   if (!d) return say(w.addCancel);
   if (d.overdue) return say(w.termOver(date(d.endsOn!)));
   return say(d.anyTime ? t.anyTime : w.by(date(d.cancelBy!), c.terms.renewalMonths));
@@ -87,6 +88,7 @@ function Status({ contract: c, today, asked }: { contract: Contract; today: stri
   const w = t.contract;
   const path = `/contracts/${c.id}`;
   const undated = !c.deadline || c.deadline.overdue;
+  const income = c.kind === 'income';
   const kept = isKept(c);
   const ask = c.status === 'active' && c.deadline?.cancelBy && !c.deadline.overdue && (
     <button className="switch" role="switch" aria-checked={c.remind} onClick={() => change('PATCH', path, { remind: !c.remind, keep: false })}>{w.askMe}<i aria-hidden="true" /></button>
@@ -98,8 +100,8 @@ function Status({ contract: c, today, asked }: { contract: Contract; today: stri
   return (
     <section className="panel">
       <p>{headline(c, today).text}</p>
-      {!kept && ask}
-      {!willAsk(c) && (
+      {(!kept || income) && ask}
+      {!willAsk(c) && !income && (
         <div>
           {undated && !kept && <button className="link" onClick={() => setAdding(true)}>{w.addDate}</button>}
           <button className="link" onClick={() => change('PATCH', path, { keep: !kept, remind: false })}>{kept ? w.notSure : t.keeping}</button>
@@ -149,7 +151,7 @@ function Details({ contract: c, today }: { contract: Contract; today: string }) 
     [w.deposit, c.home?.deposit && euro(c.home.deposit)],
     [w.sinceLabel, !c.loan && c.since && monthYear(c.since)],
     [w.number, c.reference && <>{c.reference} <CopyButton key={c.reference} text={c.reference} label={w.copy} /></>],
-    [t.fields.kind, t.kinds[c.kind]],
+    [t.fields.kind, <Link to={`/contracts?kind=${c.kind}`}>{t.kinds[c.kind]}</Link>],
     [t.fields.category, c.category !== 'Other' && <Link to={`/contracts?category=${encodeURIComponent(c.category)}`}>{t.categories[c.category]}</Link>],
   ];
   const reach: [string, ReactNode][] = [
