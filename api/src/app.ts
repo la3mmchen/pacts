@@ -29,6 +29,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   const auth = createAuth(db);
   const store = createStore(db);
   const limiter = new LoginLimiter();
+  const linked = (contractId: number) => store.sources(contractId).filter((s) => s.linked).map(({ type, id }) => ({ type, id }));
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie, path: '/' } as const;
 
   app.set('trust proxy', proxyHops);
@@ -112,7 +113,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     res.json({ today: now, me: res.locals.user, paperless: Boolean(paperless), members: store.members(), contracts, tasks, events: eventsOf(contracts, tasks, decisions, now), changes: changesOf(store.changes(), userId(res)) });
   });
   app.get('/api/export', (_req, res) => {
-    res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts().map((c) => ({ ...c, documentIds: store.documentIds(c.id) })) });
+    res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts().map((c) => ({ ...c, documentIds: store.documentIds(c.id), documentSources: linked(c.id) })) });
   });
 
   app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body), userId(res)) }));
@@ -189,17 +190,20 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   };
   const documentId = (req: Request) => z.coerce.number().int().positive().max(2 ** 31 - 1).parse(req.params.documentId);
   app.get('/api/contracts/:id/documents', async (req, res) => {
-    res.json(await documents().documents(store.documentIds(store.contract(id(req)).id)));
+    const contract = store.contract(id(req));
+    res.json(await documents().documents(store.documentIds(contract.id), linked(contract.id)));
   });
+  const people = () => store.members().map((m) => m.name);
+  const others = (contractId: number) => store.contracts().filter((c) => c.id !== contractId);
   /** What may belong to a contract, without what was turned down. Cancelled contracts still have their documents. */
   const suggested = (contract: { id: number; company: string; name: string }, without: number[] = []) => documents().suggest(contract, {
-    without: [...without, ...store.rejectedIds(contract.id)], people: store.members().map((m) => m.name), others: store.contracts().filter((c) => c.id !== contract.id),
+    without: [...without, ...store.rejectedIds(contract.id)], people: people(), others: others(contract.id), sources: linked(contract.id),
   });
   /** Without a search text: what may belong to this contract. */
   app.get('/api/contracts/:id/documents/search', async (req, res) => {
     const contract = store.contract(id(req));
     const q = z.string().trim().max(200).default('').parse(req.query.q);
-    res.json(await (q ? documents().search(q) : suggested(contract)));
+    res.json(await (q ? documents().search(q, linked(contract.id)) : suggested(contract)));
   });
   /** What the contract's page offers by itself: only what is not linked yet. */
   app.get('/api/contracts/:id/documents/suggested', async (req, res) => {
@@ -220,6 +224,42 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   });
   app.delete('/api/contracts/:id/documents/:documentId', (req, res) => {
     store.unlinkDocument(store.contract(id(req)).id, documentId(req), userId(res));
+    res.json({ ok: true });
+  });
+
+  // --- Senders and tags in Paperless, whose documents all belong to a contract ---
+  const source = (req: Request) => z.object({ type: z.enum(['sender', 'tag']), id: z.coerce.number().int().positive().max(2 ** 31 - 1) }).parse({ type: req.params.type, id: req.params.sourceId });
+  app.get('/api/contracts/:id/sources', async (req, res) => {
+    res.json(await documents().sources(linked(store.contract(id(req)).id)));
+  });
+  /** Without a search text: what fits this contract. */
+  app.get('/api/contracts/:id/sources/search', async (req, res) => {
+    const contract = store.contract(id(req));
+    const q = z.string().trim().max(200).default('').parse(req.query.q);
+    res.json(await documents().findSources(q, contract, { tag: store.paperlessTag(contract.id), people: people(), without: linked(contract.id) }));
+  });
+  /** What the contract's page asks about by itself: one or none. */
+  app.get('/api/contracts/:id/sources/offered', async (req, res) => {
+    const contract = store.contract(id(req));
+    const offer = await documents().offer(contract, {
+      tag: store.paperlessTag(contract.id), people: people(), others: others(contract.id), answered: store.sources(contract.id), taken: store.takenSenders(contract.id),
+    });
+    res.json(offer ? [offer] : []);
+  });
+  app.put('/api/contracts/:id/sources/:type/:sourceId/rejected', (req, res) => {
+    store.rejectSource(store.contract(id(req)).id, source(req));
+    res.json({ ok: true });
+  });
+  app.put('/api/contracts/:id/sources/:type/:sourceId', async (req, res) => {
+    const contract = store.contract(id(req));
+    const { sources: [found] } = await documents().sources([source(req)]);
+    if (found.state === 'unknown') throw new HttpError(502, 'Paperless can’t be reached right now.');
+    if (found.state === 'missing') throw new HttpError(404, 'Paperless does not have this sender or tag');
+    store.linkSource(contract.id, found, userId(res));
+    res.json({ ok: true });
+  });
+  app.delete('/api/contracts/:id/sources/:type/:sourceId', (req, res) => {
+    store.unlinkSource(store.contract(id(req)).id, source(req), userId(res));
     res.json({ ok: true });
   });
 

@@ -14,6 +14,7 @@ import { newContractSchema } from '../src/types.ts';
 let mode: 'ok' | 'down' | 'login' = 'ok';
 const asked: URL[] = [];
 const SENDERS = [{ id: 5, name: 'Alba' }];
+const TAGS = [{ id: 3, name: 'c:abcdef12' }, { id: 4, name: 'x' }];
 const DOCS: { id: number; title: string; created: string; correspondent: number | null; document_type: number | null; tags: number[]; content?: string }[] = [
   { id: 1, title: 'Rechnung', created: '2026-02-01', correspondent: 5, document_type: null, tags: [] },
   { id: 2, title: 'Kfz Police', created: '2025-01-01T00:00:00+01:00', correspondent: 5, document_type: 9, tags: [3] },
@@ -25,16 +26,19 @@ const fake = createServer((req, res) => {
   if (mode === 'login') return void res.writeHead(302, { location: 'https://login.example' }).end();
   if (mode === 'down' || req.headers.authorization !== 'Token secret') return void res.writeHead(401).end('{}');
   const all: Record<string, any[]> = {
-    '/api/documents/': DOCS, '/api/correspondents/': SENDERS, '/api/document_types/': [{ id: 9, name: 'Contract' }], '/api/tags/': [{ id: 3, name: 'c:abcdef12' }, { id: 4, name: 'x' }],
+    '/api/documents/': DOCS, '/api/correspondents/': SENDERS, '/api/document_types/': [{ id: 9, name: 'Contract' }], '/api/tags/': TAGS,
   };
   const p = url.searchParams;
   const ids = p.get('id__in')?.split(',').map(Number);
   const tag = Number(p.get('tags__id__all'));
   const senders = p.get('correspondent__id__in')?.split(',').map(Number);
   const title = p.get('title__icontains')?.toLowerCase();
+  const [exactly, named] = ['name__iexact', 'name__icontains'].map((key) => p.get(key)?.toLowerCase());
+  const [noSenders, noTags] = ['correspondent__id__none', 'tags__id__none'].map((key) => p.get(key)?.split(',').map(Number) ?? []);
   const query = p.get('query')?.split(' OR ').map((part) => part.replace(/[()*]/g, '').split(/ AND | /)); // the full-text search looks everywhere
   const words = (d: any) => `${d.title} ${SENDERS.find((s) => s.id === d.correspondent)?.name ?? ''} ${d.content ?? ''}`.toLowerCase().split(/[^\p{L}\p{N}]+/u);
   const found = (all[url.pathname] ?? []).filter((d) => (!ids || ids.includes(d.id)) && (!tag || d.tags?.includes(tag)) && (!senders || senders.includes(d.correspondent))
+    && (!exactly || d.name.toLowerCase() === exactly) && (!named || d.name.toLowerCase().includes(named)) && !noSenders.includes(d.correspondent) && !d.tags?.some((t: number) => noTags.includes(t))
     && (!title || d.title.toLowerCase().includes(title)) && (!query || query.some((part) => part.every((word) => words(d).some((w) => w.startsWith(word))))));
   const page = Number(p.get('page') ?? 1); // always one per page, to see that all pages are read
   const results = p.has('page') ? found.slice(page - 1, page) : found;
@@ -167,6 +171,100 @@ test('nothing is offered only because of a word inside a document, or one word i
   DOCS.push({ id: 41, title: 'Mobilfunk-Rechnung', created: '2026-05-01', correspondent: 24, document_type: null, tags: [] });
   const [mobile] = [add('Telekom', 'MagentaMobil M'), add('Telekom', 'Handy alt')];
   assert.deepEqual(await offered(mobile), both('Mobilfunk-Rechnung'));
+});
+
+test('a contract takes everything from a sender or with a tag', async (t) => {
+  const db = openDb(null);
+  const store = createStore(db);
+  const auth = createAuth(db);
+  const headers = { cookie: `pacts_session=${auth.startSession(await auth.setup('Ada', 'ada', 'long-enough-1'))}` };
+  const server = createApp(db, { paperless }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const before = [SENDERS.length, DOCS.length, TAGS.length];
+  t.after(() => { mode = 'ok'; server.close(); server.closeAllConnections(); SENDERS.length = before[0]; DOCS.length = before[1]; TAGS.length = before[2]; });
+  const call = async (method: string, path: string, given: Record<string, string> = headers) => {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api/contracts/${path}`, { method, headers: given });
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  const add = (company: string, name: string, notes = '') => store.addContract(newContractSchema.parse({ kind: 'subscription', company, name, notes }));
+  const offered = async (id: number) => (await call('GET', `${id}/sources/offered`)).body.map((s: any) => [s.type, s.name, s.count]);
+  const ids = async (path: string) => (await call('GET', path)).body.map((d: any) => d.id);
+  let next = 100;
+  const scan = (title: string, correspondent: number | null, tags: number[] = []) => {
+    DOCS.push({ id: next, title, created: `2026-${String(Math.floor((next - 100) / 28) + 1).padStart(2, '0')}-${String(((next - 100) % 28) + 1).padStart(2, '0')}`, correspondent, document_type: null, tags });
+    return next++;
+  };
+
+  // A sender of its own, with many documents
+  SENDERS.push({ id: 30, name: 'Kletterwerk GmbH' });
+  for (let i = 0; i < 5; i++) scan(`Beleg ${i}`, 30);
+  const gym = add('Kletterwerk', 'Gym');
+  assert.deepEqual(await offered(gym), []); // five are quickly added one by one
+  assert.equal((await ids(`${gym}/documents/suggested`)).length, 5);
+  for (let i = 5; i < 112; i++) scan(`Beleg ${i}`, 30);
+  assert.deepEqual(await offered(gym), [['sender', 'Kletterwerk GmbH', 112]]);
+
+  assert.equal((await call('PUT', `${gym}/documents/100`)).status, 200); // linked by hand before
+  assert.equal((await call('PUT', `${gym}/documents/1`)).status, 200); // of another sender
+  const updates = () => store.changes().filter((c) => c.contractId === gym && c.action === 'changed').length;
+  const then = updates();
+  for (const _ of [1, 2]) assert.equal((await call('PUT', `${gym}/sources/sender/30`)).status, 200);
+  assert.equal(updates(), then + 1); // twice is fine, and no news
+  const { sources, newest } = (await call('GET', `${gym}/sources`)).body;
+  assert.deepEqual(sources, [{ type: 'sender', id: 30, url: 'https://docs.example.com/documents?correspondent__id__in=30&sort=created&reverse=1', name: 'Kletterwerk GmbH', count: 112, state: 'ok' }]);
+  assert.equal(newest.length, 3);
+  assert.deepEqual(await ids(`${gym}/documents`), [1]); // 100 comes with the sender
+  assert.deepEqual([await offered(gym), await ids(`${gym}/documents/suggested`), await ids(`${gym}/documents/search?q=beleg`)], [[], [], []]);
+  const added = scan('Beleg neu', 30);
+  assert.equal((await call('GET', `${gym}/sources`)).body.sources[0].count, 113); // by itself
+  assert.ok(added);
+
+  assert.equal((await call('DELETE', `${gym}/sources/sender/30`)).status, 200);
+  assert.deepEqual((await call('GET', `${gym}/sources`)).body, { sources: [], newest: [] });
+  assert.deepEqual((await ids(`${gym}/documents`)).sort(), [1, 100]); // what was linked by hand is still there
+  assert.deepEqual(await offered(gym), []); // not asked again
+  assert.deepEqual(await ids(`${gym}/sources/search`), [30]); // but there to choose
+
+  // A company with several contracts: nobody knows whose documents these are
+  SENDERS.push({ id: 31, name: 'Funknetz AG' });
+  const tagged = Array.from({ length: 8 }, (_, i) => scan(`Schreiben ${i}`, 31, i < 2 ? [40] : []));
+  TAGS.push({ id: 40, name: 'Handy-Lena' });
+  const phone = add('Funknetz', 'Handy Lena', 'From the contracts app:\nPaperless tag: handy-lena');
+  assert.deepEqual(await offered(phone), [['tag', 'Handy-Lena', 2]]); // even two, as the tag is for this contract
+  assert.equal((await call('PUT', `${phone}/sources/tag/40/rejected`)).status, 200);
+  assert.deepEqual(await offered(phone), [['sender', 'Funknetz AG', 8]]);
+  const other = add('Funknetz', 'Internet');
+  assert.deepEqual([await offered(phone), await offered(other)], [[], []]);
+  assert.deepEqual((await call('GET', `${other}/sources/search`)).body.map((s: any) => s.name), ['Funknetz AG']);
+  assert.deepEqual((await call('GET', `${other}/sources/search?q=HANDY`)).body.map((s: any) => [s.type, s.name]), [['tag', 'Handy-Lena']]);
+
+  // Both at once: each document counts once
+  for (const source of ['tag/40', 'sender/31']) assert.equal((await call('PUT', `${phone}/sources/${source}`)).status, 200);
+  const both = (await call('GET', `${phone}/sources`)).body;
+  assert.deepEqual([both.sources.map((s: any) => s.count), new Set(both.newest.map((d: any) => d.id)).size, both.newest.length], [[2, 8], 3, 3]);
+  assert.deepEqual(both.newest.map((d: any) => d.id), tagged.slice(-3).reverse());
+
+  // A sender that belongs to one contract is not offered to another, whatever that is called
+  db.prepare("UPDATE contracts SET company = '', name = 'Something' WHERE id = ?").run(phone);
+  assert.deepEqual(await offered(other), []);
+
+  for (const [path, status] of [['sender/999', 404], ['tag/999', 404], ['topic/30', 400], ['sender/x', 400]] as const) assert.equal((await call('PUT', `${gym}/sources/${path}`)).status, status);
+  assert.equal((await call('GET', `${gym}/sources`, {})).status, 401);
+  SENDERS.pop();
+  assert.deepEqual((await call('GET', `${phone}/sources`)).body.sources.map((s: any) => s.state), ['ok', 'missing']);
+  mode = 'down';
+  assert.deepEqual((await call('GET', `${phone}/sources`)).body.sources.map((s: any) => [s.state, s.name, s.count]), [['unknown', null, null], ['unknown', null, null]]);
+  assert.equal((await call('PUT', `${gym}/sources/sender/30`)).status, 502);
+  store.deleteContract(phone);
+  assert.deepEqual(store.sources(phone), []);
+});
+
+test('an imported contract knows its tag', () => {
+  const db = openDb(null);
+  const store = createStore(db);
+  importContracts(db, { contracts: [{ id: 'abcdef12-3456', contractId: 'A', name: 'By ID' }, { id: 'ffffffff-3456', contractId: 'B', name: 'Own tag', paperlessTag: 'Strom alt' }] }, true);
+  store.addContract(newContractSchema.parse({ kind: 'subscription', name: 'New' }));
+  assert.deepEqual([1, 2, 3].map(store.paperlessTag), ['c:abcdef12', 'Strom alt', null]);
 });
 
 test('the import brings stored links and tagged documents', async () => {

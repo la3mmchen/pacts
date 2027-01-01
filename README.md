@@ -88,7 +88,16 @@ GitHub Actions tests every push and pull request, and publishes the images for `
 
 ## Documents from Paperless
 
-With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, going by the title and the sender of each document (`api/src/matching.ts`). Often nothing fits, and then it says so. You can search for more, which also looks inside the documents. It stores only the document numbers, also of those you turned down, and never changes anything in Paperless.
+With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documents from [Paperless-ngx](https://docs.paperless-ngx.com). Pacts suggests what could belong to a contract, going by the title and the sender of each document (`api/src/matching.ts`). Often nothing fits, and then it says so. You can search for more, which also looks inside the documents.
+
+**Many documents at once:** a contract can take everything with a tag, or everything from a sender. New documents then show up by themselves, and the contract's page shows the newest three. Pacts asks about this on its own in two cases:
+
+- Paperless has the tag of an imported contract (its own one, or `c:` and the start of its old ID).
+- More than five documents are from the contract's company, and no other contract is with that company.
+
+For everything else, search for the sender or the tag on the contract's documents page.
+
+Pacts stores only the numbers of documents, senders and tags, also of those you turned down. It never changes anything in Paperless.
 
 **Everyone with a Pacts login can find the titles of all documents this token can see.** Opening one needs a Paperless login. Best use a Paperless user of its own that may only view what the household should see.
 

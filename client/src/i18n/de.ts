@@ -141,7 +141,17 @@ export const de: Messages = {
     add: 'Hinzufügen', addNamed: (title) => `${title} hinzufügen`, removeNamed: (title) => `${title} entfernen`, search: 'In Paperless suchen',
     belongs: (n) => `In Paperless gefunden. ${n === 1 ? 'Gehört das' : 'Gehören sie'} hierher?`, reject: 'Gehört nicht dazu', rejectNamed: (title) => `Gehört nicht dazu: ${title}`,
     foundFor: (text) => `Gefunden für „${text}“`, suggested: 'Könnte dazugehören', nothing: 'Nichts gefunden. Versuch ein anderes Wort.',
-    noneFit: 'In Paperless scheint nichts hierher zu gehören. Die Suche oben schaut auch in die Dokumente hinein.',
+    noneFit: 'In Paperless scheint nichts hierher zu gehören. Die Suche oben schaut auch in die Dokumente hinein.', nothingElse: 'Sonst nichts gefunden. Oben kannst du nach mehr suchen.',
+    all: {
+      sender: (n, name) => `${n === 1 ? 'Das eine Dokument' : `Alle ${n} Dokumente`} von ${name}`, tag: (n, name) => `${n === 1 ? 'Das eine Dokument' : `Alle ${n} Dokumente`} mit dem Tag ${name}`,
+    },
+    unnamedSource: { sender: 'Alles von einem Absender', tag: 'Alles mit einem Tag' }, missingSource: { sender: 'Diesen Absender gibt es in Paperless nicht mehr', tag: 'Diesen Tag gibt es in Paperless nicht mehr' },
+    itself: 'Neue erscheinen hier von selbst', addAll: 'Alle hinzufügen', addAllNamed: (all) => `Hinzufügen: ${all}`, removeAllNamed: (all) => `Entfernen: ${all}`,
+    ask: {
+      sender: (n, name) => `Von ${name} gibt es ${n} Dokumente in Paperless. Gehören alle hierher?`,
+      tag: (n) => `${n === 1 ? 'Ein Dokument in Paperless hat' : `${n} Dokumente in Paperless haben`} den Tag dieses Vertrags. ${n === 1 ? 'Soll es' : 'Sollen alle'} hier erscheinen?`,
+    },
+    yesAll: 'Ja, alle', pickSingle: 'Einzelne auswählen', showAll: 'Alle in Paperless zeigen',
   },
 
   all: { marked: 'Vorgemerkte', revisit: 'bald nochmal anschauen', only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', income: 'Einnahmen', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
@@ -264,6 +274,7 @@ export const errors: Record<string, string> = {
   'Paperless can’t be reached right now.': 'Paperless ist gerade nicht erreichbar.',
   'Paperless is not connected': 'Paperless ist nicht verbunden',
   'Paperless does not have this document': 'Dieses Dokument gibt es in Paperless nicht',
+  'Paperless does not have this sender or tag': 'Diesen Absender oder Tag gibt es in Paperless nicht',
   'Origin not allowed': 'Diese Adresse darf nicht auf Pacts zugreifen',
   'Wrong setup code': 'Falscher Einrichtungscode',
   'Wrong username or password': 'Benutzername oder Passwort ist falsch',

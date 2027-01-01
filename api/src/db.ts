@@ -136,6 +136,14 @@ export const MIGRATIONS = [
   `UPDATE contracts SET updated_at = MAX(updated_at,
     COALESCE((SELECT MAX(at) FROM changes WHERE contract_id = contracts.id), ''),
     COALESCE((SELECT MAX(created_at) FROM decisions WHERE contract_id = contracts.id), ''))`,
+  // Senders and tags in Paperless whose documents all belong to a contract. linked = 0: someone said no, so Pacts does not ask again.
+  `CREATE TABLE contract_sources (
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('sender', 'tag')),
+    paperless_id INTEGER NOT NULL,
+    linked INTEGER NOT NULL,
+    PRIMARY KEY (contract_id, type, paperless_id)
+  ) STRICT;`,
 ];
 
 export type Db = DatabaseSync;

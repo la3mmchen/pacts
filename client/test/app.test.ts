@@ -18,15 +18,19 @@ const errors: string[] = [];
 const windows: any[] = [];
 let code = '';
 let base = '';
-// Stands in for Paperless-ngx and knows two documents.
+// Stands in for Paperless-ngx and knows two documents, and many of one sender.
+const LETTERS = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, title: `Letter ${i + 1}`, created: `2026-${i < 20 ? '01' : '02'}-${String((i % 20) + 1).padStart(2, '0')}`, correspondent: 50, document_type: null }));
 const paperless = createServer((req, res) => {
   const { pathname, searchParams } = new URL(req.url!, 'http://x');
   const documents = [{ id: 7, title: 'Gas contract', created: '2024-05-01', correspondent: null, document_type: 3 }, { id: 8, title: 'Gas invoice', created: '2026-01-31', correspondent: null, document_type: null }];
+  const sender = Number(searchParams.get('correspondent__id__in'));
+  const without = searchParams.get('correspondent__id__none') === '50';
+  if (pathname === '/api/documents/' && !without) documents.push(...(LETTERS as any[]));
   const wanted = searchParams.get('id__in')?.split(',').map(Number);
   const words = (searchParams.get('title__icontains') ?? searchParams.get('query') ?? '').replaceAll('*', '').split(' ');
-  const results = pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }] : pathname !== '/api/documents/' ? []
-    : documents.filter((d) => (!wanted || wanted.includes(d.id)) && words.every((word) => d.title.toLowerCase().includes(word)));
-  res.setHeader('content-type', 'application/json').end(JSON.stringify({ next: null, results }));
+  const results = pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }] : pathname === '/api/correspondents/' ? [{ id: 50, name: 'Pfotenschutz AG' }].filter((s) => s.name.toLowerCase().includes(searchParams.get('name__icontains') ?? '')) : pathname !== '/api/documents/' ? []
+    : documents.filter((d) => (!wanted || wanted.includes(d.id)) && (!sender || d.correspondent === sender) && words.every((word) => d.title.toLowerCase().includes(word)));
+  res.setHeader('content-type', 'application/json').end(JSON.stringify({ next: null, count: results.length, results: results.sort((a, b) => ('created' in a && 'created' in b ? b.created.localeCompare(a.created) : 0)) }));
 });
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
@@ -672,6 +676,32 @@ test('linking documents from Paperless', async () => {
   await page.click('Back');
   await page.see('Contract, 1 May 2024');
   assert.equal(page.d.querySelector('a[target="_blank"]').href, 'https://docs.example.com/documents/7/details');
+});
+
+test('taking everything from a sender at once', async () => {
+  const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Dog insurance'").get() as { id: number };
+  const page = open(`/contracts/${id}`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see('Pfotenschutz AG has 40 documents in Paperless. Do they all belong here?');
+  const titles = () => [...page.d.querySelectorAll('.documents li a')].map((a: any) => a.textContent);
+  assert.deepEqual(titles(), []); // one question, and not three more for single ones
+  await page.click('Yes, all');
+  await page.see('All 40 documents from Pfotenschutz AG');
+  assert.deepEqual(titles(), ['Letter 40', 'Letter 39', 'Letter 38', 'All 40 documents from Pfotenschutz AG']);
+  assert.equal(page.d.querySelector('.documents .found'), null);
+
+  await page.click('Add or remove documents');
+  const button = (label: string) => page.d.querySelector(`button[aria-label="${label}"]`);
+  await page.until(() => button('Remove: All 40 documents from Pfotenschutz AG'), 'Expected the sender');
+  await page.see('Nothing else found');
+  button('Remove: All 40 documents from Pfotenschutz AG').click();
+  await page.until(() => button('Add: All 40 documents from Pfotenschutz AG'), 'Expected to be able to add it again');
+  await page.until(() => button('Add Letter 40'), 'Expected single ones to choose from');
+  await page.click('Back');
+  await page.see('Found in Paperless. Do they belong here?'); // the question for all was answered
+  assert.ok(!page.d.querySelector('main').textContent.includes('Do they all belong here?'));
 });
 
 test('every contract a page names can be opened from there', async () => {

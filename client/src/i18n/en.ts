@@ -142,7 +142,18 @@ export const en = {
     add: 'Add', addNamed: (title: string) => `Add ${title}`, removeNamed: (title: string) => `Remove ${title}`, search: 'Search in Paperless',
     belongs: (n: number) => `Found in Paperless. ${n === 1 ? 'Does it' : 'Do they'} belong here?`, reject: 'Not this one', rejectNamed: (title: string) => `Not this one: ${title}`,
     foundFor: (text: string) => `Found for “${text}”`, suggested: 'Could belong here', nothing: 'Nothing found. Try another word.',
-    noneFit: 'Nothing in Paperless seems to belong here. The search above also looks inside the documents.',
+    noneFit: 'Nothing in Paperless seems to belong here. The search above also looks inside the documents.', nothingElse: 'Nothing else found. You can search for more above.',
+    /** Everything of a sender, or with a tag. Without a name if Paperless did not answer. */
+    all: {
+      sender: (n: number, name: string) => `${n === 1 ? 'The one document' : `All ${n} documents`} from ${name}`, tag: (n: number, name: string) => `${n === 1 ? 'The one document' : `All ${n} documents`} tagged ${name}`,
+    },
+    unnamedSource: { sender: 'Everything from one sender', tag: 'Everything with one tag' }, missingSource: { sender: 'This sender is not in Paperless any more', tag: 'This tag is not in Paperless any more' },
+    itself: 'New ones show up here by themselves', addAll: 'Add all', addAllNamed: (all: string) => `Add: ${all}`, removeAllNamed: (all: string) => `Remove: ${all}`,
+    ask: {
+      sender: (n: number, name: string) => `${name} has ${n} documents in Paperless. Do they all belong here?`,
+      tag: (n: number, _name: string) => `${n === 1 ? 'One document in Paperless has' : `${n} documents in Paperless have`} this contract’s tag. Show ${n === 1 ? 'it' : 'them all'} here?`,
+    },
+    yesAll: 'Yes, all', pickSingle: 'Pick single ones', showAll: 'Show all in Paperless',
   },
 
   all: { marked: 'the ones to come back to', revisit: 'come back soon', only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', income: 'Income', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },

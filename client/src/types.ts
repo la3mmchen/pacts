@@ -121,6 +121,15 @@ export interface Doc {
   from: string | null;
   state: 'ok' | 'missing' | 'unknown';
 }
+/** A sender or a tag in Paperless. */
+export interface Source {
+  type: 'sender' | 'tag';
+  id: number;
+  url: string;
+  name: string | null;
+  count: number | null;
+  state: Doc['state'];
+}
 export type ChangePart = 'price' | 'terms' | 'reminder' | 'type' | 'assignment' | 'contact' | 'notes' | 'documents' | 'statements' | 'details';
 /** Something that happened to one contract, or the same thing to many. */
 export interface Change {

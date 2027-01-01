@@ -4,6 +4,7 @@ import { addMonths } from './dates.ts';
 import { type Db, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
 import { samePrice } from './money.ts';
+import type { SourceRef } from './paperless.ts';
 import { type Choice, type Contract, type ContractInput, type Decision, runs, type Statement } from './types.ts';
 
 export interface Member {
@@ -150,6 +151,25 @@ export function createStore(db: Db) {
     rejectedIds: (contractId: number): number[] =>
       (db.prepare('SELECT document_id FROM rejected_documents WHERE contract_id = ?').all(contractId) as Row[]).map((row) => row.document_id),
     unlinkDocument: (contractId: number, documentId: number, userId: Who = null) => logged(contractId, userId, 'documents', 'DELETE FROM contract_documents WHERE contract_id = ? AND document_id = ?', contractId, documentId),
+
+    /** Senders and tags someone was asked about. Of those that are linked, all documents belong to the contract. */
+    sources: (contractId: number): (SourceRef & { linked: boolean })[] =>
+      (db.prepare('SELECT * FROM contract_sources WHERE contract_id = ? ORDER BY type DESC, paperless_id').all(contractId) as Row[]).map((row) => ({ type: row.type, id: row.paperless_id, linked: Boolean(row.linked) })),
+    linkSource: (contractId: number, { type, id }: SourceRef, userId: Who = null) =>
+      logged(contractId, userId, 'documents', 'INSERT INTO contract_sources VALUES (?, ?, ?, 1) ON CONFLICT DO UPDATE SET linked = 1 WHERE linked = 0', contractId, type, id),
+    rejectSource: (contractId: number, { type, id }: SourceRef) => void db.prepare('INSERT OR IGNORE INTO contract_sources VALUES (?, ?, ?, 0)').run(contractId, type, id),
+    /** Taking it back is a no, too. */
+    unlinkSource: (contractId: number, { type, id }: SourceRef, userId: Who = null) =>
+      logged(contractId, userId, 'documents', 'UPDATE contract_sources SET linked = 0 WHERE contract_id = ? AND type = ? AND paperless_id = ? AND linked = 1', contractId, type, id),
+    /** Senders that belong to another contract as a whole. */
+    takenSenders: (contractId: number): number[] =>
+      (db.prepare("SELECT paperless_id FROM contract_sources WHERE contract_id <> ? AND type = 'sender' AND linked = 1").all(contractId) as Row[]).map((row) => row.paperless_id),
+    /** The tag an imported contract has in Paperless: one of its own, or the start of its old ID. */
+    paperlessTag(contractId: number): string | null {
+      const { notes, source_id: source } = db.prepare('SELECT notes, source_id FROM contracts WHERE id = ?').get(contractId) as Row;
+      const own = /^Paperless tag: (.+)$/m.exec(notes)?.[1].trim();
+      return own || (source?.startsWith('contracts:') ? `c:${source.slice('contracts:'.length).slice(0, 8)}` : null);
+    },
 
     /** The latest decision per contract. */
     decisions: (): Decision[] =>
