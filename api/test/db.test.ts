@@ -57,6 +57,35 @@ test('an upgrade guesses what kind older contracts are, and says so', (t) => {
   ]);
 });
 
+test('an upgrade starts the list of changes with what is known', (t) => {
+  const dir = folder(t);
+  const old = new DatabaseSync(join(dir, 'pacts.db'));
+  const before = MIGRATIONS.findIndex((m) => m.includes('CREATE TABLE changes'));
+  for (const m of MIGRATIONS.slice(0, before)) old.exec(m);
+  old.exec(`
+    PRAGMA user_version = ${before};
+    INSERT INTO members VALUES (1, 'Lena', 'person');
+    INSERT INTO users VALUES (1, 1, 'lena', 'salt:hash');
+  `);
+  for (const [id, kind, name] of [[1, 'subscription', 'Gym'], [2, 'loan', 'House'], [3, 'subscription', 'Phone']] as const)
+    old.prepare("INSERT INTO contracts (id, kind, name, company, reference, category, amount, frequency, direction, notes, terms, created_at) VALUES (?, ?, ?, '', '', 'Other', 1, 'monthly', 'expense', '', '{}', '2026-05-01 10:00:00')").run(id, kind, name);
+  old.exec(`
+    INSERT INTO decisions (id, contract_id, user_id, choice, created_at) VALUES
+      (1, 1, 1, 'keep', '2026-06-01 10:00:00'), (2, 1, 1, 'cancel', '2026-07-01 10:00:00'), (3, 1, 1, 'sent', '2026-07-02 10:00:00'),
+      (4, 2, 1, 'keep', '2026-07-03 10:00:00'), (5, 3, NULL, 'sent', '2026-05-01 10:00:00');
+    INSERT INTO prices (contract_id, amount, frequency, until) VALUES (3, 9, 'monthly', '2026-08-01'), (3, 8, 'monthly', '2024-01-01');
+  `);
+  old.close();
+  const db = openDb(dir);
+  t.after(() => db.close());
+  const store = createStore(db);
+  const lines = () => store.changes().map((c) => [c.at.slice(0, 10), c.by, c.action, ...c.parts, c.name].join(' '));
+  // No "got it" for a loan, nothing an import only repeated, and no price from before it was added
+  assert.deepEqual(lines(), ['2026-08-01  changed price Phone', '2026-07-02 Lena cancelled Gym', '2026-06-01 Lena kept Gym', '2026-05-01  added Phone', '2026-05-01  added House', '2026-05-01  added Gym']);
+  store.undo(1);
+  assert.ok(!lines().some((line) => line.includes('cancelled'))); // also for what happened before the upgrade
+});
+
 test('opening twice changes nothing, and a newer database is refused', (t) => {
   const dir = folder(t);
   openDb(dir).close();

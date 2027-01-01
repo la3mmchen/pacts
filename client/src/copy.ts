@@ -1,6 +1,6 @@
 // What the app says about a contract. The wording itself is in i18n/.
 import { t } from './i18n/index.ts';
-import { type Contract, type Event, type Member, runs, type Task } from './types.ts';
+import { type Change, type Contract, type Event, type Member, runs, type Task } from './types.ts';
 
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 const format = (value: string, options: Intl.DateTimeFormatOptions) => day(value).toLocaleDateString(t.locale, { ...options, timeZone: 'UTC' });
@@ -17,6 +17,20 @@ export const euro = (value: number) => value.toLocaleString(t.locale, { style: '
 export const wholeEuro = (value: number) => Math.round(value).toLocaleString(t.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 /** For estimates: large amounts only in thousands. */
 export const roundEuro = (value: number) => wholeEuro(value >= 10000 ? Math.round(value / 1000) * 1000 : value);
+
+/** "10 minutes ago", "yesterday", and the date after a week. In the time of this device. */
+export function ago(at: string, now = new Date()): string {
+  const then = new Date(at);
+  const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
+  if (minutes < 1) return t.changes.justNow;
+  const words = new Intl.RelativeTimeFormat(t.locale, { numeric: 'auto' });
+  if (minutes < 60) return words.format(-minutes, 'minute');
+  if (minutes < 24 * 60) return words.format(-Math.floor(minutes / 60), 'hour');
+  const midnight = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = (midnight(now) - midnight(then)) / 86_400_000;
+  const date = (d: Date) => new Date(midnight(d)).toISOString().slice(0, 10);
+  return days < 7 ? words.format(-days, 'day') : shortDate(date(then), date(now));
+}
 
 export const list = (names: string[]) => new Intl.ListFormat(t.locale).format(names);
 
@@ -159,6 +173,17 @@ export function when(c: Contract, today: string): string {
   if (isKept(c)) return '';
   if (c.deadline.overdue) return w.check;
   return c.deadline.anyTime ? w.anyTime : w.by(shortDate(c.deadline.cancelBy!, today));
+}
+
+/** "Tom changed the price of Streaming" */
+export function changeText({ action, parts, by, mine, contracts }: Change): string {
+  const w = t.changes;
+  const who = mine ? w.you : (by ?? '');
+  const many = contracts.length > 1 ? contracts.length : 0;
+  const what = many ? w.contracts(many) : contracts[0].name;
+  // More than two things are easier to look up than to read
+  if (action === 'changed') return w.changed(who, parts.length < 3 ? list(parts.map((part) => w.parts[part])) : '', what, many);
+  return w[action](who, what);
 }
 
 /** Only real web addresses become links. */

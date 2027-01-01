@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
-import { costOf, eventMessage, euro, monthYear, shortDate } from '../src/copy.ts';
+import { ago, changeText, costOf, eventMessage, euro, monthYear, shortDate } from '../src/copy.ts';
 import { emptyDraft, toDraft, toInput } from '../src/draft.ts';
 import { de, errors } from '../src/i18n/de.ts';
 import { en } from '../src/i18n/en.ts';
 import { serverMessage, setLanguage } from '../src/i18n/index.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
-import type { Contract, Member } from '../src/types.ts';
+import type { Change, Contract, Member } from '../src/types.ts';
 
 afterEach(() => setLanguage('en'));
 
@@ -56,6 +56,36 @@ test('switching the language does not rewrite notes nobody touched', () => {
   assert.equal(joinNotes(shown, c), c.notes);
   assert.equal(joinNotes('Contract ID: 123', c), c.notes);
   assert.equal(joinNotes('Vertrags-ID: 124', c), 'Vertrags-ID: 124\n\nFrom the contracts app:\nTags: a');
+});
+
+test('what happened lately, in both languages', () => {
+  const change = (action: Change['action'], more: Partial<Change> = {}): Change => ({ id: 1, action, parts: [], at: '', by: 'Tom', mine: false, contracts: [{ id: 1, name: 'Gym' }], ...more });
+  const many = { contracts: Array.from({ length: 63 }, (_, id) => ({ id, name: `C${id}` })), by: null };
+  const all = [
+    change('added'), change('added', many), change('deleted', { mine: true }), change('cancelled'), change('kept'), change('kept', { mine: true }),
+    change('changed', { parts: ['price'] }), change('changed', { parts: ['price', 'notes'], mine: true }), change('changed', { parts: ['price', 'notes', 'terms'] }),
+    change('changed', { parts: ['type'], ...many, mine: true }), change('changed', { parts: ['price'], by: null }), change('changed', many),
+  ];
+  assert.deepEqual(all.map(changeText), [
+    'Tom added Gym', '63 contracts added', 'You deleted Gym', 'Tom cancelled Gym', 'Tom decided to keep Gym', 'You decided to keep Gym',
+    'Tom changed the price of Gym', 'You changed the price and the notes of Gym', 'Tom changed Gym',
+    'You changed the type of 63 contracts', 'Price of Gym changed', '63 contracts changed',
+  ]);
+  setLanguage('de');
+  assert.deepEqual(all.map(changeText), [
+    'Tom hat Gym angelegt', '63 Verträge angelegt', 'Du hast Gym gelöscht', 'Tom hat Gym gekündigt', 'Tom hat entschieden, Gym zu behalten', 'Du hast entschieden, Gym zu behalten',
+    'Tom hat den Preis von Gym geändert', 'Du hast den Preis und die Notizen von Gym geändert', 'Tom hat Gym geändert',
+    'Du hast die Art von 63 Verträgen geändert', 'Preis von Gym geändert', '63 Verträge geändert',
+  ]);
+});
+
+test('how long ago something was', () => {
+  const now = new Date(2027, 0, 1, 9, 30); // in the time zone of the device
+  const before = (days: number, hours = 9, minutes = 30) => ago(new Date(2027, 0, 1 - days, hours, minutes).toISOString(), now);
+  const show = () => [ago(new Date(now.getTime() + 90_000).toISOString(), now), before(0, 9, 30), before(0, 9, 20), before(0, 8, 30), before(1, 23), before(1, 9), before(2, 22), before(6, 0), before(7, 23), before(300)];
+  assert.deepEqual(show(), ['just now', 'just now', '10 minutes ago', '1 hour ago', '10 hours ago', 'yesterday', '2 days ago', '6 days ago', '25 December 2026', '7 March 2026']);
+  setLanguage('de');
+  assert.deepEqual(show().slice(1, 7), ['gerade eben', 'vor 10 Minuten', 'vor 1 Stunde', 'vor 10 Stunden', 'gestern', 'vorgestern']);
 });
 
 test('numbers survive the German form', () => {

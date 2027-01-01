@@ -1,8 +1,9 @@
+import { type Action, type ChangeRow, type Part, partsOf } from './changes.ts';
 import { addMonths } from './dates.ts';
 import { type Db, transaction } from './db.ts';
 import { HttpError } from './errors.ts';
 import { samePrice } from './money.ts';
-import type { Choice, Contract, ContractInput, Decision, Statement } from './types.ts';
+import { type Choice, type Contract, type ContractInput, type Decision, runs, type Statement } from './types.ts';
 
 export interface Member {
   id: number;
@@ -34,7 +35,17 @@ const toDecision = (row: Row): Decision => ({
   contractId: row.contract_id, choice: row.choice, deadline: row.deadline, endsOn: row.ends_on, until: row.until,
 });
 
+/** Who did it. Null for scripts. */
+type Who = number | null;
+
 export function createStore(db: Db) {
+  const log = (contractId: number, userId: Who, action: Action, parts: Part[] = [], decisionId: number | null = null) =>
+    void db.prepare('INSERT INTO changes (contract_id, user_id, action, parts, decision_id) VALUES (?, ?, ?, ?, ?)').run(contractId, userId, action, JSON.stringify(parts), decisionId);
+  /** Runs one statement and remembers it, unless it changed nothing. */
+  const logged = (contractId: number, userId: Who, part: Part, sql: string, ...params: (string | number | null)[]) =>
+    transaction(db, () => {
+      if (db.prepare(sql).run(...params).changes) log(contractId, userId, 'changed', [part]);
+    });
   const setMembers = (id: number, memberIds: number[]) => {
     db.prepare('DELETE FROM contract_members WHERE contract_id = ?').run(id);
     for (const memberId of new Set(memberIds)) {
@@ -69,52 +80,75 @@ export function createStore(db: Db) {
       if (!row) throw new HttpError(404, 'Contract not found');
       return toContract(row);
     },
-    addContract: (input: ContractInput): number =>
+    addContract: (input: ContractInput, userId: Who = null): number =>
       transaction(db, () => {
         const { lastInsertRowid } = db.prepare(`INSERT INTO contracts (${COLUMNS.join(', ')}) VALUES (${COLUMNS.map(() => '?').join(', ')})`).run(...values(input));
         setMembers(Number(lastInsertRowid), input.memberIds);
+        log(Number(lastInsertRowid), userId, 'added');
         return Number(lastInsertRowid);
       }),
-    updateContract: (id: number, input: ContractInput, today: string) =>
+    updateContract: (id: number, input: ContractInput, today: string, userId: Who = null) =>
       transaction(db, () => {
+        const old = store.contract(id);
+        const kept = input.keep && !old.keep;
+        const parts = partsOf(old, input).filter((part) => !kept || part !== 'reminder');
+        if (kept) log(id, userId, 'kept');
+        if (parts.length) log(id, userId, 'changed', parts);
         keepPrice(id, input, today);
         db.prepare(`UPDATE contracts SET ${COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`).run(...values(input), id);
         setMembers(id, input.memberIds);
       }),
-    deletePrice: (contractId: number, priceId: number) => void db.prepare('DELETE FROM prices WHERE contract_id = ? AND id = ?').run(contractId, priceId),
+    deletePrice: (contractId: number, priceId: number, userId: Who = null) => logged(contractId, userId, 'price', 'DELETE FROM prices WHERE contract_id = ? AND id = ?', contractId, priceId),
     /** One per day: entering the same day again corrects it. */
-    addStatement: (contractId: number, s: Omit<Statement, 'id'>) =>
-      void db.prepare('INSERT INTO statements (contract_id, date, value, paid_in) VALUES (?, ?, ?, ?) ON CONFLICT (contract_id, date) DO UPDATE SET value = excluded.value, paid_in = excluded.paid_in').run(contractId, s.date, s.value, s.paidIn),
-    deleteStatement: (contractId: number, statementId: number) => void db.prepare('DELETE FROM statements WHERE contract_id = ? AND id = ?').run(contractId, statementId),
+    addStatement: (contractId: number, s: Omit<Statement, 'id'>, userId: Who = null) =>
+      logged(contractId, userId, 'statements', 'INSERT INTO statements (contract_id, date, value, paid_in) VALUES (?, ?, ?, ?) ON CONFLICT (contract_id, date) DO UPDATE SET value = excluded.value, paid_in = excluded.paid_in', contractId, s.date, s.value, s.paidIn),
+    deleteStatement: (contractId: number, statementId: number, userId: Who = null) => logged(contractId, userId, 'statements', 'DELETE FROM statements WHERE contract_id = ? AND id = ?', contractId, statementId),
     /** Someone has looked at the kind Pacts guessed: of one contract, or of all. */
     confirmKind: (id: number | null) => void db.prepare('UPDATE contracts SET kind_guessed = 0 WHERE ? IS NULL OR id = ?').run(id, id),
-    deleteContract: (id: number) => void db.prepare('DELETE FROM contracts WHERE id = ?').run(id),
+    deleteContract: (id: number, userId: Who = null) =>
+      transaction(db, () => {
+        log(id, userId, 'deleted');
+        db.prepare('UPDATE changes SET name = (SELECT name FROM contracts WHERE id = ?) WHERE contract_id = ?').run(id, id); // all that is left of it
+        db.prepare('DELETE FROM contracts WHERE id = ?').run(id);
+      }),
+    /** Everything that happened, newest first. */
+    changes: (): ChangeRow[] =>
+      (db.prepare(`
+        SELECT h.id, h.contract_id, COALESCE(c.name, h.name, '') AS name, h.user_id, m.name AS who, h.action, h.parts, h.at
+        FROM changes h LEFT JOIN contracts c ON c.id = h.contract_id LEFT JOIN users u ON u.id = h.user_id LEFT JOIN members m ON m.id = u.member_id ORDER BY h.at DESC, h.id DESC
+      `).all() as Row[]).map((row) => ({
+        id: row.id, contractId: row.contract_id, name: row.name, userId: row.user_id, by: row.who, action: row.action, parts: JSON.parse(row.parts), at: `${row.at.replace(' ', 'T')}Z`,
+      })),
 
     documentIds: (contractId: number): number[] =>
       (db.prepare('SELECT document_id FROM contract_documents WHERE contract_id = ? ORDER BY document_id').all(contractId) as Row[]).map((row) => row.document_id),
-    linkDocument: (contractId: number, documentId: number) =>
+    linkDocument: (contractId: number, documentId: number, userId: Who = null) =>
       transaction(db, () => {
-        db.prepare('INSERT OR IGNORE INTO contract_documents VALUES (?, ?)').run(contractId, documentId);
+        logged(contractId, userId, 'documents', 'INSERT OR IGNORE INTO contract_documents VALUES (?, ?)', contractId, documentId);
         db.prepare('DELETE FROM rejected_documents WHERE contract_id = ? AND document_id = ?').run(contractId, documentId);
       }),
     rejectDocument: (contractId: number, documentId: number) => void db.prepare('INSERT OR IGNORE INTO rejected_documents VALUES (?, ?)').run(contractId, documentId),
     rejectedIds: (contractId: number): number[] =>
       (db.prepare('SELECT document_id FROM rejected_documents WHERE contract_id = ?').all(contractId) as Row[]).map((row) => row.document_id),
-    unlinkDocument: (contractId: number, documentId: number) => void db.prepare('DELETE FROM contract_documents WHERE contract_id = ? AND document_id = ?').run(contractId, documentId),
+    unlinkDocument: (contractId: number, documentId: number, userId: Who = null) => logged(contractId, userId, 'documents', 'DELETE FROM contract_documents WHERE contract_id = ? AND document_id = ?', contractId, documentId),
 
     /** The latest decision per contract. */
     decisions: (): Decision[] =>
       (db.prepare('SELECT * FROM decisions WHERE id IN (SELECT MAX(id) FROM decisions GROUP BY contract_id)').all() as Row[]).map(toDecision),
     decide: (d: { contractId: number; userId: number | null; choice: Choice; deadline: string | null; endsOn: string | null; until: string | null }) =>
       transaction(db, () => {
-        db.prepare('INSERT INTO decisions (contract_id, user_id, choice, deadline, ends_on, until) VALUES (?, ?, ?, ?, ?, ?)')
+        const { lastInsertRowid } = db.prepare('INSERT INTO decisions (contract_id, user_id, choice, deadline, ends_on, until) VALUES (?, ?, ?, ?, ?, ?)')
           .run(d.contractId, d.userId, d.choice, d.deadline, d.endsOn, d.until);
+        // An import only repeats what happened long ago. For a loan, "keep" just means that someone has read the message.
+        const news = d.userId === null ? null : d.choice === 'sent' ? 'cancelled' : d.choice === 'keep' && runs(store.contract(d.contractId)) ? 'kept' : null;
+        if (news) log(d.contractId, d.userId, news, [], Number(lastInsertRowid));
         if (d.choice === 'sent') db.prepare("UPDATE contracts SET status = 'cancelled', ends_on = ? WHERE id = ?").run(d.endsOn, d.contractId);
       }),
     undo: (contractId: number) =>
       transaction(db, () => {
         const last = db.prepare('SELECT * FROM decisions WHERE contract_id = ? ORDER BY id DESC LIMIT 1').get(contractId) as Row | undefined;
         if (!last) throw new HttpError(404, 'Nothing to undo');
+        db.prepare('DELETE FROM changes WHERE decision_id = ?').run(last.id);
         db.prepare('DELETE FROM decisions WHERE id = ?').run(last.id);
         if (last.choice === 'sent') db.prepare("UPDATE contracts SET status = 'active', ends_on = NULL WHERE id = ?").run(contractId);
       }),

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { changesOf } from '../src/changes.ts';
 import { openDb } from '../src/db.ts';
 import { fillIn, importContracts } from '../src/import-contracts.ts';
 import { eventsOf, viewOf } from '../src/overview.ts';
@@ -59,6 +60,16 @@ test('contracts arrive with everything Pacts can hold', () => {
   assert.deepEqual([get('Rente').kind, get('Rente').category], ['saving', 'Retirement']);
   assert.equal(get('Solar').direction, 'income');
   assert.match(report.check.find((c) => c.name === 'Autokredit')!.what.join(), /no cost.*draft.*loan/);
+});
+
+test('an import is one line in the list of changes, and filling in later another', () => {
+  const { db, store } = setUp();
+  const lines = () => changesOf(store.changes(), 1).map((c) => [c.by, c.action, ...c.parts, c.contracts.length].join(' '));
+  importContracts(db, backup(), true);
+  assert.deepEqual(lines(), [' added 6']); // not that one was cancelled, which was long ago
+  db.exec("UPDATE contracts SET contact = '{}', since = NULL; UPDATE changes SET at = datetime(at, '-1 day')");
+  fillIn(db, backup(), true);
+  assert.deepEqual(lines(), [' changed 6', ' added 6']);
 });
 
 test('importing again skips what is there and keeps changes made in Pacts', () => {

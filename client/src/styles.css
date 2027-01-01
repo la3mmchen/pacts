@@ -212,6 +212,10 @@ details[open] > summary::after { content: '–'; }
 @media (forced-colors: active) { .bar-line i { background: Highlight; forced-color-adjust: none; } }
 .bars details ul { padding-bottom: 16px; }
 
+.lately { max-width: 640px; }
+.lately .row > :first-child, .rows summary > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.lately .row > .muted { flex: none; }
+
 /* The timeline is for wide screens; phones have "What's ahead" */
 .line { display: none; }
 
@@ -261,6 +265,12 @@ details[open] > summary::after { content: '–'; }
   .finder { flex: 0 0 200px; }
   .menu-button { display: none; }
   .top-links { flex: 1; display: flex; gap: clamp(18px, 1.600vw, 32px); white-space: nowrap; }
+}
+/* What happened lately sits beside the rest, so the timeline stays in view. */
+@media (min-width: 1200px) {
+  .now:has(.lately) { display: grid; grid-template: repeat(4, auto) 1fr auto / minmax(0, 1fr) 380px; column-gap: 64px; align-items: start; justify-items: start; }
+  .now > .lately { grid-area: 1 / 2 / span 5; width: 100%; }
+  .now:has(.lately) > .line { grid-area: 6 / 1 / auto / -1; width: 100%; }
 }
 @keyframes zoom { from { transform: translateX(var(--from)); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

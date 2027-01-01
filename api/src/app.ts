@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import helmet from 'helmet';
 import { z } from 'zod';
 import { addressBlock, createAuth, LoginLimiter, sameText, SESSION_DAYS, type User } from './auth.ts';
+import { changesOf } from './changes.ts';
 import { addDays, today as realToday } from './dates.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
@@ -11,6 +12,7 @@ import { createStore } from './store.ts';
 import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema, runs, statementSchema } from './types.ts';
 
 const COOKIE = 'pacts_session';
+const userId = (res: Response) => (res.locals.user as User).id;
 const id = (req: Request) => z.coerce.number().int().positive().parse(req.params.id);
 const sessionToken = (req: Request) => req.headers.cookie?.split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
 
@@ -107,22 +109,22 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     const contracts = store.contracts().map((c) => viewOf(c, now));
     const decisions = store.decisions();
     const tasks = tasksOf(contracts, decisions, now);
-    res.json({ today: now, me: res.locals.user, paperless: Boolean(paperless), members: store.members(), contracts, tasks, events: eventsOf(contracts, tasks, decisions, now) });
+    res.json({ today: now, me: res.locals.user, paperless: Boolean(paperless), members: store.members(), contracts, tasks, events: eventsOf(contracts, tasks, decisions, now), changes: changesOf(store.changes(), userId(res)) });
   });
   app.get('/api/export', (_req, res) => {
     res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts().map((c) => ({ ...c, documentIds: store.documentIds(c.id) })) });
   });
 
-  app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body)) }));
+  app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body), userId(res)) }));
   app.patch('/api/contracts/:id', (req, res) => {
     const { id: contractId, status: _status, endsOn: _endsOn, ...current } = store.contract(id(req));
     const next = contractSchema.partial().parse(req.body);
-    store.updateContract(contractId, contractSchema.parse({ ...current, ...next }), today());
+    store.updateContract(contractId, contractSchema.parse({ ...current, ...next }), today(), userId(res));
     if (next.kind) store.confirmKind(contractId);
     res.json({ ok: true });
   });
   app.delete('/api/contracts/:id', (req, res) => {
-    store.deleteContract(store.contract(id(req)).id);
+    store.deleteContract(store.contract(id(req)).id, userId(res));
     res.json({ ok: true });
   });
 
@@ -137,17 +139,17 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     if (runs(contract)) throw new HttpError(400, 'Only loans and savings have statements');
     const statement = statementSchema.parse(req.body);
     if (statement.date > today()) throw new HttpError(400, 'A statement cannot be in the future');
-    store.addStatement(contract.id, statement);
+    store.addStatement(contract.id, statement, userId(res));
     res.status(201).json({ ok: true });
   });
   app.delete('/api/contracts/:id/statements/:statementId', (req, res) => {
-    store.deleteStatement(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.statementId));
+    store.deleteStatement(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.statementId), userId(res));
     res.json({ ok: true });
   });
 
   /** For an earlier price that was a typo. */
   app.delete('/api/contracts/:id/prices/:priceId', (req, res) => {
-    store.deletePrice(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.priceId));
+    store.deletePrice(store.contract(id(req)).id, z.coerce.number().int().positive().parse(req.params.priceId), userId(res));
     res.json({ ok: true });
   });
 
@@ -160,7 +162,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     if (choice === 'sent' && !open) throw new HttpError(409, 'Cancel it first');
     store.decide({
       contractId: contract.id,
-      userId: (res.locals.user as User).id,
+      userId: userId(res),
       choice,
       // "Sent" belongs to the cancellation, even if the next deadline has moved on since.
       deadline: choice === 'sent' ? open!.deadline : (contract.deadline?.cancelBy ?? contract.loan?.fixedUntil ?? null),
@@ -209,11 +211,11 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     const [doc] = await documents().documents([documentId(req)]);
     if (doc.state === 'unknown') throw new HttpError(502, 'Paperless can’t be reached right now.');
     if (doc.state === 'missing') throw new HttpError(404, 'Paperless does not have this document');
-    store.linkDocument(contract.id, doc.id);
+    store.linkDocument(contract.id, doc.id, userId(res));
     res.json({ ok: true });
   });
   app.delete('/api/contracts/:id/documents/:documentId', (req, res) => {
-    store.unlinkDocument(store.contract(id(req)).id, documentId(req));
+    store.unlinkDocument(store.contract(id(req)).id, documentId(req), userId(res));
     res.json({ ok: true });
   });
 

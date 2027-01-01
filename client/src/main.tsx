@@ -13,6 +13,7 @@ import { DocumentsPage } from './pages/Documents.tsx';
 import { Ask } from './pages/Ask.tsx';
 import { All } from './pages/All.tsx';
 import { ContractPage } from './pages/Contract.tsx';
+import { Changes } from './pages/Changes.tsx';
 import { Edit } from './pages/Edit.tsx';
 import { HouseholdPage } from './pages/Household.tsx';
 import { Now } from './pages/Now.tsx';
@@ -45,6 +46,7 @@ function App() {
           <Route path="/ask" element={<Ask />} />
           <Route path="/tired" element={<Tired />} />
           <Route path="/overview" element={<Overview />} />
+          <Route path="/changes" element={<Changes />} />
           <Route path="/types" element={<Types />} />
           <Route path="/password" element={<Password />} />
           <Route path="/household" element={<HouseholdPage />} />

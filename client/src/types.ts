@@ -118,6 +118,17 @@ export interface Doc {
   from: string | null;
   state: 'ok' | 'missing' | 'unknown';
 }
+export type ChangePart = 'price' | 'terms' | 'reminder' | 'type' | 'assignment' | 'contact' | 'notes' | 'documents' | 'statements' | 'details';
+/** Something that happened to one contract, or the same thing to many. */
+export interface Change {
+  id: number;
+  action: 'added' | 'changed' | 'kept' | 'cancelled' | 'deleted';
+  parts: ChangePart[]; // empty if there is no short way to say it
+  at: string;
+  by: string | null;
+  mine: boolean;
+  contracts: { id: number | null; name: string }[]; // no id: deleted
+}
 export interface State {
   today: string;
   paperless: boolean;
@@ -126,4 +137,5 @@ export interface State {
   contracts: Contract[];
   tasks: Task[];
   events: Event[];
+  changes: Change[]; // newest first
 }

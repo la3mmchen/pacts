@@ -3,6 +3,7 @@ import type { Messages } from './en.ts';
 const WORDS = ['Kein', 'Ein', 'Zwei', 'Drei', 'Vier', 'Fünf', 'Sechs', 'Sieben', 'Acht', 'Neun'];
 const lower = (text: string) => text[0].toLowerCase() + text.slice(1);
 const count = (n: number, one: string, many: string) => `${WORDS[n] ?? n} ${n === 1 ? one : many}`;
+const has = (who: string) => (who ? `${who} ${who === 'Du' ? 'hast' : 'hat'} ` : '');
 const addNotice = (keep: boolean) => (keep ? '' : ' Trag die Kündigungsfrist ein, dann kann Pacts dich rechtzeitig fragen.');
 const otherwise = (months?: number) => (months ? `, sonst läuft der Vertrag ${months === 1 ? 'einen weiteren Monat' : `weitere ${months} Monate`}` : months === 0 ? ', sonst läuft der Vertrag weiter' : '');
 const guaranteed = (amount: string) => (amount ? ` Garantiert sind ${amount}.` : '');
@@ -142,6 +143,17 @@ export const de: Messages = {
   },
 
   all: { only: (name) => `Nur ${name}`, showAll: (name) => `Nicht mehr nur ${name} zeigen`, showing: 'Zeige', everything: 'alle und alles', none: 'Hier gibt es noch keine Verträge.', loans: 'Wird abbezahlt', savings: 'Wird angespart', home: 'Wohnen & Energie', insurance: 'Versicherungen', subscriptions: 'Abos und Dienste', cancelled: 'Gekündigt', groupedBy: 'Gruppiert nach', by: { kind: 'Art', company: 'Firma' }, single: 'Nur ein Vertrag', noCompany: 'Ohne Firma' },
+  changes: {
+    title: 'Zuletzt', more: 'Mehr Änderungen', none: 'Noch keine Änderungen.', justNow: 'gerade eben', you: 'Du', contracts: (n) => `${n} Verträge`,
+    parts: {
+      price: 'den Preis', terms: 'die Laufzeit', reminder: 'die Erinnerung', type: 'die Art', assignment: 'die Zuordnung', contact: 'die Kontaktdaten', notes: 'die Notizen', documents: 'die Dokumente', statements: 'die Mitteilungen', details: 'die Angaben',
+    },
+    added: (who, what) => `${has(who)}${what} angelegt`,
+    deleted: (who, what) => `${has(who)}${what} gelöscht`,
+    cancelled: (who, what) => `${has(who)}${what} gekündigt`,
+    kept: (who, what) => (who ? `${has(who)}entschieden, ${what} zu behalten` : `${what} bleibt`),
+    changed: (who, parts, what, many) => `${has(who)}${parts && `${who ? parts : parts.replace(/\b(den|die) /g, '')} von `}${parts && many ? `${many} Verträgen` : what} geändert`,
+  },
   find: {
     label: 'Alle Verträge durchsuchen', hint: 'Such nach einem Namen, „Handy“, „über 50 €“ oder „endet 2027“.', nothing: 'Nichts gefunden. Versuch weniger oder andere Wörter.', close: 'Genau das gibt es nicht, aber das hier ist ähnlich', page: 'Seite',
     sum: (contracts, amount) => `${contracts.replace('einen', 'ein')}${amount && `, ${amount} im Monat`}`, more: (n) => `Und ${n} weitere. Mit einem Wort mehr wird es genauer.`,

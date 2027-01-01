@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { eventLine, eventMessage, longDay, monthYear, shortDate, wholeEuro } from '../copy.ts';
 import { About, Sentence } from '../About.tsx';
+import { ChangeList } from '../ChangeList.tsx';
 import { useHousehold } from '../household.tsx';
 import { datesOf, type Item, itemsOf, monthsOf, type Place } from '../periods.ts';
 import { TaskView } from '../TaskView.tsx';
@@ -10,7 +11,7 @@ import { type Choice, runs, type Task } from '../types.ts';
 import { t } from '../i18n/index.ts';
 
 export function Now() {
-  const { today, tasks, contracts, events, me, change } = useHousehold();
+  const { today, tasks, contracts, events, changes, me, change } = useHousehold();
   const [last, setLast] = useState<{ id: number; text: string } | null>(null);
   const [place, setPlace] = useState<Place>({});
   const contract = (id: number) => contracts.find((c) => c.id === id)!;
@@ -70,6 +71,13 @@ export function Now() {
       {last && !year && <p className="undo" role="status">{last.text} <button className="link" onClick={undo}>{t.now.undo}</button></p>}
       {!year && contracts.some((c) => runs(c)) && <Link className="link quiet" to="/tired">{t.tired}</Link>}
       {!year && !tasks.length && events.length > 1 && <section className="soon"><h2 className="label">{t.now.soon}</h2>{rows(items.slice(1, 4))}<Link className="link" to="/ahead">{t.nav.ahead}</Link></section>}
+      {!year && !tasks.length && contracts.length > 0 && changes.length > 0 && (
+        <section className="lately">
+          <h2 className="label">{t.changes.title}</h2>
+          <ChangeList changes={changes.slice(0, 3)} short />
+          {changes.length > 3 && <Link className="link" to="/changes">{t.changes.more}</Link>}
+        </section>
+      )}
       {items.length > 0 && <Timeline items={items} today={today} place={shown.length ? place : {}} onPick={setPlace} />}
     </main>
   );

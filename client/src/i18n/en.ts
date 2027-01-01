@@ -1,7 +1,8 @@
-import type { Frequency, Kind } from '../types.ts';
+import type { ChangePart, Frequency, Kind } from '../types.ts';
 
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const count = (n: number, one: string) => `${WORDS[n] ?? n} ${one}${n === 1 ? '' : 's'}`;
+const upper = (text: string) => text[0].toUpperCase() + text.slice(1);
 const addNotice = (keep: boolean) => (keep ? '' : ' Add the notice period, and Pacts can ask you in time.');
 /** What happens if nobody decides. Months are undefined if that is not known. */
 const otherwise = (months?: number) => (months ? `, or it runs for another ${months === 1 ? 'month' : `${months} months`}` : months === 0 ? ', or it runs on' : '');
@@ -143,6 +144,19 @@ export const en = {
   },
 
   all: { only: (name: string) => `Only ${name}`, showAll: (name: string) => `Stop showing only ${name}`, showing: 'Showing', everything: 'everyone and everything', none: 'No contracts here yet.', loans: 'Paying off', savings: 'Building up', home: 'Home & energy', insurance: 'Insurance', subscriptions: 'Subscriptions and services', cancelled: 'Cancelled', groupedBy: 'Grouped by', by: { kind: 'type', company: 'company' }, single: 'Only one contract', noCompany: 'No company given' },
+  changes: {
+    title: 'Lately', more: 'More changes', none: 'Nothing has changed yet.', justNow: 'just now', you: 'You', contracts: (n: number) => `${n} contracts`,
+    parts: {
+      price: 'the price', terms: 'the terms', reminder: 'the reminder', type: 'the type', assignment: 'the assignment', contact: 'the contact details', notes: 'the notes', documents: 'the documents', statements: 'the statements', details: 'the details',
+    } as Record<ChangePart, string>,
+    /** Without a name if nobody knows who it was. */
+    added: (who: string, what: string) => (who ? `${who} added ${what}` : `${what} added`),
+    deleted: (who: string, what: string) => (who ? `${who} deleted ${what}` : `${what} deleted`),
+    cancelled: (who: string, what: string) => (who ? `${who} cancelled ${what}` : `${what} cancelled`),
+    kept: (who: string, what: string) => (who ? `${who} decided to keep ${what}` : `${what} stays`),
+    changed: (who: string, parts: string, what: string, _many: number) =>
+      who ? `${who} changed ${parts && `${parts} of `}${what}` : `${parts && `${upper(parts.replace(/\bthe /g, ''))} of `}${what} changed`,
+  },
   find: {
     label: 'Search all contracts', hint: 'Try a name, “phone”, “over 50 €” or “ends 2027”.', nothing: 'Nothing found. Try fewer or other words.', close: 'Nothing exactly like that, but this is close', page: 'Page',
     sum: (contracts: string, amount: string) => `${contracts}${amount && `, ${amount} a month`}`, more: (n: number) => `And ${n} more. Add a word to narrow it down.`,

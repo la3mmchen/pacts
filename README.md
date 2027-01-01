@@ -2,7 +2,7 @@
 
 All your contracts, and quiet until one needs you.
 
-Pacts keeps track of what a household runs (phone, power, insurance), pays off (loans) and builds up (pensions). The start page shows one decision at a time, or "Nothing to do." Below is a timeline: renewals, contracts that end, yearly payments, round anniversaries, loans paid off and pensions starting. Yearly payments and anniversaries go by the day a contract began.
+Pacts keeps track of what a household runs (phone, power, insurance), pays off (loans) and builds up (pensions). The start page shows one decision at a time, or "Nothing to do." Below is a timeline: renewals, contracts that end, yearly payments, round anniversaries, loans paid off and pensions starting. Yearly payments and anniversaries go by the day a contract began. "Lately" tells who changed what.
 
 ## Try it
 

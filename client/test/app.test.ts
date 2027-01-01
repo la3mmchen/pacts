@@ -315,6 +315,25 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.see('Covers up to €100,000,000. You pay the first €500 yourself.');
 });
 
+test('the start page tells what happened lately', async () => {
+  db.exec("UPDATE changes SET at = datetime(at, '-2 hours')");
+  const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Dog insurance'").get() as { id: number };
+  db.prepare("INSERT INTO changes (contract_id, user_id, action, parts, at) VALUES (?, 2, 'changed', '[\"price\"]', datetime('now', '-10 minutes'))").run(id);
+  db.prepare("INSERT INTO changes (name, user_id, action, at) VALUES ('Old paper', 1, 'deleted', datetime('now', '-20 minutes'))").run();
+  const page = await signedIn('Nothing to do.');
+  const rows = () => [...page.d.querySelectorAll('.lately .row')].map((r: any) => [r.textContent, r.getAttribute('href')]);
+  assert.equal(rows().length, 3);
+  assert.deepEqual(rows().slice(0, 2), [['Tom changed the price of Dog insurance10 minutes ago', `/contracts/${id}`], ['You deleted Old paper20 minutes ago', null]]);
+  await page.click('More changes');
+  await page.see('17 contracts added');
+  await page.click('17 contracts added');
+  await page.click('Transit pass');
+  await page.see('Regiobahn');
+  page.nav('Now');
+  await page.stop('2027');
+  await page.until(() => !page.d.querySelector('.lately'), 'Expected only the year that was picked');
+});
+
 test('searching from any page', async () => {
   const page = await signedIn('Nothing to do.');
   const w = page.d.defaultView;
@@ -563,7 +582,7 @@ test('every contract a page names can be opened from there', async () => {
   const w = page.d.defaultView;
   const all = db.prepare("SELECT id, name FROM contracts").all() as { id: number; name: string }[];
   const { contracts } = await (await w.fetch('/api/state')).json();
-  for (const path of ['/', '/ahead', '/ask', '/tired', '/overview', '/overview?by=who&show=number', '/contracts', '/contracts?by=company']) {
+  for (const path of ['/', '/ahead', '/ask', '/tired', '/overview', '/overview?by=who&show=number', '/changes', '/contracts', '/contracts?by=company']) {
     w.history.pushState({}, '', path);
     w.dispatchEvent(new w.PopStateEvent('popstate'));
     await new Promise((r) => setTimeout(r, 100));

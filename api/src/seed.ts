@@ -52,12 +52,17 @@ export async function seed(db: Db, today = realToday()) {
   db.prepare('UPDATE contracts SET since = ? WHERE id = ?').run(addMonths(today, -153), pension);
   for (const [months, value] of [[-26, 16900], [-14, 18850], [-2, 21040]]) store.addStatement(pension, { date: addMonths(today, months), value, paidIn: null });
   saving('Tom', 'Company pension', 'Alba', 100, { payoutDate: addMonths(today, 350), payoutType: 'monthly', expected: 310, guaranteed: 190, paidIn: 9600 });
-  saving('Tom', 'Life insurance', 'Hausgut', 65, { payoutDate: addMonths(today, 230), payoutType: 'once', expected: 31000, guaranteed: 26500, paidIn: 10140 });
+  const life = saving('Tom', 'Life insurance', 'Hausgut', 65, { payoutDate: addMonths(today, 230), payoutType: 'once', expected: 31000, guaranteed: 26500, paidIn: 10140 });
+
+  // As if it had been in use for a while
+  db.exec("DELETE FROM changes WHERE action <> 'added'; UPDATE changes SET at = datetime('now', '-40 days')");
+  for (const [who, contract, part, ago] of [[2, life, 'details', '-9 days'], [1, pension, 'statements', '-3 days'], [1, streaming, 'price', '-50 minutes']] as const)
+    db.prepare("INSERT INTO changes (contract_id, user_id, action, parts, at) VALUES (?, (SELECT id FROM users WHERE member_id = ?), 'changed', ?, datetime('now', ?))").run(contract, who, JSON.stringify([part]), ago);
 }
 
 export function clear(db: Db) {
   transaction(db, () => {
-    for (const table of ['decisions', 'contract_members', 'contracts', 'invites', 'sessions', 'users', 'members']) db.exec(`DELETE FROM ${table}`);
+    for (const table of ['changes', 'decisions', 'contract_members', 'contracts', 'invites', 'sessions', 'users', 'members']) db.exec(`DELETE FROM ${table}`);
   });
 }
 

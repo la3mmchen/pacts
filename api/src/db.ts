@@ -107,6 +107,28 @@ export const MIGRATIONS = [
     paid_in REAL,
     UNIQUE (contract_id, date)
   ) STRICT;`,
+  // What happened to the contracts. It starts with what is known from before: when they were added, decisions and new prices.
+  `CREATE TABLE changes (
+    id INTEGER PRIMARY KEY,
+    contract_id INTEGER REFERENCES contracts(id) ON DELETE SET NULL,
+    name TEXT,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    decision_id INTEGER REFERENCES decisions(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    parts TEXT NOT NULL DEFAULT '[]',
+    at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) STRICT;
+  CREATE INDEX changes_by_contract ON changes(contract_id);
+  INSERT INTO changes (contract_id, user_id, decision_id, action, parts, at)
+    SELECT id AS contract_id, NULL AS user_id, NULL AS decision_id, 'added' AS action, '[]' AS parts, created_at AS at FROM contracts
+    UNION ALL
+    SELECT d.contract_id, d.user_id, d.id, CASE d.choice WHEN 'sent' THEN 'cancelled' ELSE 'kept' END, '[]', d.created_at
+      FROM decisions d JOIN contracts c ON c.id = d.contract_id
+      WHERE d.user_id IS NOT NULL AND (d.choice = 'sent' OR (d.choice = 'keep' AND c.kind NOT IN ('loan', 'saving')))
+    UNION ALL
+    SELECT p.contract_id, NULL, NULL, 'changed', '["price"]', MIN(p.until || ' 12:00:00', CURRENT_TIMESTAMP)
+      FROM prices p JOIN contracts c ON c.id = p.contract_id WHERE p.until > substr(c.created_at, 1, 10)
+    ORDER BY at;`,
 ];
 
 export type Db = DatabaseSync;
