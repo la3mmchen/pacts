@@ -12,6 +12,8 @@ export const longDate = (value: string) => format(value, { day: 'numeric', month
 /** "14 March", with the year only when it is not this one. */
 export const shortDate = (value: string, today: string) =>
   format(value, { day: 'numeric', month: 'long', ...(year(value) === year(today) ? {} : { year: 'numeric' }) });
+/** "2 Sept 2027", where there is little room */
+export const mediumDate = (value: string) => format(value, { day: 'numeric', month: 'short', year: 'numeric' });
 /** "14 March 2027" for a moment, in the time of this device. */
 export const dateOf = (at: string) => new Date(at).toLocaleDateString(t.locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
@@ -19,6 +21,17 @@ export const euro = (value: number) => value.toLocaleString(t.locale, { style: '
 export const wholeEuro = (value: number) => Math.round(value).toLocaleString(t.locale, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 /** For estimates: large amounts only in thousands. */
 export const roundEuro = (value: number) => wholeEuro(value >= 10000 ? Math.round(value / 1000) * 1000 : value);
+
+/** As it was entered: "€96" or "€96.50" */
+export const exactEuro = (value: number) => (Number.isInteger(value) ? wholeEuro(value) : euro(value));
+
+export const duration = (value: number, unit: 'days' | 'weeks' | 'months') => new Intl.NumberFormat(t.locale, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' }).format(value);
+/** "7 months left", and in days once it gets close. */
+export function timeLeft(by: string, today: string): string {
+  const days = Math.round((day(by).getTime() - day(today).getTime()) / 86_400_000);
+  const months = (Number(year(by)) - Number(year(today))) * 12 + Number(by.slice(5, 7)) - Number(today.slice(5, 7)) - Number(by.slice(8) < today.slice(8));
+  return days < 1 ? t.contract.lastDay : t.contract.left(months > 1 ? duration(months, 'months') : duration(days, 'days'));
+}
 
 /** "10 minutes ago", "yesterday", and the date after a week. In the time of this device. */
 export function ago(at: string, now = new Date()): string {
@@ -91,18 +104,20 @@ export function costSoFar(c: Contract, today: string): number {
 }
 /** "Covers up to €65,000. You pay the first €150 yourself." As entered, not rounded. */
 export function coversOf({ covered, deductible }: Insurance): string {
-  const exact = (value?: number) => (!value ? '' : Number.isInteger(value) ? wholeEuro(value) : euro(value));
+  const exact = (value?: number) => (value ? exactEuro(value) : '');
   return t.contract.covers(exact(covered), exact(deductible));
 }
-/** What matters about an insurance or about power, in a sentence or two. */
+/** Whether the monthly payment for power or gas is clearly too low or too high for the usage. */
+export function paymentGap({ energy, amount, status }: Contract): 'low' | 'high' | null {
+  if (!energy || !amount || status !== 'active' || Math.abs(energy.short) < energy.need * 12 * 0.05) return null;
+  return energy.short > 0 ? 'low' : 'high';
+}
+/** What matters about an insurance or about power, in a sentence or two. A payment that does not fit has more to say. */
 export function detailsOf(c: Contract): string {
   const w = t.contract;
   if (c.insurance) return coversOf(c.insurance);
   if (!c.energy || !c.amount) return '';
-  const { need, short } = c.energy;
-  const [usage, a] = [c.home!.usage!.toLocaleString(t.locale), roundEuro(need)];
-  if (Math.abs(short) < need * 12 * 0.05) return w.energyFits(usage, a);
-  return (short > 0 ? w.energyShort : w.energyOver)(usage, a, roundEuro(Math.abs(short)));
+  return paymentGap(c) ? '' : w.energyFits(c.home!.usage!.toLocaleString(t.locale), roundEuro(c.energy.need));
 }
 /** "Worth €21,040 in January 2027, €2,920 more than you paid in. That's 2.4% interest a year since June 2014." */
 export function growthOf({ growth: g }: Contract): string {
@@ -193,6 +208,15 @@ export function when(c: Contract, today: string): string {
   if (!c.deadline || isKept(c)) return '';
   if (c.deadline.overdue) return w.check;
   return c.deadline.anyTime ? w.anyTime : w.by(shortDate(c.deadline.cancelBy!, today));
+}
+
+/** Beside the name on the contract's page. */
+export function badgeOf(c: Contract, today: string): { text: string; tone: '' | 'quiet' | 'check' } {
+  const w = t.contract.badge;
+  if (c.status === 'cancelled') return { text: !c.endsOn ? t.contract.cancelled : (c.endsOn < today ? w.ended : w.ends)(mediumDate(c.endsOn)), tone: 'quiet' };
+  if (c.deadline?.overdue && !isKept(c)) return { text: w.check, tone: 'check' };
+  const end = runs(c) && (fixedEnd(c, today) ?? (c.deadline?.overdue ? null : c.deadline?.endsOn));
+  return { text: end ? w.until(mediumDate(end)) : w.active, tone: '' };
 }
 
 /** "Tom changed the price of Streaming" */

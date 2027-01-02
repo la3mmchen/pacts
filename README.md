@@ -13,7 +13,7 @@ task load-test-data   # sign in as lena or tom, password pacts-demo
 
 Without the example data, the first visit asks you to create the first login. `task` lists everything else.
 
-Running contracts are silent. Pacts only asks about those set to "Ask me before it renews". Choose them all in one place under "What's ahead". "I'm keeping this" stops Pacts from asking about a contract or offering to cancel it. "Come back to this soon" marks a contract, and a button beside the eye then leads back to it (on phones, a link on the start page). "Tired of something?" lists everything else that runs, most expensive first. The search at the top finds names, notes, numbers and people, also with typos, and understands phrases such as "over 50 €", "ends 2027" or "no date". It works in the browser and asks no other service. "Overview" shows where the money goes: by category, type, person or company.
+Running contracts are silent. Pacts only asks about those with a reminder, 30 days before the last day to cancel: "Remind me on 3 July" on the page of a contract. Choose them all in one place under "What's ahead". "Keep it, no reminder" stops Pacts from asking about a contract or listing it under "Tired of something?". "Save" marks a contract to come back to, and a button beside the eye then leads back to it (on phones, a link on the start page). "Tired of something?" lists everything else that runs, most expensive first. The search at the top finds names, notes, numbers and people, also with typos, and understands phrases such as "over 50 €", "ends 2027" or "no date". It works in the browser and asks no other service. "Overview" shows where the money goes: by category, type, person or company.
 
 There are six types of contracts:
 
@@ -21,16 +21,16 @@ There are six types of contracts:
 |---|---|
 | Subscription or service | When you can cancel |
 | Insurance | The same, plus what it covers and what you pay yourself |
-| Home & energy | The same, plus whether your payments cover the power or gas you use |
+| Home & energy | The same, plus whether your payments cover the power or gas you use. If not, Pacts prepares a letter that asks for a payment that fits. You send it yourself |
 | Loan | How much is paid back, and when it will be done |
 | Pension or savings | What it is worth, and the actual interest a year |
 | Income | What comes in, such as a salary, rent from tenants or benefits. It never counts as a cost, and Pacts does not ask about it unless you switch that on |
 
-One contract can hold several insurances, such as liability, legal costs and a bicycle. "Add another insurance" under "Edit all" gives each its own block with a name, what it covers, a policy number, a note and its share of the cost. The contract keeps the price, the dates and the documents, and nothing is added up from the shares. If you can cancel one without the others, add a contract for each instead.
+One contract can hold several insurances, such as liability, legal costs and a bicycle. "Add another insurance" under "Edit details" gives each its own block with a name, what it covers, a policy number, a note and its share of the cost. The contract keeps the price, the dates and the documents, and nothing is added up from the shares. If you can cancel one without the others, add a contract for each instead.
 
 For loans and savings, add the figures from the statement you get once a year. A loan is then counted on from there, so extra payments and a new rate are in it. For savings, Pacts compares what you paid in with what it is worth now. Contracts from before there were types got a guessed one: "All contracts" asks you to check them.
 
-When the cost of a contract changes, Pacts keeps the old price and shows it: "€54.00 now, €49.00 until March 2026." Changes within a month of adding the contract, or of the last change, count as corrections. The month is when you entered the new price, so enter it once it applies. Earlier prices can be removed under "Edit all".
+When the cost of a contract changes, Pacts keeps the old price and shows it: "€54.00 now, €49.00 until March 2026." Changes within a month of adding the contract, or of the last change, count as corrections. The month is when you entered the new price, so enter it once it applies. Earlier prices can be removed under "Edit details".
 
 ## How it is built
 

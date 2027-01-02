@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { api } from './api.ts';
 import { mailLink, taskMessage } from './copy.ts';
 import { About } from './About.tsx';
@@ -7,7 +7,8 @@ import { useHousehold } from './household.tsx';
 import type { Choice, Contract, Task } from './types.ts';
 import { t } from './i18n/index.ts';
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+/** With an `icon`, the label is only read out. */
+export function CopyButton({ text, label, icon }: { text: string; label: string; icon?: ReactNode }) {
   const [said, setSaid] = useState('');
   const copy = async () => {
     try {
@@ -17,15 +18,16 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
       setSaid(t.task.copyByHand);
     }
   };
-  return <button className="link" onClick={copy} aria-live="polite">{said || label}</button>;
+  return <button type="button" className={icon ? 'link copy' : 'link'} onClick={copy} aria-live="polite" aria-label={icon && !said ? label : undefined} title={icon ? label : undefined}>{said || icon || label}</button>;
 }
 
-function Letter({ contract }: { contract: Contract }) {
+/** A letter to the company, to change, copy or send. `subject`: how the line with the subject begins. */
+export function Letter({ contract, path = 'letter', subject = 'Kündigung' }: { contract: Contract; path?: string; subject?: string }) {
   const [text, setText] = useState('');
   useEffect(() => {
-    api<{ text: string }>('GET', `/contracts/${contract.id}/letter`).then((r) => setText(r.text), (e: Error) => setText(e.message));
-  }, [contract.id]);
-  const email = contract.contact.email && text && mailLink(contract.contact.email, text.split('\n').find((line) => line.startsWith('Kündigung:')) ?? 'Kündigung', text);
+    api<{ text: string }>('GET', `/contracts/${contract.id}/${path}`).then((r) => setText(r.text), (e: Error) => setText(e.message));
+  }, [contract.id, path]);
+  const email = contract.contact.email && text && mailLink(contract.contact.email, text.split('\n').find((line) => line.startsWith(`${subject}:`)) ?? subject, text);
   return (
     <>
       <textarea className="letter" aria-label={t.task.letter} value={text} onChange={(e) => setText(e.target.value)} rows={12} />
@@ -35,7 +37,7 @@ function Letter({ contract }: { contract: Contract }) {
   );
 }
 
-/** One question and its answers. `bare`: on the contract's own page, which shows the rest itself. */
+/** One question and its answers. `bare`: in a box on the contract's own page, which shows the rest itself. */
 export function TaskView({ task, contract, bare, onDone }: { task: Task; contract: Contract; bare?: boolean; onDone: (choice: Choice | 'undo') => void }) {
   const { today, change } = useHousehold();
   const [busy, setBusy] = useState(false);
@@ -50,13 +52,8 @@ export function TaskView({ task, contract, bare, onDone }: { task: Task; contrac
   };
   const button = (choice: Choice | 'undo', label: string, className = 'solid') => <button className={className} disabled={busy} onClick={() => run(choice)}>{label}</button>;
 
-  return (
+  const answers = (
     <>
-      <div className="say" aria-live="polite">
-        <h1 className="huge">{title}</h1>
-        <p>{text}</p>
-        {!bare && <><About contract={contract} withCost /><Link className="link" to={`/contracts/${contract.id}`}>{t.seeContract}</Link></>}
-      </div>
       {task.type === 'send' && <Letter contract={contract} />}
       <div className="answers">
         {task.type === 'decide' && <>{button('keep', t.task.keep)}{button('cancel', t.cancelIt)}</>}
@@ -64,6 +61,17 @@ export function TaskView({ task, contract, bare, onDone }: { task: Task; contrac
         {task.type === 'rate' && button('keep', t.task.gotIt)}
         {task.type !== 'send' && task.canSnooze && button('later', t.task.later, 'link')}
       </div>
+    </>
+  );
+  if (bare) return <section className="card asks"><div aria-live="polite"><h2>{title}</h2><p>{text}</p></div>{answers}</section>;
+  return (
+    <>
+      <div className="say" aria-live="polite">
+        <h1 className="huge">{title}</h1>
+        <p>{text}</p>
+        <About contract={contract} withCost /><Link className="link" to={`/contracts/${contract.id}`}>{t.seeContract}</Link>
+      </div>
+      {answers}
     </>
   );
 }

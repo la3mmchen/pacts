@@ -6,7 +6,7 @@ import { changesOf } from './changes.ts';
 import { addDays, today as realToday } from './dates.ts';
 import type { Db } from './db.ts';
 import { HttpError } from './errors.ts';
-import { cancellationLetter, eventsOf, SNOOZE_DAYS, tasksOf, viewOf } from './overview.ts';
+import { cancellationLetter, eventsOf, paymentLetter, SNOOZE_DAYS, tasksOf, viewOf } from './overview.ts';
 import type { Paperless } from './paperless.ts';
 import { createStore } from './store.ts';
 import { choiceSchema, contractSchema, credentialsSchema, memberSchema, newContractSchema, removedPricesSchema, runs, statementSchema } from './types.ts';
@@ -181,6 +181,11 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     const contract = store.contract(id(req));
     const open = store.decisions().find((d) => d.contractId === contract.id);
     res.json({ text: cancellationLetter(contract, open?.endsOn ?? null, (res.locals.user as User).name, today()) });
+  });
+  app.get('/api/contracts/:id/payment-letter', (req, res) => {
+    const text = paymentLetter(viewOf(store.contract(id(req)), today()), (res.locals.user as User).name, today());
+    if (!text) throw new HttpError(404, 'Usage or price is missing');
+    res.json({ text });
   });
 
   // --- Documents in Paperless ---

@@ -91,6 +91,8 @@ export interface Contract extends ContractInput {
   endsOn: string | null;
   monthly: number;
   deadline: { cancelBy: string | null; endsOn: string | null; anyTime: boolean; overdue: boolean } | null;
+  askOn: string | null; // when Pacts asks before the deadline, if someone wants that
+  renewsFirst: string | null; // the term that ends before the one the deadline is about, as it is too late to cancel for it
   payoff: string | null;
   rateEnd: string | null;
   leftAtFixedUntil: number | null;

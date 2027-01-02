@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { byCompany, companyKey } from '../src/companies.ts';
-import { cost, costOf, costSoFar, detailsOf, eventMessage, growthOf, isKept, mailLink, moneyOf, pricesOf, progressOf, webLink, when } from '../src/copy.ts';
+import { badgeOf, cost, costOf, costSoFar, detailsOf, eventMessage, growthOf, isKept, mailLink, moneyOf, paymentGap, pricesOf, progressOf, timeLeft, webLink, when } from '../src/copy.ts';
 import { addBlock, emptyDraft, parseDate, parseNumber, readDate, removeBlock, showDate, toDraft, toInput, withDots } from '../src/draft.ts';
 import { joinNotes, splitNotes } from '../src/notes.ts';
 import type { Contract, Member, Terms } from '../src/types.ts';
@@ -133,6 +133,20 @@ test('a renewal that can no longer be stopped', () => {
   assert.equal(text('2028-03-20'), 'Cancel by 20 February 2028, or it runs for another 12 months.');
 });
 
+test('how a contract stands, and how long is left', () => {
+  const today = '2027-03-02';
+  const badge = (more: object) => Object.values(badgeOf({ kind: 'subscription', status: 'active', keep: false, remind: false, terms: {}, deadline: null, ...more } as unknown as Contract, today)).join('|');
+  const deadline = { cancelBy: '2027-08-02', endsOn: '2027-09-02', anyTime: false, overdue: false };
+  assert.equal(badge({ deadline }), 'Active until 2 Sept 2027|');
+  assert.equal(badge({}), 'Active|');
+  assert.equal(badge({ terms: { termEnd: '2027-03-20' } }), 'Active until 20 Mar 2027|');
+  assert.equal(badge({ deadline: { ...deadline, overdue: true } }), 'Check the end date|check');
+  assert.equal(badge({ deadline: { ...deadline, overdue: true }, keep: true }), 'Active|'); // nobody wants to hear about it
+  assert.equal(badge({ kind: 'loan', deadline: null }), 'Active|');
+  assert.deepEqual([badge({ status: 'cancelled', endsOn: '2027-04-13' }), badge({ status: 'cancelled', endsOn: '2027-01-13' }), badge({ status: 'cancelled', endsOn: null })], ['Ends 13 Apr 2027|quiet', 'Ended 13 Jan 2027|quiet', 'Cancelled|quiet']);
+  assert.deepEqual(['2027-10-02', '2027-05-01', '2027-04-02', '2027-03-03', today].map((by) => timeLeft(by, today)), ['7 months left', '60 days left', '31 days left', '1 day left', 'Today is the last day']);
+});
+
 test('contracts by company', () => {
   for (const same of ['Alba', ' ALBA ', 'Alba AG', 'Alba GmbH & Co. KG', 'alba  e.V.']) assert.equal(companyKey(same), 'alba', same);
   assert.equal(companyKey('AG'), 'ag');
@@ -152,9 +166,10 @@ test('details of insurances and power', () => {
   assert.equal(toInput({ ...emptyDraft('subscription'), name: 'Power', usage: '2900' }, '2027-03-02').home, undefined);
   assert.throws(() => toInput({ ...emptyDraft('home'), name: 'Power', usage: 'a lot' }, '2027-03-02'), /Usage/);
 
-  const c = { amount: 84, home: { usage: 2900, unitPrice: 32.5 }, insurance: null } as Contract;
-  assert.equal(detailsOf({ ...c, energy: { need: 90.54, short: 78.48 } }), 'Your 2,900 kWh a year cost about €91 a month. Expect to pay about €78 extra at the end of the year.');
-  assert.equal(detailsOf({ ...c, energy: { need: 70, short: -168 } }), 'Your 2,900 kWh a year cost about €70 a month. You may get about €168 back at the end of the year.');
+  const c = { amount: 84, status: 'active', home: { usage: 2900, unitPrice: 32.5 }, insurance: null } as Contract;
+  const gap = (need: number, short: number, more = {}) => paymentGap({ ...c, energy: { need, short }, ...more });
+  assert.deepEqual([gap(90.54, 78.48), gap(70, -168), gap(85, 12), gap(90.54, 78.48, { amount: 0 }), gap(90.54, 78.48, { status: 'cancelled' })], ['low', 'high', null, null, null]);
+  assert.equal(detailsOf({ ...c, energy: { need: 90.54, short: 78.48 } }), ''); // a payment that does not fit has more to say
   assert.equal(detailsOf({ ...c, energy: { need: 85, short: 12 } }), 'Your 2,900 kWh a year cost about €85 a month, so your payments fit.');
   assert.equal(detailsOf({ ...c, energy: null }) + detailsOf({ ...c, amount: 0, energy: { need: 85, short: 1020 } }), '');
   assert.equal(detailsOf({ ...c, energy: null, insurance: { covered: 65000 } }), 'Covers up to €65,000.');

@@ -124,7 +124,7 @@ export function Documents({ contract }: { contract: Contract }) {
   const shown = [...new Map([...from.newest, ...(docs ?? [])].map((d) => [d.id, d])).values()].sort(newestFirst);
   const name = (d: Doc) => d.title ?? t.documents.unnamed(d.id);
   return (
-    <section className="documents">
+    <section className="card documents">
       <h2>{t.documents.title}</h2>
       {(problem || [...shown, ...from.sources].some((d) => d.state === 'unknown')) && <p className="muted" role="status">{problem || t.documents.noNames}</p>}
       {shown.length + from.sources.length > 0 && (

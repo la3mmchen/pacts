@@ -133,6 +133,19 @@ test('a kept contract is asked about again a year later', async () => {
   await call('DELETE', `/contracts/${id}/decisions/latest`);
 });
 
+test('a letter about the monthly payment, and the day Pacts asks', async () => {
+  const view = named(await state(), 'Electricity');
+  const { text } = (await call('GET', `/contracts/${view.id}/payment-letter`)).body;
+  assert.match(text, /^Nordlicht\n/);
+  assert.match(text, /\nAbschlag: Electricity[^\n]*\n[\s\S]*von 84,00 € auf 91,00 €\.[\s\S]*2\.900 kWh im Jahr \(Zählernummer 1EMH0042\)[\s\S]*am Jahresende etwa 78 € nachzahlen[\s\S]*Lena$/);
+  assert.equal((await call('GET', `/contracts/${named(await state(), 'Mobile plan').id}/payment-letter`)).status, 404); // no usage to go by
+  for (const c of (await state()).contracts) {
+    const by = c.deadline?.cancelBy;
+    assert.equal(c.askOn, by ? new Date(Date.parse(by) - 30 * 864e5).toISOString().slice(0, 10) : null, c.name);
+    assert.ok(!c.renewsFirst || (c.renewsFirst >= now && c.renewsFirst < c.deadline.endsOn), c.name);
+  }
+});
+
 test('a cancellation stays open until it is sent, even past the deadline', async () => {
   const id = named(await state(), 'Mobile plan').id;
   assert.equal((await call('POST', `/contracts/${id}/decisions`, { choice: 'sent' })).status, 409);

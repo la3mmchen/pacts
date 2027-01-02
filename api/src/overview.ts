@@ -21,6 +21,8 @@ export function viewOf(contract: Contract, today: string) {
   const only = <T>(own: Contract['kind'], details: T) => (kind === own ? details : null);
   const [loan, saving, insurance, home] = [only('loan', contract.loan), only('saving', contract.saving), only('insurance', contract.insurance), only('home', contract.home)];
   const payoff = loan && loanEnd(loan, monthly, statements);
+  const deadline = runs(contract) && contract.status === 'active' ? deadlineOf(contract, today) : null;
+  const termNow = deadline?.cancelBy ? currentTermEnd(contract.terms, today) : null;
   const leftAtFixedUntil = loan?.fixedUntil ? Math.min(loan.principal, leftOn(loan, monthly, statements, loan.fixedUntil)) : null;
   return {
     ...contract,
@@ -31,7 +33,9 @@ export function viewOf(contract: Contract, today: string) {
     stale: contract.status === 'active' && (!contract.seen || contract.updatedAt < addMonths(today, -STALE_AFTER_MONTHS)),
     monthly,
     prices: contract.prices.map((p) => ({ ...p, monthly: monthlyCost(p) })),
-    deadline: runs(contract) && contract.status === 'active' ? deadlineOf(contract, today) : null,
+    deadline,
+    askOn: deadline?.cancelBy ? addDays(deadline.cancelBy, -ASK_DAYS_BEFORE) : null, // when Pacts asks, if someone wants that
+    renewsFirst: termNow && termNow < deadline!.endsOn! ? termNow : null, // too late to cancel for this one, so the deadline is about a later term
     payoff,
     // Only if there is still something to pay by then, also if the loan is never paid off
     rateEnd: loan?.fixedUntil && leftAtFixedUntil ? loan.fixedUntil : null,
@@ -131,23 +135,41 @@ export function eventsOf(contracts: ContractView[], tasks: Task[], decisions: De
 
 const german = (date: string) => date.split('-').reverse().join('.');
 
-/** The letter is in German, because it goes to German companies. */
-export function cancellationLetter(c: Contract, endsOn: string | null, sender: string, today: string): string {
+/** Letters are in German, because they go to German companies. */
+function letter(c: Contract, subject: string, text: string, sender: string, today: string): string {
   const reference = c.reference ? ` (Vertrags-/Kundennummer ${c.reference})` : '';
-  const when = endsOn ? `fristgerecht zum ${german(endsOn)}, hilfsweise zum nächstmöglichen Zeitpunkt` : 'zum nächstmöglichen Zeitpunkt';
   const address = c.contact.address ? `\n${c.contact.address.split(/\s*[,\n]\s*/).filter(Boolean).join('\n')}` : '';
   return `${c.company || '[Firma]'}${address}
 
 ${german(today)}
 
-Kündigung: ${c.name}${reference}
+${subject}: ${c.name}${reference}
 
 Sehr geehrte Damen und Herren,
 
-hiermit kündige ich den oben genannten Vertrag ${when}.
-
-Bitte bestätigen Sie mir die Kündigung und das Datum des Vertragsendes schriftlich.
+${text}
 
 Mit freundlichen Grüßen
 ${sender}`;
+}
+
+export function cancellationLetter(c: Contract, endsOn: string | null, sender: string, today: string): string {
+  const when = endsOn ? `fristgerecht zum ${german(endsOn)}, hilfsweise zum nächstmöglichen Zeitpunkt` : 'zum nächstmöglichen Zeitpunkt';
+  return letter(c, 'Kündigung', `hiermit kündige ich den oben genannten Vertrag ${when}.
+
+Bitte bestätigen Sie mir die Kündigung und das Datum des Vertragsendes schriftlich.`, sender, today);
+}
+
+/** Asks for a monthly payment that fits the usage. Null if usage or price are not known. */
+export function paymentLetter(c: ContractView, sender: string, today: string): string | null {
+  if (!c.energy || !c.home?.usage) return null;
+  const euro = (value: number, digits: number) => `${value.toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
+  const { need, short } = c.energy;
+  const meter = c.home.meter ? ` (Zählernummer ${c.home.meter})` : '';
+  const why = short > 0 ? `müsste ich am Jahresende etwa ${euro(short, 0)} nachzahlen` : `zahle ich im Jahr etwa ${euro(-short, 0)} zu viel`;
+  return letter(c, 'Abschlag', `bitte ändern Sie den monatlichen Abschlag für den oben genannten Vertrag zum nächstmöglichen Zeitpunkt von ${euro(c.monthly, 2)} auf ${euro(Math.round(need), 2)}.
+
+Mein Verbrauch liegt bei etwa ${c.home.usage.toLocaleString('de-DE')} kWh im Jahr${meter}. Mit dem jetzigen Abschlag ${why}.
+
+Bitte bestätigen Sie mir die Änderung schriftlich.`, sender, today);
 }

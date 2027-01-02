@@ -58,6 +58,9 @@ after(() => {
   server.closeAllConnections();
 });
 
+/** How long a contract runs, in words, and what can be done about it. */
+const termOf = ({ d }: ReturnType<typeof open>) => [...d.querySelectorAll('.term :is(h2, h2 + p, .actions button)')].map((x: any) => x.textContent).join(' | ');
+
 /** Opens the app like a browser with its own cookies. */
 function open(path = '/', language = 'en') {
   const w = new JSDOM('<div id="root"></div>', { url: base + path, runScripts: 'outside-only', pretendToBeVisual: true }).window;
@@ -99,6 +102,11 @@ function open(path = '/', language = 'en') {
       await until(() => d.querySelector('.menu').open, 'Expected the name to open the menu');
       find(label, '.menu').click();
       await until(() => !d.querySelector('.menu')?.open, 'Expected the menu to close');
+    },
+    /** The bookmark at the top of a contract. */
+    bookmark: async () => {
+      await until(() => d.querySelector('.head .mark'), 'Expected a bookmark');
+      d.querySelector('.head .mark').click();
     },
     type: async (label: string, value: string) => {
       const field = () => d.getElementById([...d.querySelectorAll('label')].find((l: any) => l.textContent === label)?.htmlFor);
@@ -237,6 +245,38 @@ test('answering questions, with undo and a letter', async () => {
   await page.see('Cancelled');
 });
 
+test('a monthly payment that does not fit the usage', async (t) => {
+  const { id, home } = db.prepare("SELECT id, home FROM contracts WHERE name = 'Electricity'").get() as { id: number; home: string };
+  t.after(() => db.prepare('UPDATE contracts SET home = ? WHERE id = ?').run(home, id));
+  const page = await signedIn('Nothing to do.');
+  page.nav('Contracts');
+  await page.click('Electricity');
+  await page.see('At your usage this contract costs about €91 a month. You pay €84, so expect a back-payment of about €78 at the end of the year.');
+  assert.ok(page.d.querySelector('.costs.low h2 svg'));
+  assert.deepEqual([...page.d.querySelectorAll('.stat')].map((x: any) => x.textContent), ['You pay€84.00 a month', 'It really costsabout €91 a month', 'Back-paymentabout €78 at the end of the year']);
+  assert.equal(page.d.querySelector('.split-text').textContent, '€84 covered €7 short each month');
+  await page.see('2,900 kWh a year × 32.5 ct, plus €12.00 base price a month, comes to about €1,086 a year.');
+
+  // The letter is only prepared, for people to send themselves
+  await page.click('Ask Nordlicht to raise it to €91');
+  await page.until(() => /^Abschlag: Electricity[\s\S]*von 84,00\s€ auf 91,00\s€[\s\S]*2\.900 kWh[\s\S]*Lena$/m.test(page.d.querySelector('.costs textarea')?.value), 'Expected a letter');
+
+  await page.click('Update my usage');
+  await page.type('Usage a year in kWh', 'a lot');
+  await page.click('Save', '.costs form');
+  await page.see('Usage');
+  assert.ok(page.d.querySelector('.costs [role="alert"]'));
+  await page.type('Usage a year in kWh', '2.650');
+  await page.click('Save', '.costs form');
+  await page.see('Your 2,650 kWh a year cost about €84 a month, so your payments fit.');
+  assert.deepEqual(JSON.parse((db.prepare('SELECT home FROM contracts WHERE id = ?').get(id) as any).home), { ...JSON.parse(home), usage: 2650 }); // and the rest stays
+  db.prepare('UPDATE contracts SET home = ? WHERE id = ?').run(JSON.stringify({ ...JSON.parse(home), usage: 2000 }), id);
+  page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange'));
+  await page.see('Your monthly payment is too high');
+  await page.see('Ask Nordlicht to lower it to €66');
+  assert.equal(page.d.querySelector('.costs.low'), null); // money back is no reason to worry
+});
+
 test('getting tired of a contract that just runs', async () => {
   const page = await signedIn('Nothing to do.');
   await page.click('Tired of something?');
@@ -252,7 +292,7 @@ test('getting tired of a contract that just runs', async () => {
   page.nav('Contracts');
   await page.click('Streaming');
   await page.click('Keep it after all');
-  await page.see('You can cancel any time.');
+  await page.see('Cancel any time');
 });
 
 test('what someone is keeping is not up for cancelling', async () => {
@@ -272,16 +312,52 @@ test('what someone is keeping is not up for cancelling', async () => {
 
   await page.click('Gas heating');
   await page.see('You’re keeping this. It just runs.');
-  assert.equal(page.d.querySelectorAll('.panel [role="switch"]').length, 0);
+  const choices = () => [...page.d.querySelectorAll('.term .actions button')].map((b: any) => b.textContent);
+  assert.deepEqual(choices(), ['Not sure I’m keeping this', 'Cancel contract…']);
   page.nav('Now');
   await page.click('What’s ahead');
   await page.click('Choose what asks you first');
   await page.see('You’re keeping two more contracts');
   await page.click('Gas heating');
   await page.click('Not sure I’m keeping this');
-  await page.until(() => page.d.querySelector('.panel [role="switch"]'), 'Expected the switch again');
+  await page.until(() => choices().join() === 'Remind me on 2 September,Keep it, no reminder,Cancel contract…', 'Expected both to choose from again');
   db.prepare("UPDATE contracts SET keep = 0").run();
   db.prepare("UPDATE contracts SET amount = 4.9 WHERE name = 'Joint account'").run();
+});
+
+test('asking before a contract renews is a choice beside keeping it', async (t) => {
+  const { id, terms, remind } = db.prepare("SELECT id, terms, remind FROM contracts WHERE name = 'Gas heating'").get() as { id: number; terms: string; remind: number };
+  const set = db.prepare('UPDATE contracts SET terms = ?, remind = ?, keep = 0 WHERE id = ?');
+  t.after(() => set.run(terms, remind, id));
+  const term = (termEnd: string) => JSON.stringify({ termEnd, noticeValue: 1, noticeUnit: 'months', renewalMonths: 12 });
+  set.run(term('2027-09-02'), 0, id);
+  const page = await signedIn('Nothing to do.');
+  page.nav('Contracts');
+  await page.click('Gas heating');
+  const shows = (expected: string) => page.until(() => termOf(page) === expected, `Expected “${expected}” instead of “${termOf(page)}”`);
+  const september = 'Renews automatically on 2 September 2027 | ';
+  const undecided = `${september}Cancel by 2 August 2027 to stop it. Otherwise it runs for another 12 months. | Remind me on 3 July | Keep it, no reminder | Cancel contract…`; // 30 days before, when Pacts really asks
+  await shows(undecided);
+  const steps = () => [...page.d.querySelectorAll('.steps li')].map((x: any) => x.textContent);
+  assert.deepEqual(steps(), ['Today 2 Mar 2027 Contract is running', 'Cancel by 2 Aug 2027 5 months left, 1 month notice', 'Term ends 2 Sept 2027 Then renews for 12 months']);
+  assert.equal(page.d.querySelector('.badge').textContent, 'Active until 2 Sept 2027');
+  await page.click('Remind me on 3 July');
+  await shows(`${september}Cancel by 2 August 2027 to stop it. Otherwise it runs for another 12 months. Pacts asks you on 3 July. | Don’t remind me | Cancel contract…`);
+  await page.click('Don’t remind me');
+  await shows(undecided);
+  await page.click('Keep it, no reminder');
+  await shows(`${september}You’re keeping this. It just runs. | Not sure I’m keeping this | Cancel contract…`);
+
+  // Soon enough for Pacts to ask: the question is at the top, and here is the way to stop it
+  set.run(term('2027-04-12'), 1, id);
+  page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange'));
+  await page.until(() => page.d.querySelector('.answers'), 'Expected the question');
+  assert.deepEqual([page.d.querySelector('.columns > div').firstElementChild.className, page.d.querySelector('.head h1').textContent], ['card asks', 'Gas heating']); // below the name
+  const april = 'Renews automatically on 12 April 2027 | Cancel by 12 March 2027 to stop it. Otherwise it runs for another 12 months.';
+  await shows(`${april} | Don’t remind me`); // the answers to the question are at the top
+  await page.click('Don’t remind me');
+  await shows(`${april} | Ask me before it renews | Keep it, no reminder | Cancel contract…`); // the day to ask has passed, so it would ask at once
+  assert.equal(page.d.querySelector('.answers'), null);
 });
 
 test('contracts without a cost do not count for the top five', async () => {
@@ -298,7 +374,7 @@ test('the start page asks about one contract with old details at a time', async 
   const asked = () => page.d.querySelector('.now .panel p')?.textContent ?? '';
   await page.until(() => asked() === 'If you have a minute: is everything about Transit pass still right? It was last updated on 3 May 2026.', 'Expected the oldest one');
   await page.click('See the contract');
-  await page.see('Last updated3 May 2026');
+  await page.see('Last updated 3 May 2026');
   await page.click('All still right');
   await page.until(() => !page.d.querySelector('main').textContent.includes('All still right'), 'Expected it to be settled');
   page.nav('Now');
@@ -310,22 +386,23 @@ test('a new price keeps the old one', async () => {
   const page = await signedIn('Nothing to do.');
   page.nav('Contracts');
   await page.click('Streaming');
-  await page.see('€15.00 now, €12.99 until January 2026, €9.99 until August 2024. About €621 since January 2023.');
+  await page.see('€15.00 now, €12.99 until January 2026, €9.99 until August 2024.');
+  await page.see('So farabout €621 since January 2023');
   page.nav('Contracts');
   await page.click('Fibre internet');
-  await page.click('Edit all');
+  await page.click('Edit details');
   assert.equal(page.d.querySelector('main').textContent.includes('Earlier amounts'), false);
   await page.type('Cost in €', '44.90');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('€44.90 now, €39.90 until March 2027.');
-  await page.click('Edit all');
+  await page.click('Edit details');
   await page.see('€39.90 a month, until March 2027');
   await page.click('Remove');
   await page.until(() => !page.d.querySelector('main').textContent.includes('Earlier amounts'), 'Expected the old price to be gone');
   const kept = () => (db.prepare("SELECT COUNT(*) AS n FROM prices WHERE contract_id = (SELECT id FROM contracts WHERE name = 'Fibre internet')").get() as any).n;
   assert.equal(kept(), 1); // nothing is final before saving
   await page.type('Cost in €', '39.90');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('€39.90 a month');
   assert.equal(kept(), 0); // and the typo is not taken for an old price
 });
@@ -346,13 +423,13 @@ test('adding a contract and changing it', async () => {
   await page.type('When can you cancel?', 'any-time');
   await page.click('Next');
   await page.click('Lena');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('That’s it.');
   await page.click('See it');
   await page.see('€12.50 a month');
-  await page.click('Edit all');
+  await page.click('Edit details');
   await page.type('Cost in €', '1.250');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('€1,250.00 a month');
 });
 
@@ -365,10 +442,10 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.click('Add a statement');
   await page.type('Still to pay in €', '3.500');
   await page.type('Date of the statement', '03.03.2027');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('The date can’t be in the future.');
   await page.type('Date of the statement', '1.3.2027');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('75% paid back, €3,500 to go.');
   assert.equal(page.d.querySelector('.progress i').style.width, '75%');
   await page.click('Remove');
@@ -384,13 +461,12 @@ test('statements show how far a loan is and what a pension really earns', async 
   await page.click('Add a statement');
   await page.type('Worth in €', '21.100');
   await page.type('Date of the statement', '01/02/2027');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.until(() => page.d.querySelectorAll('.chart circle.worth').length === 4, 'Expected the new statement in the chart');
   assert.match(readout(), /^Today:/); // nobody moved it
   db.prepare("DELETE FROM statements WHERE date = '2027-02-01'").run();
   page.nav('Contracts');
   await page.click('Electricity');
-  await page.see('Expect to pay about €78 extra at the end of the year.');
   await page.see('1EMH0042');
   page.nav('Contracts');
   await page.click('Car insurance');
@@ -579,7 +655,7 @@ test('changing the password', async () => {
   await page.click('Change password');
   await page.type('Current password', DEMO_PASSWORD);
   await page.type('New password', 'a-better-password');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Your password is changed.');
 });
 
@@ -602,14 +678,14 @@ test('choosing which contracts ask first', async () => {
 
   assert.equal(box('Gas heating'), undefined);
   await page.click('Gas heating');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Please add when the term ends');
   await page.type('Current term ends on', '31.12.2027');
   await page.type('Notice', '');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Please add the notice');
   await page.type('Notice', '3');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.until(() => box('Gas heating')?.checked, 'Expected Gas heating with a date, set to ask');
   assert.deepEqual(JSON.parse(stored('Gas heating').terms), { termEnd: '2027-12-31', noticeValue: 3, noticeUnit: 'months' }); // left empty: not known, so not made up
 
@@ -629,21 +705,22 @@ test('contact details become links', async () => {
   await page.type('Password', 'a-better-password');
   await page.click('Sign in');
   await page.type('Since', '05/31/2020');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('is not a date. Day, month and year');
   await page.type('Since', '31.5.2020');
   await page.type('Email', 'service@example.com');
   await page.type('Website', 'example.com');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('May 2020');
-  const links = () => [...page.d.querySelectorAll('.details .wide a')].map((a: any) => a.getAttribute('href'));
+  const links = () => [...page.d.querySelectorAll('.details dd a:not([href^="/"])')].map((a: any) => a.getAttribute('href'));
   assert.deepEqual(links(), ['mailto:service@example.com', 'https://example.com/']);
-  await page.click('Add phone or address');
+  assert.deepEqual([...page.d.querySelectorAll('.details dd button')].map((b: any) => b.textContent).filter(Boolean), ['+ Add phone', '+ Add address']);
+  await page.click('+ Add address');
   await page.type('Address', 'Street 1, Berlin');
   await page.click('Save', '.details');
   await page.until(() => links().at(-1) === 'https://www.openstreetmap.org/search?query=Street%201%2C%20Berlin', 'Expected the address on a map');
   assert.equal(links().length, 3); // the others are still there
-  await page.click('Cancel this contract');
+  await page.click('Cancel contract…');
   await page.until(() => page.d.querySelector('a[href^="mailto:service@example.com?subject=K%C3%BCndigung"]'), 'Expected to open the letter as an email');
 });
 
@@ -667,9 +744,9 @@ test('keeping a contract stops the questions about its date', async () => {
   assert.equal((db.prepare('SELECT notes FROM contracts WHERE id = ?').get(id) as any).notes, 'See https://example.com/a. Ask me@example.com.\n\nFrom the contracts app:\nemail: old@example.com\nTags: power');
   await page.click('Add a date');
   await page.see('Current term ends on');
-  await page.click('Back', '.panel');
-  await page.click('I’m keeping this');
-  await page.see('You’re keeping this. It just runs.');
+  await page.click('Back', '.term');
+  await page.click('Keep it, no reminder');
+  await page.until(() => termOf(page) === 'It just runs | You’re keeping this. | Not sure I’m keeping this | Cancel contract…', 'Expected it to be kept');
   await page.click('Not sure I’m keeping this');
   await page.see('Add when you can cancel');
 
@@ -755,17 +832,17 @@ test('the tag of a contract can be copied, changed and used', async (t) => {
   TAGS.push({ id: 70, name: 'Rundum', documents: [7, 8] });
   edit().click();
   await page.type('Tag for Paperless', 'rundum');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Tag for Paperless: rundum');
   await page.see('2 documents in Paperless have this contract’s tag. Show them all here?');
   edit().click();
   await page.type('Tag for Paperless', '');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see(`Tag for Paperless: pacts:${id}`); // empty brings back the original one
   await page.until(() => !page.d.querySelector('.documents .found'), 'Expected no question for another tag');
   edit().click();
   await page.type('Tag for Paperless', 'rundum');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.click('Yes, all');
   await page.see('All 2 documents tagged Rundum');
   assert.equal(edit(), null); // linked, so there is nothing left to copy
@@ -807,7 +884,7 @@ test('marking contracts to come back to', async () => {
   const mark = async (name: string, expected: string) => {
     page.nav('Contracts');
     await page.click(name);
-    await page.click('Come back to this soon');
+    await page.bookmark();
     await page.until(() => marked() === expected, `Expected ${expected} instead of ${marked()}`);
   };
   await page.see('Grouped by');
@@ -817,19 +894,23 @@ test('marking contracts to come back to', async () => {
   const rows = () => [...page.d.querySelectorAll('.marked .pop-row')].map((r: any) => [[...r.children].map((x: any) => x.textContent).join(' | '), r.getAttribute('href')]);
   assert.equal(Boolean(reminder()), false);
   button().click(); // always there, and says what it is for
-  await page.until(() => page.d.querySelector('.marked .pop-list')?.textContent === 'Come back soonNothing yet. Turn on “Come back to this soon” on a contract, and it shows up here.', 'Expected an explanation');
+  await page.until(() => page.d.querySelector('.marked .pop-list')?.textContent === 'Come back soonNothing yet. Tap “Save” on a contract, and it shows up here.', 'Expected an explanation');
   button().click();
 
   await mark('Streaming', 'Streaming');
-  await page.until(() => page.d.querySelector('main .switch[aria-checked=true]'), 'Expected the switch to be on');
-  await page.click('Edit all');
-  await page.click('Save'); // the form knows nothing about it
-  await page.see('Come back to this soon');
+  await page.until(() => page.d.querySelector('.head .mark')?.textContent === 'Saved', 'Expected the bookmark to be on');
+  await page.click('Edit details');
+  await page.click('Save', 'main form'); // the form knows nothing about it
+  await page.until(() => page.d.querySelector('.head .mark')?.textContent === 'Saved', 'Expected the bookmark to be still on');
   assert.equal(marked(), 'Streaming');
+  // The way back, the company and the people, then the name, how it stands and the mark
+  assert.deepEqual([...page.d.querySelectorAll('.crumbs li')].map((x: any) => x.textContent), ['All contracts', 'Filmhaus', 'Lena, Tom, Mia']);
+  assert.deepEqual([...page.d.querySelectorAll('.title > *')].map((x: any) => x.textContent), ['Streaming', 'Active', 'Saved']);
+  assert.equal(page.d.querySelector('.head .mark').title, 'Come back to this soon');
   page.nav('Now');
   await page.until(() => reminder()?.textContent === 'Come back to Streaming', 'Expected the name on the start page');
   reminder().click();
-  await page.click('Come back to this soon');
+  await page.bookmark();
   await page.until(() => marked() === '', 'Expected the mark to be gone');
 
   await mark('Mortgage', 'Mortgage'); // also what is paid off
@@ -846,6 +927,7 @@ test('marking contracts to come back to', async () => {
   page.d.querySelector(`.marked a[href="/contracts/${id('Mortgage')}"]`).click();
   await page.see('Paid off in 2045.');
   await page.until(() => !rows().length, 'Expected the list to close');
+  assert.equal(page.d.querySelector('main .red'), null); // nobody cancels a loan here
   page.nav('Now');
   await page.until(reminder, 'Expected the start page');
   reminder().click();
@@ -884,7 +966,7 @@ test('a loan or pension without details leads to the form, and then shows its ch
   await page.type('Amount borrowed in €', '14000');
   await page.type('Interest rate in %', '3.9');
   await page.type('Started on', '01.01.2025');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Paid off in 20');
   assert.deepEqual([chart(), link()], [true, false]);
 
@@ -895,13 +977,13 @@ test('a loan or pension without details leads to the form, and then shows its ch
   await page.click('Go to the details');
   await page.type('Pays out from', '01.07.2058');
   await page.type('Expected in €', '380');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('About €380 a month from 2058.');
   await page.see('Add when it started to see how it grows.'); // an amount, but still no line to draw
   assert.deepEqual([chart(), link()], [false, true]);
   await page.click('Go to the details');
   await page.type('Since', '01.06.2014');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Drag to any year');
   assert.deepEqual([chart(), link()], [true, false]);
 
@@ -943,8 +1025,8 @@ test('back leads to the same place in a list, with the same parts open', async (
   w.history.back();
   await arrive(list);
   await contract();
-  await page.click('Edit all');
-  await page.click('Save');
+  await page.click('Edit details');
+  await page.click('Save', 'main form');
   await page.click('All contracts'); // the link does the same, with the grouping
   await arrive(list);
   await page.type('Showing', '1'); // another choice stays where it is
@@ -989,10 +1071,10 @@ test('found documents, links to related contracts and the switch', async () => {
   assert.equal(page.d.querySelectorAll('.documents .row').length, 1);
   assert.equal((db.prepare('SELECT document_id AS id FROM rejected_documents WHERE contract_id = ?').get(gas.id) as any).id, 8);
 
-  const toggle = () => page.d.querySelector('[role="switch"]');
-  const before = toggle().getAttribute('aria-checked');
-  toggle().click();
-  await page.until(() => toggle().getAttribute('aria-checked') !== before, 'Expected the switch to change');
+  const ask = () => [...page.d.querySelectorAll('.term button')].find((b: any) => /(remind|ask) me/i.test(b.textContent)) as any;
+  const before = ask().textContent;
+  ask().click();
+  await page.until(() => ask().textContent !== before, 'Expected the other choice');
   db.prepare('UPDATE contracts SET remind = ? WHERE id = ?').run(gas.remind, gas.id);
 
   const names = () => [...page.d.querySelectorAll('.group li a span:first-child')].map((x: any) => x.firstChild.textContent).sort();
@@ -1019,18 +1101,18 @@ test('found documents, links to related contracts and the switch', async () => {
 test('each contract shows when it was last updated', async () => {
   const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'Gas heating'").get() as { id: number };
   const page = open(`/contracts/${id}`);
-  const today = `Last updated${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  const today = `Last updated ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
   const longAgo = async () => {
     db.prepare("UPDATE contracts SET updated_at = '2026-05-03 10:00:00' WHERE id = ?").run(id);
     page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange'));
-    await page.see('Last updated3 May 2026');
+    await page.see('Last updated 3 May 2026');
   };
   await page.type('Username', 'lena');
   await page.type('Password', 'a-better-password');
   await page.click('Sign in');
   await page.see('Last updated');
   await longAgo();
-  for (let i = 0; i < 2; i++) await page.click('Come back to this soon');
+  for (let i = 0; i < 2; i++) await page.bookmark();
   await page.see(today);
   // Documents are linked without loading everything again, but the date has to follow
   await longAgo();
@@ -1075,7 +1157,7 @@ test('a wrong date only stops the page that asks for it', async () => {
   await other.click('Add a date');
   await other.type('Current term ends on', '31.12.2027');
   await other.type('Notice', '1');
-  await other.click('Save', '.panel');
+  await other.click('Save', '.term');
   await other.until(() => (db.prepare('SELECT terms FROM contracts WHERE id = ?').get(id) as any).terms.includes('2027-12-31'), 'Expected the term to be stored');
   db.prepare('UPDATE contracts SET terms = ?, since = ?, remind = ? WHERE id = ?').run(terms, since, remind, id);
 });
@@ -1092,44 +1174,43 @@ test('what brings in money, and leaving the form without saving', async () => {
   await page.see('What comes in?');
   await page.type('Amount in €', '1.200,50');
   for (let i = 0; i < 2; i++) await page.click('Next');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.click('See it');
-  await page.see('+€1,200.50 a month');
-  await page.see('It just runs.');
-  assert.equal(page.d.querySelector('.panel button'), null); // no questions about keeping it
+  await page.see('You get€1,200.50 a month');
+  await page.see('It just runs');
+  assert.equal(termOf(page), 'It just runs | Cancel contract…'); // no questions about keeping it
   const stored = () => db.prepare("SELECT id, name, kind, direction, amount FROM contracts WHERE name = 'Rent from tenants'").get() as { id: number };
   const { id, ...before } = stored();
   assert.deepEqual(before, { name: 'Rent from tenants', kind: 'income', direction: 'income', amount: 1200.5 });
 
-  await page.click('Edit all');
+  await page.click('Edit details');
   await page.type('Amount in €', '9');
   await page.type('Name', 'Oops');
   await page.type('Type', 'loan');
   await page.click('Discard changes');
-  await page.see('+€1,200.50 a month');
+  await page.see('You get€1,200.50 a month');
   assert.deepEqual({ ...stored() }, { id, ...before });
-  await page.click('Edit all');
+  await page.click('Edit details');
   await page.until(() => [...page.d.querySelectorAll('input')].some((i: any) => i.value === '1200.5'), 'Expected the form to start over');
 
   // For a limited time, with someone asking to be reminded
   const set = db.prepare('UPDATE contracts SET terms = ?, remind = ?, keep = 0 WHERE id = ?');
-  const panel = () => [page.d.querySelector('.panel p')?.textContent, ...[...page.d.querySelectorAll('.panel button')].map((b: any) => b.textContent)].join(' | ');
   const reload = () => page.d.dispatchEvent(new page.d.defaultView.Event('visibilitychange')); // as if someone came back to the tab
   const reopen = async (expected: string) => {
     page.nav('Contracts');
     await page.click('Rent from tenants');
     reload();
-    await page.until(() => panel() === expected, `Expected “${expected}” instead of “${panel()}”`);
+    await page.until(() => termOf(page) === expected, `Expected “${expected}” instead of “${termOf(page)}”`);
   };
   const term = (termEnd: string) => JSON.stringify({ termEnd, noticeValue: 1, noticeUnit: 'months', renewalMonths: 0 });
   set.run('{}', 1, id);
-  await reopen('Add when you can cancel, and Pacts reminds you in time. | Add a date | I’m keeping this');
+  await reopen('When can you cancel? | Add when you can cancel, and Pacts reminds you in time. | Add a date | Keep it, no reminder | Cancel contract…');
   set.run(term('2027-03-20'), 0, id);
-  await reopen('It runs until 20 March.');
+  await reopen('Runs until 20 March 2027 | Cancel contract…');
   set.run(term('2027-02-20'), 0, id);
-  await reopen('The term ended on 20 February. Please add how it goes on. | Add a date | I’m keeping this');
-  await page.click('I’m keeping this');
-  await page.see('It just runs.');
+  await reopen('How does it go on? | The term ended on 20 February 2027. Please add how it goes on. | Add a date | Keep it, no reminder | Cancel contract…');
+  await page.click('Keep it, no reminder');
+  await page.see('It just runs');
 
   // What asks can be switched off and on again in the same list
   set.run(term('2028-12-31'), 1, id);
@@ -1186,10 +1267,10 @@ test('everything in German, and switching the language', async () => {
   await page.click('Mortgage');
   await page.see('Zinssatz');
   await page.see('1,9 %');
-  await page.click('Alles bearbeiten');
+  await page.click('Angaben bearbeiten');
   await page.click('Speichern'); // "1,9" is read back as it was shown
   await page.see('1,9 %');
-  await page.click('Alles bearbeiten');
+  await page.click('Angaben bearbeiten');
 
   // Dates look the same in every browser, and the calendar fills in the same field
   const start = () => [...page.d.querySelectorAll('.field')].find((f: any) => f.textContent.startsWith('Beginn')) as any;
@@ -1261,18 +1342,19 @@ test('several insurances in one contract', async () => {
   await page.see('What’s included');
   const blocks = () => [...page.d.querySelectorAll('.blocks li')].map((li: any) => [...li.querySelectorAll('h3, .bar span, p')].map((x: any) => x.textContent));
   assert.deepEqual(blocks(), [
-    ['Liability', '€7.50 a month', 'Covers up to €10,000,000. You pay the first €150 yourself.', 'Number RS-7741-1 Copy'],
-    ['Legal costs', '€16.50 a month', 'Covers up to €1,000,000. You pay the first €250 yourself.', 'Work and traffic, but not rent', 'Number RS-7741-2 Copy'],
-    ['Bicycle theft', '€8.00 a month', 'Covers up to €4,000.', 'Only if it was locked. Keep the receipt.', 'Number RS-7741-3 Copy'],
+    ['Liability', '€7.50 a month', 'Covers up to €10,000,000. You pay the first €150 yourself.', 'Number RS-7741-1'],
+    ['Legal costs', '€16.50 a month', 'Covers up to €1,000,000. You pay the first €250 yourself.', 'Work and traffic, but not rent', 'Number RS-7741-2'],
+    ['Bicycle theft', '€8.00 a month', 'Covers up to €4,000.', 'Only if it was locked. Keep the receipt.', 'Number RS-7741-3'],
   ]);
-  assert.equal(page.d.querySelector('.price').textContent, '€32.00 a month');
-  await page.click('Edit all');
+  assert.ok(page.d.querySelector('button[aria-label="Copy: Number RS-7741-2"]'));
+  assert.match(page.d.querySelector('.costs').textContent, /^CostYou pay€32\.00 a month/);
+  await page.click('Edit details');
   await page.click('Remove'); // the first one
   await page.type('Share of the cost in €', '17');
   const long = `Work and traffic\n\n${'Not rent. '.repeat(60)}End`;
   await page.type('Note', long);
   assert.equal(page.d.querySelector('.block textarea').value, long); // a field of one line would drop the line breaks
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.until(() => blocks().length === 2, 'Expected one less');
   assert.equal(page.d.querySelector('.blocks .notes').textContent, long);
   assert.deepEqual(blocks().map(([name, price]) => [name, price]), [['Legal costs', '€17.00 a month'], ['Bicycle theft', '€8.00 a month']]);
@@ -1282,13 +1364,13 @@ test('several insurances in one contract', async () => {
   await page.click('Home contents');
   await page.see('Covers up to €65,000.');
   assert.deepEqual(blocks(), []);
-  await page.click('Edit all');
+  await page.click('Edit details');
   await page.click('Add another insurance');
   await page.until(() => page.d.querySelectorAll('main [role="group"].block').length === 2, 'Expected two');
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.see('Please give each insurance a name.');
   await page.type('Name of the insurance', 'Contents'); // the other one stays empty
-  await page.click('Save');
+  await page.click('Save', 'main form');
   await page.until(() => blocks().length === 1, 'Expected the one with a name');
   assert.deepEqual(blocks(), [['Contents', 'Covers up to €65,000.']]);
 });
