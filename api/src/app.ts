@@ -113,7 +113,7 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
     res.json({ today: now, me: res.locals.user, paperless: Boolean(paperless), members: store.members(), contracts, tasks, events: eventsOf(contracts, tasks, decisions, now), changes: changesOf(store.changes(), userId(res)) });
   });
   app.get('/api/export', (_req, res) => {
-    res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts().map((c) => ({ ...c, documentIds: store.documentIds(c.id), documentSources: linked(c.id) })) });
+    res.attachment(`pacts-${today()}.json`).json({ exportedAt: new Date().toISOString(), version: 1, members: store.members(), contracts: store.contracts().map((c) => ({ ...c, documentIds: store.documentIds(c.id), documentSources: linked(c.id), paperlessTag: store.paperlessTag(c.id) })) });
   });
 
   app.post('/api/contracts', (req, res) => void res.status(201).json({ id: store.addContract(newContractSchema.parse(req.body), userId(res)) }));
@@ -230,7 +230,14 @@ export function createApp(db: Db, { secureCookie = false, proxyHops = 0, setupCo
   // --- Senders and tags in Paperless, whose documents all belong to a contract ---
   const source = (req: Request) => z.object({ type: z.enum(['sender', 'tag']), id: z.coerce.number().int().positive().max(2 ** 31 - 1) }).parse({ type: req.params.type, id: req.params.sourceId });
   app.get('/api/contracts/:id/sources', async (req, res) => {
-    res.json(await documents().sources(linked(store.contract(id(req)).id)));
+    const contract = store.contract(id(req));
+    res.json({ ...(await documents().sources(linked(contract.id))), tag: store.paperlessTag(contract.id) });
+  });
+  /** The name of the contract's own tag. Paperless allows 128 characters. */
+  app.put('/api/contracts/:id/tag', (req, res) => {
+    const { tag } = z.object({ tag: z.string().trim().max(128) }).parse(req.body);
+    store.setPaperlessTag(store.contract(id(req)).id, tag, userId(res));
+    res.json({ ok: true });
   });
   /** Without a search text: what fits this contract. */
   app.get('/api/contracts/:id/sources/search', async (req, res) => {

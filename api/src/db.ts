@@ -146,6 +146,8 @@ export const MIGRATIONS = [
   ) STRICT;`,
   // Several insurances in one contract
   "ALTER TABLE contracts ADD COLUMN blocks TEXT NOT NULL DEFAULT '[]'",
+  // The tag someone chose for the documents of a contract in Paperless. Without one, Pacts has a name for it.
+  'ALTER TABLE contracts ADD COLUMN paperless_tag TEXT',
 ];
 
 export type Db = DatabaseSync;

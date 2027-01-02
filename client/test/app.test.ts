@@ -20,6 +20,7 @@ let code = '';
 let base = '';
 // Stands in for Paperless-ngx and knows two documents, and many of one sender.
 const LETTERS = Array.from({ length: 40 }, (_, i) => ({ id: 100 + i, title: `Letter ${i + 1}`, created: `2026-${i < 20 ? '01' : '02'}-${String((i % 20) + 1).padStart(2, '0')}`, correspondent: 50, document_type: null }));
+const TAGS: { id: number; name: string; documents: number[] }[] = [];
 const paperless = createServer((req, res) => {
   const { pathname, searchParams } = new URL(req.url!, 'http://x');
   const documents = [{ id: 7, title: 'Gas contract', created: '2024-05-01', correspondent: null, document_type: 3 }, { id: 8, title: 'Gas invoice', created: '2026-01-31', correspondent: null, document_type: null }];
@@ -28,8 +29,10 @@ const paperless = createServer((req, res) => {
   if (pathname === '/api/documents/' && !without) documents.push(...(LETTERS as any[]));
   const wanted = searchParams.get('id__in')?.split(',').map(Number);
   const words = (searchParams.get('title__icontains') ?? searchParams.get('query') ?? '').replaceAll('*', '').split(' ');
-  const results = pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }] : pathname === '/api/correspondents/' ? [{ id: 50, name: 'Pfotenschutz AG' }].filter((s) => s.name.toLowerCase().includes(searchParams.get('name__icontains') ?? '')) : pathname !== '/api/documents/' ? []
-    : documents.filter((d) => (!wanted || wanted.includes(d.id)) && (!sender || d.correspondent === sender) && words.every((word) => d.title.toLowerCase().includes(word)));
+  const tag = searchParams.get('tags__id__all');
+  const exactly = searchParams.get('name__iexact')?.toLowerCase();
+  const results = pathname === '/api/tags/' ? TAGS.filter((x) => (!wanted || wanted.includes(x.id)) && (!exactly || x.name.toLowerCase() === exactly) && x.name.toLowerCase().includes(searchParams.get('name__icontains')?.toLowerCase() ?? '')) : pathname === '/api/document_types/' ? [{ id: 3, name: 'Contract' }] : pathname === '/api/correspondents/' ? [{ id: 50, name: 'Pfotenschutz AG' }].filter((s) => s.name.toLowerCase().includes(searchParams.get('name__icontains') ?? '')) : pathname !== '/api/documents/' ? []
+    : documents.filter((d) => (!wanted || wanted.includes(d.id)) && (!sender || d.correspondent === sender) && (!tag || TAGS.find((x) => x.id === Number(tag))?.documents.includes(d.id)) && words.every((word) => d.title.toLowerCase().includes(word)));
   res.setHeader('content-type', 'application/json').end(JSON.stringify({ next: null, count: results.length, results: results.sort((a, b) => ('created' in a && 'created' in b ? b.created.localeCompare(a.created) : 0)) }));
 });
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
@@ -729,6 +732,43 @@ test('taking everything from a sender at once', async () => {
   await page.click('Back');
   await page.see('Found in Paperless. Do they belong here?'); // the question for all was answered
   assert.ok(!page.d.querySelector('main').textContent.includes('Do they all belong here?'));
+});
+
+test('the tag of a contract can be copied, changed and used', async (t) => {
+  t.after(() => { TAGS.length = 0; });
+  const { id } = db.prepare("SELECT id FROM contracts WHERE name = 'All-round cover'").get() as { id: number };
+  const page = open(`/contracts/${id}`);
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.see(`Tag for Paperless: pacts:${id}`);
+  await page.see('Pacts then asks here if they belong to it.');
+  const edit = () => page.d.querySelector('button[aria-label="Edit the tag"]');
+  const field = () => page.d.querySelector('#paperless-tag');
+  edit().click();
+  await page.until(field, 'Expected a field');
+  assert.equal(field().value, `pacts:${id}`);
+  page.d.querySelector('.documents form .quiet').click(); // "Cancel", but not the contract
+  await page.see(`Tag for Paperless: pacts:${id}`);
+
+  // Another name, for which Paperless has documents already
+  TAGS.push({ id: 70, name: 'Rundum', documents: [7, 8] });
+  edit().click();
+  await page.type('Tag for Paperless', 'rundum');
+  await page.click('Save');
+  await page.see('Tag for Paperless: rundum');
+  await page.see('2 documents in Paperless have this contract’s tag. Show them all here?');
+  edit().click();
+  await page.type('Tag for Paperless', '');
+  await page.click('Save');
+  await page.see(`Tag for Paperless: pacts:${id}`); // empty brings back the original one
+  await page.until(() => !page.d.querySelector('.documents .found'), 'Expected no question for another tag');
+  edit().click();
+  await page.type('Tag for Paperless', 'rundum');
+  await page.click('Save');
+  await page.click('Yes, all');
+  await page.see('All 2 documents tagged Rundum');
+  assert.equal(edit(), null); // linked, so there is nothing left to copy
 });
 
 test('every contract a page names can be opened from there', async () => {

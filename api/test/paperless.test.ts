@@ -220,7 +220,7 @@ test('a contract takes everything from a sender or with a tag', async (t) => {
   assert.ok(added);
 
   assert.equal((await call('DELETE', `${gym}/sources/sender/30`)).status, 200);
-  assert.deepEqual((await call('GET', `${gym}/sources`)).body, { sources: [], newest: [] });
+  assert.deepEqual((await call('GET', `${gym}/sources`)).body, { sources: [], newest: [], tag: `pacts:${gym}` });
   assert.deepEqual((await ids(`${gym}/documents`)).sort(), [1, 100]); // what was linked by hand is still there
   assert.deepEqual(await offered(gym), []); // not asked again
   assert.deepEqual(await ids(`${gym}/sources/search`), [30]); // but there to choose
@@ -264,7 +264,59 @@ test('an imported contract knows its tag', () => {
   const store = createStore(db);
   importContracts(db, { contracts: [{ id: 'abcdef12-3456', contractId: 'A', name: 'By ID' }, { id: 'ffffffff-3456', contractId: 'B', name: 'Own tag', paperlessTag: 'Strom alt' }] }, true);
   store.addContract(newContractSchema.parse({ kind: 'subscription', name: 'New' }));
-  assert.deepEqual([1, 2, 3].map(store.paperlessTag), ['c:abcdef12', 'Strom alt', null]);
+  assert.deepEqual([1, 2, 3].map(store.paperlessTag), ['c:abcdef12', 'Strom alt', 'pacts:3']);
+  for (const id of [1, 2, 3]) store.setPaperlessTag(id, `Mine ${id}`);
+  assert.deepEqual([1, 2, 3].map(store.paperlessTag), ['Mine 1', 'Mine 2', 'Mine 3']);
+  for (const id of [1, 2, 3]) store.setPaperlessTag(id, '');
+  assert.deepEqual([1, 2, 3].map(store.paperlessTag), ['c:abcdef12', 'Strom alt', 'pacts:3']);
+});
+
+test('every contract has a tag, and anyone can change it', async (t) => {
+  const db = openDb(null);
+  const store = createStore(db);
+  const auth = createAuth(db);
+  const headers = { cookie: `pacts_session=${auth.startSession(await auth.setup('Ada', 'ada', 'long-enough-1'))}`, 'content-type': 'application/json' };
+  const server = createApp(db, { paperless }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const before = [SENDERS.length, DOCS.length, TAGS.length];
+  t.after(() => { server.close(); server.closeAllConnections(); SENDERS.length = before[0]; DOCS.length = before[1]; TAGS.length = before[2]; });
+  const id = store.addContract(newContractSchema.parse({ kind: 'insurance', company: 'Rundum', name: 'All-round cover' }));
+  const call = async (method: string, path: string, body?: object, given: Record<string, string> = headers) => {
+    const res = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/api${path}`, { method, headers: given, body: body && JSON.stringify(body) });
+    return { status: res.status, body: (await res.json()) as any };
+  };
+  const path = `/contracts/${id}`;
+  const rename = async (tag: unknown) => (await call('PUT', `${path}/tag`, { tag })).status;
+  const tag = async () => (await call('GET', `${path}/sources`)).body.tag;
+  const offered = async () => (await call('GET', `${path}/sources/offered`)).body.map((s: any) => [s.type, s.name, s.count]);
+
+  assert.equal(await tag(), `pacts:${id}`);
+  TAGS.push({ id: 60, name: `pacts:${id}` }, { id: 61, name: 'Rundum-Police' });
+  assert.deepEqual(await offered(), []); // nothing has the tag yet
+  SENDERS.push({ id: 60, name: 'Rundum AG' });
+  const scan = (number: number, tags: number[]) => DOCS.push({ id: number, title: 'Scan', created: '2026-06-01', correspondent: null, document_type: null, tags });
+  scan(300, [60]);
+  assert.deepEqual(await offered(), [['tag', `pacts:${id}`, 1]]);
+  assert.equal((await call('PUT', `${path}/sources/sender/60`)).status, 200);
+  assert.deepEqual(await offered(), [['tag', `pacts:${id}`, 1]]); // also beside a sender
+
+  const news = () => store.changes().filter((c) => c.action === 'changed' && c.parts.includes('details')).length;
+  assert.equal(await rename(`pacts:${id}`), 200);
+  assert.equal(news(), 0); // saved as it was
+  for (const _ of [1, 2]) assert.equal(await rename(' rundum-police '), 200);
+  assert.deepEqual([await tag(), news(), await offered()], ['rundum-police', 1, []]);
+  scan(301, [61]);
+  scan(302, [61]);
+  assert.deepEqual(await offered(), [['tag', 'Rundum-Police', 2]]);
+  assert.equal((await call('PATCH', path, { notes: 'x' })).status, 200); // leaves it alone
+  assert.equal((await call('GET', '/export')).body.contracts[0].paperlessTag, 'rundum-police');
+
+  for (const wrong of ['x'.repeat(129), 5, null]) assert.equal(await rename(wrong), 400);
+  assert.equal((await call('PUT', '/contracts/999/tag', { tag: 'x' })).status, 404);
+  assert.equal((await call('PUT', `${path}/tag`, { tag: 'x' }, { 'content-type': 'application/json' })).status, 401);
+  assert.equal(await tag(), 'rundum-police');
+  assert.equal(await rename(''), 200);
+  assert.equal(await tag(), `pacts:${id}`);
 });
 
 test('the import brings stored links and tagged documents', async () => {

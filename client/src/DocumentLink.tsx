@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from './api.ts';
 import { shortDate } from './copy.ts';
 import { useHousehold } from './household.tsx';
+import { CopyButton } from './TaskView.tsx';
 import type { Contract, Doc, Source } from './types.ts';
 import { t } from './i18n/index.ts';
 
@@ -29,6 +30,41 @@ export function SourceLink({ source, linked = false }: { source: Source; linked?
   return <span><a href={source.url} target="_blank" rel="noreferrer">{sourceName(source)}</a>{linked && <small>{t.documents.itself}</small>}</span>;
 }
 
+/** The tag that brings documents in Paperless to this contract, to copy or to rename. */
+function Tag({ contract, tag, asks, onSaved }: { contract: Contract; tag: string; asks: boolean; onSaved: () => void }) {
+  const { change } = useHousehold();
+  const [draft, setDraft] = useState<string | null>(null); // null: just reading
+  const w = t.documents;
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!(await change('PUT', `/contracts/${contract.id}/tag`, { tag: draft }))) return;
+    setDraft(null);
+    onSaved();
+  };
+  if (draft === null) {
+    return (
+      <div>
+        <div className="choices-row">
+          <span style={{ overflowWrap: 'anywhere' }}>{w.tag}: <b>{tag}</b></span>
+          <CopyButton key={tag} text={tag} label={t.contract.copy} />
+          <button className="link" aria-label={w.editTag} onClick={() => setDraft(tag)}>{t.contract.edit}</button>
+        </div>
+        {asks && <p className="muted">{w.tagHint}</p>}
+      </div>
+    );
+  }
+  return (
+    <form className="form" onSubmit={save}>
+      <div className="field">
+        <label htmlFor="paperless-tag">{w.tag}</label>
+        <input id="paperless-tag" autoFocus autoComplete="off" maxLength={128} aria-describedby="paperless-tag-hint" value={draft} onChange={(e) => setDraft(e.target.value)} />
+        <small id="paperless-tag-hint">{w.editTagHint}</small>
+      </div>
+      <div className="choices-row"><button className="link">{t.save}</button><button type="button" className="link quiet" onClick={() => setDraft(null)}>{t.household.cancel}</button></div>
+    </form>
+  );
+}
+
 const newestFirst = (a: Doc, b: Doc) => (b.created ?? '').localeCompare(a.created ?? '');
 
 /** The documents on a contract's page, and below them what Paperless has that could belong here. */
@@ -38,7 +74,7 @@ export function Documents({ contract }: { contract: Contract }) {
   const sourcesPath = `/contracts/${contract.id}/sources`;
   const running = contract.status === 'active';
   const [docs, setDocs] = useState<Doc[] | null>(null);
-  const [from, setFrom] = useState<{ sources: Source[]; newest: Doc[] }>({ sources: [], newest: [] });
+  const [from, setFrom] = useState<{ sources: Source[]; newest: Doc[]; tag?: string }>({ sources: [], newest: [] });
   const [found, setFound] = useState<Doc[]>([]);
   const [offer, setOffer] = useState<Source>(); // asked first, as it may spare many single ones
   const [round, setRound] = useState(0);
@@ -121,6 +157,7 @@ export function Documents({ contract }: { contract: Contract }) {
           ))}</ul>
         </div>
       )}
+      {from.tag && !from.sources.some((s) => s.type === 'tag') && <Tag contract={contract} tag={from.tag} asks={running} onSaved={() => setRound((n) => n + 1)} />}
       <Link className="link" to={path}>{shown.length + from.sources.length ? t.documents.change : t.documents.search}</Link>
     </section>
   );

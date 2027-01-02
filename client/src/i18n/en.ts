@@ -154,6 +154,8 @@ export const en = {
       sender: (n: number, name: string) => `${name} has ${n} documents in Paperless. Do they all belong here?`,
       tag: (n: number, _name: string) => `${n === 1 ? 'One document in Paperless has' : `${n} documents in Paperless have`} this contract’s tag. Show ${n === 1 ? 'it' : 'them all'} here?`,
     },
+    tag: 'Tag for Paperless', tagHint: 'Give documents in Paperless this tag. Pacts then asks here if they belong to it.',
+    editTag: 'Edit the tag', editTagHint: 'The tag needs the same name in Paperless. Leave this empty to go back to the original one.',
     yesAll: 'Yes, all', pickSingle: 'Pick single ones', showAll: 'Show all in Paperless',
   },
 

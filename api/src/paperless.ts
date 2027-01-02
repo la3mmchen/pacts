@@ -145,7 +145,7 @@ export function createPaperless({ url, publicUrl, token }: { url?: string; publi
       if (answered.some((a) => a.linked && a.type === 'tag')) return null;
       const open = (await fitting(contract, tag, people)).filter((s) => s.count && !answered.some(isSame(s)));
       const tagged = open.find((s) => s.type === 'tag');
-      if (tagged && !answered.some((a) => a.linked)) return tagged;
+      if (tagged) return tagged;
       const rivals = others.map((other) => matcher(other.company, other.name, people));
       return open.find((s) => s.type === 'sender' && s.count! > FEW && !taken.includes(s.id) && !rivals.some((rival) => rival.isSender(s.name!))) ?? null;
     },

@@ -164,11 +164,21 @@ export function createStore(db: Db) {
     /** Senders that belong to another contract as a whole. */
     takenSenders: (contractId: number): number[] =>
       (db.prepare("SELECT paperless_id FROM contract_sources WHERE contract_id <> ? AND type = 'sender' AND linked = 1").all(contractId) as Row[]).map((row) => row.paperless_id),
-    /** The tag an imported contract has in Paperless: one of its own, or the start of its old ID. */
-    paperlessTag(contractId: number): string | null {
+    /** The tag for the documents of a contract in Paperless: the one someone chose, or else the original one. */
+    paperlessTag(contractId: number): string {
+      const { paperless_tag: chosen } = db.prepare('SELECT paperless_tag FROM contracts WHERE id = ?').get(contractId) as Row;
+      return chosen ?? store.originalTag(contractId);
+    },
+    /** An imported contract brings its tag along, or has the start of its old ID. The others go by their number. */
+    originalTag(contractId: number): string {
       const { notes, source_id: source } = db.prepare('SELECT notes, source_id FROM contracts WHERE id = ?').get(contractId) as Row;
       const own = /^Paperless tag: (.+)$/m.exec(notes)?.[1].trim();
-      return own || (source?.startsWith('contracts:') ? `c:${source.slice('contracts:'.length).slice(0, 8)}` : null);
+      return own || (source?.startsWith('contracts:') ? `c:${source.slice('contracts:'.length).slice(0, 8)}` : `pacts:${contractId}`);
+    },
+    /** Without a name, it is the original one again. */
+    setPaperlessTag(contractId: number, tag: string, userId: Who = null) {
+      const chosen = tag && tag !== store.originalTag(contractId) ? tag : null;
+      logged(contractId, userId, 'details', 'UPDATE contracts SET paperless_tag = ? WHERE id = ? AND paperless_tag IS NOT ?', chosen, contractId, chosen);
     },
 
     /** The latest decision per contract. */

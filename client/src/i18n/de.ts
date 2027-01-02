@@ -152,6 +152,8 @@ export const de: Messages = {
       sender: (n, name) => `Von ${name} gibt es ${n} Dokumente in Paperless. Gehören alle hierher?`,
       tag: (n) => `${n === 1 ? 'Ein Dokument in Paperless hat' : `${n} Dokumente in Paperless haben`} den Tag dieses Vertrags. ${n === 1 ? 'Soll es' : 'Sollen alle'} hier erscheinen?`,
     },
+    tag: 'Tag für Paperless', tagHint: 'Gib Dokumenten in Paperless diesen Tag. Pacts fragt dann hier, ob sie dazugehören.',
+    editTag: 'Tag bearbeiten', editTagHint: 'In Paperless muss der Tag genauso heißen. Ist das Feld leer, gilt wieder der ursprüngliche.',
     yesAll: 'Ja, alle', pickSingle: 'Einzelne auswählen', showAll: 'Alle in Paperless zeigen',
   },
 

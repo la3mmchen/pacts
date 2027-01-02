@@ -94,8 +94,10 @@ With `PAPERLESS_URL` and `PAPERLESS_API_TOKEN` set, contracts show their documen
 
 **Many documents at once:** a contract can take everything with a tag, or everything from a sender. New documents then show up by themselves, and the contract's page shows the newest three. Pacts asks about this on its own in two cases:
 
-- Paperless has the tag of an imported contract (its own one, or `c:` and the start of its old ID).
+- Paperless has documents with the contract's tag.
 - More than five documents are from the contract's company, and no other contract is with that company.
+
+**The contract's tag** is on its page, to copy or to change, until a tag is linked. It is `pacts:` and the contract's number. An imported contract keeps its own one, or has `c:` and the start of its old ID. Create the tag in Paperless with the same name.
 
 For everything else, search for the sender or the tag on the contract's documents page.
 
