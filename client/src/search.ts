@@ -72,7 +72,8 @@ function fieldsOf(c: Contract, contact: Contract['contact'], members: Member[]):
     { text: c.name, weight: 10 }, { text: c.company, weight: 8 },
     ...who.map((m) => ({ text: m.name, weight: 7, why: `${t.contract.for} ${m.name}` })),
     { text: labels, weight: 5, why: t.categories[c.category] },
-    ...[c.reference, c.home?.meter].map((text) => ({ text: text ?? '', weight: 6, why: text })),
+    ...c.blocks.map((b) => ({ text: b.name, weight: 9, why: b.name })),
+    ...[c.reference, c.home?.meter, ...c.blocks.map((b) => b.reference)].map((text) => ({ text: text ?? '', weight: 6, why: text })),
     ...Object.values(contact).map((text) => ({ text: text ?? '', weight: 4, why: text })),
   ];
 }
@@ -187,7 +188,7 @@ export function find(query: string, household: Household): Found {
   if (!tokens.length && !tests.length) return { understood: [], hits: [], pages: [] };
   const possible = contracts.filter((c) => tests.every((test) => test(c))).map((c) => {
     const { shown, known } = splitNotes(c); // without the lines of the import that the app hides
-    return { c, fields: fieldsOf(c, known.contact, members), notes: shown };
+    return { c, fields: fieldsOf(c, known.contact, members), notes: [shown, ...c.blocks.map((b) => b.note)].filter(Boolean).join(' · ') };
   });
   const search = (mode: Mode) => possible.flatMap((one) => {
     const fits = tokens.map((token) => fit(one, token, mode));

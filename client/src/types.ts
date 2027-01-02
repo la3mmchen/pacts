@@ -29,6 +29,15 @@ export interface Insurance {
   covered?: number;
   deductible?: number;
 }
+/** One of several insurances in the same contract. */
+export interface Block {
+  name: string;
+  reference?: string;
+  covered?: number;
+  deductible?: number;
+  amount?: number; // its share of the price, only to look at
+  note?: string;
+}
 export interface Home {
   meter?: string;
   usage?: number; // kWh a year
@@ -66,6 +75,7 @@ export interface ContractInput {
   loan: Loan | null;
   saving: Saving | null;
   insurance: Insurance | null;
+  blocks: Block[]; // instead of `insurance`, if there are several
   home: Home | null;
   memberIds: number[];
 }

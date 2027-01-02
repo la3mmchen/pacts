@@ -144,6 +144,8 @@ export const MIGRATIONS = [
     linked INTEGER NOT NULL,
     PRIMARY KEY (contract_id, type, paperless_id)
   ) STRICT;`,
+  // Several insurances in one contract
+  "ALTER TABLE contracts ADD COLUMN blocks TEXT NOT NULL DEFAULT '[]'",
 ];
 
 export type Db = DatabaseSync;

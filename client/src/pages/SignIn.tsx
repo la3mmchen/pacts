@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { api } from '../api.ts';
 import { Field } from '../Fields.tsx';
@@ -39,14 +39,25 @@ function Form({ path, withName, withCode, isNew, button, onDone }: { path: strin
   );
 }
 
+/** The blue half says what this is, and the white one has the form. The line is the one of the timeline: quiet, until one date needs you. */
+function Door({ title, text, welcome, children }: { title: string; text: string; welcome?: boolean; children: ReactNode }) {
+  return (
+    <main className="door">
+      <div className="door-front">
+        <div className="say"><h1 className={welcome ? 'huge' : undefined}>{title}</h1><p>{text}</p></div>
+        <div className="door-line" aria-hidden="true"><i /><i /><i className="now" /><i /></div>
+        {welcome && <Quote />}
+      </div>
+      <div className="door-form">{children}<LanguageButton /></div>
+    </main>
+  );
+}
+
 export function SignIn({ setup, codeNeeded, onDone }: { setup: boolean; codeNeeded: boolean; onDone: () => void }) {
   return (
-    <main className="page narrow">
-      <div className="say"><h1>{setup ? t.login.welcome : 'Pacts'}</h1><p className="muted">{setup ? t.login.welcomeText : t.login.text}</p></div>
-      {!setup && <Quote />}
+    <Door title={setup ? t.login.welcome : 'Pacts'} text={setup ? t.login.welcomeText : t.login.text} welcome={!setup}>
       {setup ? <Form path="/auth/setup" withName withCode={codeNeeded} isNew button={t.login.start} onDone={onDone} /> : <Form path="/auth/login" button={t.login.signIn} onDone={onDone} />}
-      <LanguageButton />
-    </main>
+    </Door>
   );
 }
 
@@ -58,12 +69,10 @@ export function InvitePage({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     api<{ name: string }>('GET', `/auth/invite/${token}`).then((r) => setName(r.name), (e: Error) => setProblem(e.message));
   }, [token]);
-  if (!name) return <main className="page narrow"><p role="status" className="muted">{problem || t.moment}</p></main>;
+  if (!name) return <Door title="Pacts" text={t.login.text}><p role="status" className="muted">{problem || t.moment}</p></Door>;
   return (
-    <main className="page narrow">
-      <div className="say"><h1>{t.now.hello(name)}</h1><p className="muted">{t.login.joinText}</p></div>
+    <Door title={t.now.hello(name)} text={t.login.joinText}>
       <Form path={`/auth/invite/${token}`} isNew button={t.login.join} onDone={() => { onDone(); navigate('/', { replace: true }); }} />
-      <LanguageButton />
-    </main>
+    </Door>
   );
 }

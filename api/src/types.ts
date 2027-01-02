@@ -40,6 +40,16 @@ export const insuranceSchema = z.object({
   deductible: money.optional(), // what you pay yourself first
 });
 
+/** One of several insurances in the same contract. The contract keeps the price, the dates and the documents. */
+export const blockSchema = z.object({
+  name: text(80).min(1),
+  reference: text(80).optional(),
+  covered: money.optional(),
+  deductible: money.optional(),
+  amount: money.optional(), // its share of the price, only to look at: nothing is added up from it
+  note: text(500).optional(),
+});
+
 /** Rent, power, gas, water. */
 export const homeSchema = z.object({
   meter: text(80).optional(),
@@ -88,12 +98,13 @@ export const contractSchema = z.object({
   loan: loanSchema.nullable(),
   saving: savingSchema.nullable(),
   insurance: insuranceSchema.nullable(),
+  blocks: z.array(blockSchema).max(20), // instead of `insurance`, if there are several
   home: homeSchema.nullable(),
   memberIds: z.array(z.number().int()).max(100),
 });
 const DEFAULTS = {
   company: '', reference: '', category: 'Other', amount: 0, frequency: 'monthly', direction: 'expense', notes: '', contact: {}, since: null,
-  remind: false, revisit: false, keep: false, terms: {}, loan: null, saving: null, insurance: null, home: null, memberIds: [],
+  remind: false, revisit: false, keep: false, terms: {}, loan: null, saving: null, insurance: null, blocks: [], home: null, memberIds: [],
 };
 export const newContractSchema = z.preprocess((value) => ({ ...DEFAULTS, ...(value as object) }), contractSchema);
 /** Earlier prices that were typos. They go together with the other changes, or not at all. */

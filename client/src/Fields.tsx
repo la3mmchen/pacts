@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
-import { CATEGORIES, type Draft, KINDS, readDate, showDate, withDots } from './draft.ts';
+import { addBlock, type BlockDraft, CATEGORIES, type Draft, KINDS, readDate, removeBlock, showDate, withDots } from './draft.ts';
 import { t } from './i18n/index.ts';
 import type { Member } from './types.ts';
 
@@ -74,15 +74,42 @@ export const CostFields = ({ draft, set }: FieldsProps) => (
   </Row>
 );
 
+/** Several insurances in one contract. */
+const BlockFields = ({ draft, set }: FieldsProps) => draft.blocks.map((b, index) => {
+  const f = t.fields;
+  const title = f.block(index + 1);
+  const change = (part: Partial<BlockDraft>) => set({ blocks: draft.blocks.map((old, i) => (i === index ? { ...old, ...part } : old)) });
+  return (
+    <div key={index} className="block" role="group" aria-label={title}>
+      <div className="bar"><b>{title}</b><button type="button" className="link quiet" aria-label={f.removeBlock(b.name || title)} onClick={() => set(removeBlock(draft, index))}>{t.remove}</button></div>
+      <Field label={f.blockName} value={b.name} onChange={(name) => change({ name })} />
+      <Row>
+        <Field label={f.covered} money value={b.covered} onChange={(covered) => change({ covered })} />
+        <Field label={f.deductible} money value={b.deductible} onChange={(deductible) => change({ deductible })} hint={f.deductibleHint} />
+      </Row>
+      <Row>
+        <Field label={f.blockNumber} value={b.reference} onChange={(reference) => change({ reference })} />
+        <Field label={f.blockCost} money value={b.amount} onChange={(amount) => change({ amount })} hint={f.blockCostHint} />
+      </Row>
+      <Field label={f.blockNote} value={b.note} onChange={(note) => change({ note })} />
+    </div>
+  );
+});
+
 /** What an insurance covers, or what power costs. The other kinds have nothing to add here. */
 export function MoreFields({ draft, set }: FieldsProps) {
   const f = t.fields;
   if (draft.kind === 'insurance') {
     return (
-      <Row>
-        <Field label={f.covered} money value={draft.covered} onChange={(covered) => set({ covered })} />
-        <Field label={f.deductible} money value={draft.deductible} onChange={(deductible) => set({ deductible })} hint={f.deductibleHint} />
-      </Row>
+      <>
+        {draft.blocks.length ? <BlockFields draft={draft} set={set} /> : (
+          <Row>
+            <Field label={f.covered} money value={draft.covered} onChange={(covered) => set({ covered })} />
+            <Field label={f.deductible} money value={draft.deductible} onChange={(deductible) => set({ deductible })} hint={f.deductibleHint} />
+          </Row>
+        )}
+        <div><button type="button" className="link" onClick={() => set(addBlock(draft))}>{f.addBlock}</button></div>
+      </>
     );
   }
   if (draft.kind !== 'home') return null;

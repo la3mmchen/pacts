@@ -34,7 +34,7 @@ test('a database from the first version keeps its data when it is upgraded', (t)
   assert.deepEqual(store.contracts().map(({ updatedAt: _u, ...c }) => c), [{
     id: 7, kind: 'loan', name: 'Mortgage', company: 'Kontor Bank', reference: 'KB-1', category: 'Home', amount: 1180.5, frequency: 'monthly', direction: 'expense',
     notes: 'Ask Tom', remind: false, terms: { noticeTo: 'any-time' }, loan: { principal: 300000, rate: 1.9, start: '2017-11-01' }, saving: null, contact: {}, since: null, keep: false, revisit: false,
-    status: 'active', endsOn: null, memberIds: [1, 2], prices: [], statements: [], insurance: null, home: null, guessed: false, seen: false,
+    status: 'active', endsOn: null, memberIds: [1, 2], prices: [], statements: [], insurance: null, blocks: [], home: null, guessed: false, seen: false,
   }]);
   assert.deepEqual(store.members().map((m) => [m.name, m.access]), [['Lena', 'login'], ['Flat', 'none']]);
   assert.equal(store.decisions()[0].choice, 'keep');

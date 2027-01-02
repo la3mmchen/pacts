@@ -97,7 +97,7 @@ test('how long ago something was', () => {
 test('numbers survive the German form', () => {
   setLanguage('de');
   for (const amount of [12.5, 83.333, 0.125, 1200, 300000, 1234.56]) {
-    const c = { ...toInput({ ...emptyDraft('subscription'), name: 'X' }, '2027-03-02'), amount } as Contract;
+    const c = { ...toInput({ ...emptyDraft('subscription'), name: 'X' }, '2027-03-02'), blocks: [] as Contract['blocks'], amount } as Contract;
     assert.equal(toInput(toDraft(c), '2027-03-02', c).amount, amount);
   }
 });

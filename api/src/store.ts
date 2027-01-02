@@ -14,7 +14,7 @@ export interface Member {
   access: 'login' | 'invited' | 'none';
 }
 
-const COLUMNS = ['kind', 'name', 'company', 'reference', 'category', 'amount', 'frequency', 'direction', 'notes', 'remind', 'terms', 'loan', 'saving', 'insurance', 'home', 'contact', 'since', 'keep', 'revisit'] as const;
+const COLUMNS = ['kind', 'name', 'company', 'reference', 'category', 'amount', 'frequency', 'direction', 'notes', 'remind', 'terms', 'loan', 'saving', 'insurance', 'blocks', 'home', 'contact', 'since', 'keep', 'revisit'] as const;
 const values = (input: ContractInput) =>
   COLUMNS.map((column) => {
     const value = input[column];
@@ -37,7 +37,7 @@ const iso = (at: string) => `${at.replace(' ', 'T')}Z`;
 const toContract = (row: Row): Contract => ({
   id: row.id, kind: row.kind, name: row.name, company: row.company, reference: row.reference, category: row.category,
   amount: row.amount, frequency: row.frequency, direction: row.direction, notes: row.notes, remind: Boolean(row.remind), terms: JSON.parse(row.terms),
-  loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving), insurance: row.insurance && JSON.parse(row.insurance), home: row.home && JSON.parse(row.home),
+  loan: row.loan && JSON.parse(row.loan), saving: row.saving && JSON.parse(row.saving), insurance: row.insurance && JSON.parse(row.insurance), blocks: JSON.parse(row.blocks), home: row.home && JSON.parse(row.home),
   contact: JSON.parse(row.contact), since: row.since, keep: Boolean(row.keep), revisit: Boolean(row.revisit),
   status: row.status, endsOn: row.ends_on, memberIds: JSON.parse(row.member_ids), prices: JSON.parse(row.prices), statements: JSON.parse(row.statements), guessed: Boolean(row.kind_guessed), updatedAt: iso(row.updated_at), seen: Boolean(row.seen),
 });

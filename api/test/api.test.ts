@@ -275,6 +275,30 @@ test('the kind of a contract can be changed without losing the details', async (
   assert.equal((await call('PATCH', `/contracts/${id}`, { kind: 'running' })).status, 400);
 });
 
+test('one contract can hold several insurances', async () => {
+  const before = named(await state(), 'All-round cover');
+  assert.deepEqual([before.monthly, before.blocks.map((b: any) => b.name)], [32, ['Liability', 'Legal costs', 'Bicycle theft']]);
+  const path = `/contracts/${before.id}`;
+  const patch = async (body: object) => (await call('PATCH', path, body)).status;
+  const now = async () => named(await state(), 'All-round cover');
+  // What one costs is only shown: the price of the contract stays as it is
+  const blocks = [{ name: ' Liability ', amount: 999, deductible: 0 }, { name: 'Pets', reference: 'P-1', covered: 5000, note: 'Only the dog' }];
+  assert.equal(await patch({ blocks }), 200);
+  assert.deepEqual([(await now()).blocks, (await now()).monthly], [[{ ...blocks[0], name: 'Liability' }, blocks[1]], 32]);
+  assert.equal(await patch({ notes: 'x' }), 200); // leaves them alone
+  assert.equal((await now()).blocks.length, 2);
+  for (const wrong of [[{ name: '' }], [{ covered: 5 }], [{ name: 'A', covered: -1 }], [{ name: 'A', amount: '5' }], Array(21).fill({ name: 'A' }), null]) assert.equal(await patch({ blocks: wrong }), 400, JSON.stringify(wrong));
+  // Hidden while it is something else, and back afterwards
+  await patch({ kind: 'subscription' });
+  assert.deepEqual((await now()).blocks, []);
+  await patch({ kind: 'insurance' });
+  assert.equal((await now()).blocks.length, 2);
+  assert.equal((await call('GET', '/export')).body.contracts.find((c: any) => c.id === before.id).blocks.length, 2);
+  await patch({ blocks: before.blocks, notes: '' });
+  assert.deepEqual((await now()).blocks, before.blocks);
+  assert.deepEqual(named(await state(), 'Car insurance').blocks, []);
+});
+
 test('what brings in money is a type of its own', async () => {
   const { id } = (await call('POST', '/contracts', { kind: 'income', name: 'Rent from tenants', amount: 1200, frequency: 'yearly', since: '2026-04-01' })).body;
   const read = async () => named(await state(), 'Rent from tenants');

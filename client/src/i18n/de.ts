@@ -119,6 +119,7 @@ export const de: Messages = {
     prices: (now, earlier) => `Jetzt ${now}, ${earlier.map(([price, until]) => `bis ${until} ${price}`).join(', ')}.`,
     loan: (amount, year, rate) => `${amount} geliehen im Jahr ${year}, Zinssatz ${rate}.`,
     covers: (amount, first) => [amount && `Zahlt bis zu ${amount}.`, first && `Die ersten ${first} zahlst du selbst.`].filter(Boolean).join(' '),
+    blocks: 'Was dazugehört',
     energyFits: (usage, need) => `Deine ${usage} kWh im Jahr kosten etwa ${need} im Monat. Dein Abschlag passt.`,
     energyShort: (usage, need, diff) => `Deine ${usage} kWh im Jahr kosten etwa ${need} im Monat. Rechne am Jahresende mit etwa ${diff} Nachzahlung.`,
     energyOver: (usage, need, diff) => `Deine ${usage} kWh im Jahr kosten etwa ${need} im Monat. Am Jahresende bekommst du vielleicht etwa ${diff} zurück.`,
@@ -215,6 +216,8 @@ export const de: Messages = {
     name: 'Name', company: 'Firma', with: 'Bei', kind: 'Art',
     category: 'Bereich', cost: 'Kosten in €', income: 'Betrag in €', incomeHint: 'Was auf deinem Konto ankommt', often: 'Wie oft',
     covered: 'Zahlt bis zu (in €)', deductible: 'Selbstbeteiligung in €', deductibleHint: 'Was du zuerst selbst zahlst',
+    block: (n) => `Versicherung ${n}`, addBlock: 'Weitere Versicherung hinzufügen', removeBlock: (name) => `${name} entfernen`,
+    blockName: 'Name der Versicherung', blockNumber: 'Versicherungsnummer', blockCost: 'Anteil an den Kosten in €', blockCostHint: 'In den Kosten oben schon enthalten', blockNote: 'Notiz',
     usage: 'Verbrauch im Jahr in kWh', usageHint: 'Steht auf deiner letzten Rechnung', unitPrice: 'Preis pro kWh in Cent', basePrice: 'Grundpreis im Monat in €', meter: 'Zählernummer', deposit: 'Kaution in €',
     earlierPrices: 'Frühere Beträge', priceUntil: (price, until) => `${price}, bis ${until}`, removePrice: (price) => `Entfernen: ${price}`,
     frequency: { monthly: 'Monatlich', quarterly: 'Vierteljährlich', yearly: 'Jährlich', weekly: 'Wöchentlich', 'bi-weekly': 'Alle zwei Wochen', 'one-time': 'Einmalig' },
@@ -232,8 +235,8 @@ export const de: Messages = {
     notADate: (label, value) => `${label}: „${value}“ ist kein Datum. Tag, Monat und Jahr, zum Beispiel 31.12.2027.`,
     needTerm: 'Bitte trag ein, wann die Laufzeit endet, oder wähl „Weiß ich nicht“.',
     needLoan: 'Ein Kredit braucht den geliehenen Betrag, den Zinssatz und den Beginn.',
-    needName: 'Bitte gib einen Namen ein.',
-    labels: { notice: 'Kündigungsfrist', renewal: 'Verlängerung', borrowed: 'Geliehener Betrag', rate: 'Zinssatz', paidIn: 'Bisher eingezahlt', expected: 'Erwartete Auszahlung', guaranteed: 'Garantiert', cost: 'Kosten', amount: 'Betrag', covered: 'Zahlt bis zu', deductible: 'Selbstbeteiligung', usage: 'Verbrauch', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution' },
+    needName: 'Bitte gib einen Namen ein.', needBlockName: 'Bitte gib jeder Versicherung einen Namen.',
+    labels: { notice: 'Kündigungsfrist', renewal: 'Verlängerung', borrowed: 'Geliehener Betrag', rate: 'Zinssatz', paidIn: 'Bisher eingezahlt', expected: 'Erwartete Auszahlung', guaranteed: 'Garantiert', cost: 'Kosten', amount: 'Betrag', covered: 'Zahlt bis zu', deductible: 'Selbstbeteiligung', share: 'Anteil an den Kosten', usage: 'Verbrauch', unitPrice: 'Preis pro kWh', basePrice: 'Grundpreis', deposit: 'Kaution' },
   },
 
   add: {

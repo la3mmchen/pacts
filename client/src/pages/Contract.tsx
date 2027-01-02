@@ -3,7 +3,7 @@ import { Link, Navigate, useParams } from 'react-router';
 import { Chart } from '../Chart.tsx';
 import { About } from '../About.tsx';
 import { companyKey } from '../companies.ts';
-import { cost, costSoFar, dateOf, detailsOf, euro, eventMessage, fixedEnd, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
+import { cost, costSoFar, coversOf, dateOf, detailsOf, euro, eventMessage, fixedEnd, growthOf, isKept, keptText, mailLink, mapLink, monthYear, pricesOf, progressOf, roundEuro, willAsk, savingMessage, shortDate, webLink, year } from '../copy.ts';
 import { Documents } from '../DocumentLink.tsx';
 import { Field } from '../Fields.tsx';
 import { useHousehold } from '../household.tsx';
@@ -56,6 +56,7 @@ export function ContractPage() {
         <div className="lead">
           {task ? <><TaskView key={`${id}${task.type}`} task={task} contract={c} bare onDone={() => {}} /><About contract={c} /></> : <header><h1>{c.name}</h1><About contract={c} /></header>}
           <Cost contract={c} today={today} />
+          <Blocks contract={c} />
           {runs(c) || c.status === 'cancelled' ? <Status key={id} contract={c} today={today} asked={task?.type} /> : <Plan key={id} contract={c} today={today} asked={Boolean(task)} />}
           <button className="switch" role="switch" aria-checked={c.revisit} onClick={() => change('PATCH', `/contracts/${id}`, { revisit: !c.revisit })}>{w.revisit}<i aria-hidden="true" /></button>
         </div>
@@ -82,6 +83,30 @@ function Cost({ contract: c, today }: { contract: Contract; today: string }) {
   ].filter(Boolean).join(' ');
   if (!c.amount && !more) return null;
   return <div className="cost">{c.amount > 0 && <p className="price">{cost(c)}</p>}{more && <p className="muted">{more}</p>}</div>;
+}
+
+/** The insurances in one contract. What each costs is part of the price above. */
+function Blocks({ contract: c }: { contract: Contract }) {
+  const w = t.contract;
+  if (!c.blocks.length) return null;
+  return (
+    <section className="blocks">
+      <h2>{w.blocks}</h2>
+      <ul>
+        {c.blocks.map((b, i) => {
+          const covers = coversOf(b);
+          return (
+            <li key={i} className="block">
+              <div className="bar"><h3>{b.name}</h3>{b.amount ? <span>{cost({ amount: b.amount, frequency: c.frequency })}</span> : null}</div>
+              {covers && <p>{covers}</p>}
+              {b.note && <p className="muted">{b.note}</p>}
+              {b.reference && <p className="muted">{w.number} {b.reference} <CopyButton text={b.reference} label={w.copy} /></p>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 }
 
 /** Where a contract stands, with what can be done about it right below. */

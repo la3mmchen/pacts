@@ -3,6 +3,8 @@ import { type Contact, type Contract, type ContractInput, type Frequency, type K
 import { language, t } from './i18n/index.ts';
 import { joinNotes, splitNotes } from './notes.ts';
 
+/** One of several insurances, as text. */
+export type BlockDraft = Record<'name' | 'reference' | 'covered' | 'deductible' | 'amount' | 'note', string>;
 export interface Draft {
   kind: Kind;
   name: string;
@@ -33,6 +35,7 @@ export interface Draft {
   paidIn: string;
   covered: string;
   deductible: string;
+  blocks: BlockDraft[];
   meter: string;
   usage: string;
   unitPrice: string;
@@ -49,7 +52,7 @@ export const emptyDraft = (kind: Kind): Draft => ({
   kind, name: '', company: '', reference: '', category: CATEGORY_FOR[kind], amount: '', frequency: 'monthly', notes: '', contact: {}, since: '', memberIds: [],
   cancel: 'unknown', termEnd: '', noticeValue: '1', noticeUnit: 'months', renewalMonths: '0', remind: false, keep: false,
   principal: '', rate: '', start: '', fixedUntil: '', payoutDate: '', payoutType: 'monthly', expected: '', guaranteed: '', paidIn: '',
-  covered: '', deductible: '', meter: '', usage: '', unitPrice: '', basePrice: '', deposit: '',
+  covered: '', deductible: '', blocks: [], meter: '', usage: '', unitPrice: '', basePrice: '', deposit: '',
 });
 
 // Three decimals get a zero added, or parseNumber would read them as thousands.
@@ -66,8 +69,20 @@ export function toDraft(c: Contract): Draft {
     principal: show(c.loan?.principal), rate: show(c.loan?.rate), start: showDate(c.loan?.start), fixedUntil: showDate(c.loan?.fixedUntil),
     payoutDate: showDate(c.saving?.payoutDate), payoutType: c.saving?.payoutType ?? 'monthly', expected: show(c.saving?.expected), guaranteed: show(c.saving?.guaranteed), paidIn: show(c.saving?.paidIn),
     covered: show(c.insurance?.covered), deductible: show(c.insurance?.deductible),
+    blocks: c.blocks.map((b) => ({ name: b.name, reference: b.reference ?? '', covered: show(b.covered), deductible: show(b.deductible), amount: show(b.amount), note: b.note ?? '' })),
     meter: c.home?.meter ?? '', usage: show(c.home?.usage), unitPrice: show(c.home?.unitPrice), basePrice: show(c.home?.basePrice), deposit: show(c.home?.deposit),
   };
+}
+
+const EMPTY_BLOCK: BlockDraft = { name: '', reference: '', covered: '', deductible: '', amount: '', note: '' };
+/** With a second insurance, what was filled in so far becomes the first one. */
+export const addBlock = (d: Draft): Partial<Draft> =>
+  d.blocks.length ? { blocks: [...d.blocks, EMPTY_BLOCK] } : { blocks: [{ ...EMPTY_BLOCK, covered: d.covered, deductible: d.deductible }, EMPTY_BLOCK], covered: '', deductible: '' };
+/** And back: if the only one left has nothing but the two figures, the contract is a single insurance again. */
+export function removeBlock(d: Draft, index: number): Partial<Draft> {
+  const blocks = d.blocks.filter((_, i) => i !== index);
+  const [{ covered, deductible, ...more } = EMPTY_BLOCK] = blocks;
+  return blocks.length > 1 || Object.values(more).some(Boolean) ? { blocks } : { blocks: [], covered, deductible };
 }
 
 /** Reads 12.50, 12,50, 1.200,50 and 1,200.50. Empty is undefined. Three digits after one mark are thousands, except in rates. */
@@ -110,7 +125,7 @@ export function withDots(value: string, before: string): string {
 /** Null if nothing is filled in. */
 const orNull = <T extends object>(details: T): T | null => (Object.values(details).some((value) => value !== undefined) ? details : null);
 
-type Details = 'terms' | 'loan' | 'saving' | 'insurance' | 'home';
+type Details = 'terms' | 'loan' | 'saving' | 'insurance' | 'blocks' | 'home';
 /** What does not belong to the kind is left out, so it stays stored in case someone only picked the wrong one. */
 export function toInput(d: Draft, today: string, original?: Contract): Omit<ContractInput, Details> & Partial<Pick<ContractInput, Details>> {
   const number = parseNumber;
@@ -144,7 +159,20 @@ export function toInput(d: Draft, today: string, original?: Contract): Omit<Cont
       paidIn, paidInDate: paidIn === undefined ? undefined : unchanged ? original.saving!.paidInDate : today,
     };
   }
-  const insurance = d.kind !== 'insurance' ? undefined : orNull({ covered: number(d.covered, labels.covered), deductible: number(d.deductible, labels.deductible) }) ?? empty;
+  let insurance: ContractInput['insurance'] | undefined;
+  let blocks: ContractInput['blocks'] | undefined;
+  if (d.kind === 'insurance') {
+    const filled = d.blocks.filter((b) => Object.values(b).some((value) => value.trim())).map((b) => {
+      const name = b.name.trim();
+      if (!name) throw new Error(t.problems.needBlockName);
+      const figure = (key: 'covered' | 'deductible' | 'amount') => number(b[key], `${name}, ${key === 'amount' ? labels.share : labels[key]}`);
+      return { name, reference: b.reference.trim() || undefined, covered: figure('covered'), deductible: figure('deductible'), amount: figure('amount'), note: b.note.trim() || undefined };
+    });
+    const single = orNull({ covered: number(d.covered, labels.covered), deductible: number(d.deductible, labels.deductible) });
+    // One or the other, so what is stored of the one goes once the other is filled in
+    insurance = filled.length ? null : single ?? empty;
+    blocks = filled.length || single || empty === null ? filled : undefined;
+  }
   const home = d.kind !== 'home' ? undefined : orNull({
     meter: d.meter.trim() || undefined, usage: number(d.usage, labels.usage), unitPrice: number(d.unitPrice, labels.unitPrice, true), basePrice: number(d.basePrice, labels.basePrice), deposit: number(d.deposit, labels.deposit),
   }) ?? empty;
@@ -155,6 +183,6 @@ export function toInput(d: Draft, today: string, original?: Contract): Omit<Cont
     frequency: d.frequency, notes: original ? joinNotes(d.notes, original) : d.notes, contact: Object.fromEntries(Object.entries(d.contact).filter(([, value]) => value?.trim())), since: since ?? null, memberIds: d.memberIds,
     remind: runs(d) && d.cancel !== 'any-time' && d.remind, // without a date yet, it asks once there is one
     keep: d.keep && !d.remind, // being asked and being left alone exclude each other
-    terms, loan, saving, insurance, home,
+    terms, loan, saving, insurance, blocks, home,
   };
 }

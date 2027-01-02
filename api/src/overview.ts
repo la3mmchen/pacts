@@ -25,6 +25,7 @@ export function viewOf(contract: Contract, today: string) {
   return {
     ...contract,
     loan, saving, insurance, home,
+    blocks: only('insurance', contract.blocks) ?? [],
     statements: runs(contract) ? [] : statements,
     // Worth a look: nobody has touched it since a script added it, or not for a long time
     stale: contract.status === 'active' && (!contract.seen || contract.updatedAt < addMonths(today, -STALE_AFTER_MONTHS)),

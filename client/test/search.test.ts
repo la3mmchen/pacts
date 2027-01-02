@@ -7,7 +7,7 @@ import type { Contract, Event, Member } from '../src/types.ts';
 const members = [{ id: 1, name: 'Lena', kind: 'person' }, { id: 2, name: 'Jörg', kind: 'person' }] as Member[];
 let id = 0;
 const contract = (name: string, more: object = {}) => ({
-  id: ++id, name, company: '', reference: '', category: 'Other', kind: 'subscription', notes: '', contact: {}, home: null, saving: null, loan: null, since: null, terms: {}, deadline: null, payoff: null,
+  id: ++id, name, company: '', reference: '', category: 'Other', kind: 'subscription', notes: '', contact: {}, blocks: [], home: null, saving: null, loan: null, since: null, terms: {}, deadline: null, payoff: null,
   amount: 10, monthly: 10, direction: 'expense', status: 'active', endsOn: null, memberIds: [], ...more,
 }) as unknown as Contract;
 const contracts = [
@@ -41,6 +41,16 @@ test('says why, if the name does not tell', () => {
   assert.equal(look('fw204418').hits[0].why, 'FW-204418');
   assert.equal(look('cellar').hits[0].why, '…is in the cellar, behind the old shelf…');
   assert.equal(look('disney').hits[0].why, '');
+});
+
+test('finds an insurance inside a contract', () => {
+  const blocks = [{ name: 'Haftpflicht', reference: 'RS-7741-1' }, { name: 'Fahrrad', note: 'Only if it was locked. Keep the receipt.' }];
+  const all = [contract('All-round cover', { kind: 'insurance', category: 'Insurance', notes: 'Ask Tom', blocks }), contract('Kasko', { kind: 'insurance', category: 'Insurance' })];
+  const hits = (query: string) => find(query, { contracts: all, members, events, today: '2026-12-31' }).hits.map((h) => [h.contract.name, h.why]);
+  assert.deepEqual(hits('haftpflicht'), [['All-round cover', 'Haftpflicht']]); // and not every insurance
+  assert.deepEqual(hits('rs77411'), [['All-round cover', 'RS-7741-1']]);
+  assert.deepEqual(hits('receipt'), [['All-round cover', '…locked. Keep the receipt.']]);
+  assert.deepEqual(hits('ask tom'), [['All-round cover', 'Ask Tom · Only if…']]);
 });
 
 test('imported notes: only what the app shows', () => {

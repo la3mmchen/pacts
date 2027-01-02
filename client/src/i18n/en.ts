@@ -119,6 +119,7 @@ export const en = {
     prices: (now: string, earlier: [price: string, until: string][]) => `${now} now, ${earlier.map(([price, until]) => `${price} until ${until}`).join(', ')}.`,
     loan: (amount: string, year: string, rate: string) => `${amount} borrowed in ${year}, at ${rate} interest.`,
     covers: (amount: string, first: string) => [amount && `Covers up to ${amount}.`, first && `You pay the first ${first} yourself.`].filter(Boolean).join(' '),
+    blocks: 'What’s included',
     energyFits: (usage: string, need: string) => `Your ${usage} kWh a year cost about ${need} a month, so your payments fit.`,
     energyShort: (usage: string, need: string, diff: string) => `Your ${usage} kWh a year cost about ${need} a month. Expect to pay about ${diff} extra at the end of the year.`,
     energyOver: (usage: string, need: string, diff: string) => `Your ${usage} kWh a year cost about ${need} a month. You may get about ${diff} back at the end of the year.`,
@@ -220,6 +221,8 @@ export const en = {
     name: 'Name', company: 'Company', with: 'With', kind: 'Type',
     category: 'Filed under', cost: 'Cost in €', income: 'Amount in €', incomeHint: 'What arrives in your account', often: 'How often',
     covered: 'Covers up to in €', deductible: 'Deductible in €', deductibleHint: 'What you pay yourself first',
+    block: (n: number) => `Insurance ${n}`, addBlock: 'Add another insurance', removeBlock: (name: string) => `Remove ${name}`,
+    blockName: 'Name of the insurance', blockNumber: 'Policy number', blockCost: 'Share of the cost in €', blockCostHint: 'Already part of the cost above', blockNote: 'Note',
     usage: 'Usage a year in kWh', usageHint: 'It’s on your last bill', unitPrice: 'Price per kWh in cents', basePrice: 'Base price a month in €', meter: 'Meter number', deposit: 'Deposit in €',
     earlierPrices: 'Earlier amounts', priceUntil: (price: string, until: string) => `${price}, until ${until}`, removePrice: (price: string) => `Remove: ${price}`,
     frequency: { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly', weekly: 'Weekly', 'bi-weekly': 'Every two weeks', 'one-time': 'Once' } as Record<Frequency, string>,
@@ -237,8 +240,8 @@ export const en = {
     notADate: (label: string, value: string) => `${label}: “${value}” is not a date. Day, month and year, such as 31.12.2027.`,
     needTerm: 'Please add when the term ends, or choose “Not sure”.',
     needLoan: 'A loan needs the amount borrowed, the interest rate and the start.',
-    needName: 'Please add a name.',
-    labels: { notice: 'Notice', renewal: 'Renewal', borrowed: 'Amount borrowed', rate: 'Interest rate', paidIn: 'Paid in so far', expected: 'Expected payout', guaranteed: 'Guaranteed', cost: 'Cost', amount: 'Amount', covered: 'Covers up to', deductible: 'Deductible', usage: 'Usage', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit' },
+    needName: 'Please add a name.', needBlockName: 'Please give each insurance a name.',
+    labels: { notice: 'Notice', renewal: 'Renewal', borrowed: 'Amount borrowed', rate: 'Interest rate', paidIn: 'Paid in so far', expected: 'Expected payout', guaranteed: 'Guaranteed', cost: 'Cost', amount: 'Amount', covered: 'Covers up to', deductible: 'Deductible', share: 'Share of the cost', usage: 'Usage', unitPrice: 'Price per kWh', basePrice: 'Base price', deposit: 'Deposit' },
   },
 
   add: {

@@ -26,6 +26,8 @@ There are six types of contracts:
 | Pension or savings | What it is worth, and the actual interest a year |
 | Income | What comes in, such as a salary, rent from tenants or benefits. It never counts as a cost, and Pacts does not ask about it unless you switch that on |
 
+One contract can hold several insurances, such as liability, legal costs and a bicycle. "Add another insurance" under "Edit all" gives each its own block with a name, what it covers, a policy number, a note and its share of the cost. The contract keeps the price, the dates and the documents, and nothing is added up from the shares. If you can cancel one without the others, add a contract for each instead.
+
 For loans and savings, add the figures from the statement you get once a year. A loan is then counted on from there, so extra payments and a new rate are in it. For savings, Pacts compares what you paid in with what it is worth now. Contracts from before there were types got a guessed one: "All contracts" asks you to check them.
 
 When the cost of a contract changes, Pacts keeps the old price and shows it: "€54.00 now, €49.00 until March 2026." Changes within a month of adding the contract, or of the last change, count as corrections. The month is when you entered the new price, so enter it once it applies. Earlier prices can be removed under "Edit all".

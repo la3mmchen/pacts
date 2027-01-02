@@ -122,10 +122,14 @@ async function signedIn(greeting = 'Keep it?') {
   return page;
 }
 
+/** What the blue half of a page before signing in is called, and the fields and the language in the white one. */
+const halves = ({ d }: ReturnType<typeof open>) => [d.querySelector('.door-front h1')?.textContent, [...d.querySelectorAll('.door-form label')].map((l: any) => l.textContent), d.querySelector('.door-form > .link')?.textContent];
+
 test('signing in and out', async () => {
   const page = open();
   await page.type('Username', 'lena');
   assert.equal(page.d.querySelector('main blockquote')?.textContent, 'that was a problem for future-me. now I am future me.');
+  assert.deepEqual(halves(page), ['Pacts', ['Username', 'Password'], 'Deutsch']);
   await page.type('Password', 'wrong');
   await page.click('Sign in');
   await page.see('Wrong username or password');
@@ -233,14 +237,14 @@ test('answering questions, with undo and a letter', async () => {
 test('getting tired of a contract that just runs', async () => {
   const page = await signedIn('Nothing to do.');
   await page.click('Tired of something?');
-  await page.see('The top five cost €345 of these €448 a month.');
+  await page.see('The top five cost €345 of these €480 a month.');
   await page.click('Streaming');
   const row = [...page.d.querySelectorAll('main details')].find((e: any) => e.textContent.startsWith('Streaming')) as any;
   row.querySelector('.tired button').click();
   await page.see('Send your letter.');
   page.nav('Contracts');
   await page.click('Tired of something?');
-  await page.see('The top five cost €345 of these €433 a month.');
+  await page.see('The top five cost €345 of these €465 a month.');
   assert.equal([...page.d.querySelectorAll('main summary')].some((e: any) => e.textContent.startsWith('Streaming')), false); // on its way out already
   page.nav('Contracts');
   await page.click('Streaming');
@@ -421,12 +425,12 @@ test('the eye in the bar shows what happened lately', async () => {
   await page.until(list, 'Expected the list');
   page.nav('Now');
   await page.click('What happened recently', '.choices-row'); // the start page leads there as well
-  await page.see('18 contracts added');
+  await page.see('19 contracts added');
   eye.click();
   await page.until(list, 'Expected the list');
   await page.click('More changes', '.lately .pop-list');
-  await page.see('18 contracts added');
-  await page.click('18 contracts added');
+  await page.see('19 contracts added');
+  await page.click('19 contracts added');
   await page.click('Transit pass');
   await page.see('Regiobahn');
 });
@@ -534,6 +538,10 @@ test('inviting someone', async () => {
   await page.see('It works once');
   const guest = open(page.d.querySelector('[aria-label="Invite link"]').value.replace(base, ''));
   await guest.see('Hello Mia.');
+  assert.deepEqual(halves(guest), ['Hello Mia.', ['Username', 'Password'], 'Deutsch']);
+  const late = open('/invite/used');
+  await late.see('This invite is no longer valid');
+  assert.deepEqual(halves(late), ['Pacts', [], 'Deutsch']);
   await guest.type('Username', 'mia');
   await guest.type('Password', 'short');
   await guest.click('Join');
@@ -541,6 +549,25 @@ test('inviting someone', async () => {
   await guest.type('Password', 'long-enough-1');
   await guest.click('Join');
   await guest.see('Nothing to do.');
+});
+
+test('the very first login', async (t) => {
+  const fresh = createApp(openDb(null), { today: () => TODAY, setupCode: 'let-me-in' }).listen(0, '127.0.0.1');
+  await new Promise((resolve) => fresh.once('listening', resolve));
+  const usual = base;
+  base = `http://127.0.0.1:${(fresh.address() as AddressInfo).port}`;
+  t.after(() => {
+    base = usual;
+    fresh.close();
+    fresh.closeAllConnections();
+  });
+  const page = open();
+  await page.see('Welcome to Pacts.');
+  assert.deepEqual(halves(page), ['Welcome to Pacts.', ['Your first name', 'Username', 'Password', 'Setup code'], 'Deutsch']);
+  assert.equal(page.d.querySelector('main blockquote'), null);
+  for (const [label, value] of [['Your first name', 'Ada'], ['Username', 'ada'], ['Password', 'long-enough-1'], ['Setup code', 'let-me-in']]) await page.type(label, value);
+  await page.click('Start');
+  await page.see('Hello Ada.');
 });
 
 test('changing the password', async () => {
@@ -1183,6 +1210,43 @@ test('all contracts by company', async () => {
   assert.equal(first.querySelectorAll('li').length, n);
   await page.type('Showing', '1');
   await page.until(() => page.d.defaultView.location.search === '?by=company&for=1', 'Expected both choices to stay');
+});
+
+test('several insurances in one contract', async () => {
+  const page = open('/contracts');
+  await page.type('Username', 'lena');
+  await page.type('Password', 'a-better-password');
+  await page.click('Sign in');
+  await page.click('All-round cover');
+  await page.see('What’s included');
+  const blocks = () => [...page.d.querySelectorAll('.blocks li')].map((li: any) => [...li.querySelectorAll('h3, .bar span, p')].map((x: any) => x.textContent));
+  assert.deepEqual(blocks(), [
+    ['Liability', '€7.50 a month', 'Covers up to €10,000,000. You pay the first €150 yourself.', 'Number RS-7741-1 Copy'],
+    ['Legal costs', '€16.50 a month', 'Covers up to €1,000,000. You pay the first €250 yourself.', 'Work and traffic, but not rent', 'Number RS-7741-2 Copy'],
+    ['Bicycle theft', '€8.00 a month', 'Covers up to €4,000.', 'Only if it was locked. Keep the receipt.', 'Number RS-7741-3 Copy'],
+  ]);
+  assert.equal(page.d.querySelector('.price').textContent, '€32.00 a month');
+  await page.click('Edit all');
+  await page.click('Remove'); // the first one
+  await page.type('Share of the cost in €', '17');
+  await page.click('Save');
+  await page.until(() => blocks().length === 2, 'Expected one less');
+  assert.deepEqual(blocks().map(([name, price]) => [name, price]), [['Legal costs', '€17.00 a month'], ['Bicycle theft', '€8.00 a month']]);
+
+  // From one insurance to several
+  page.nav('Contracts');
+  await page.click('Home contents');
+  await page.see('Covers up to €65,000.');
+  assert.deepEqual(blocks(), []);
+  await page.click('Edit all');
+  await page.click('Add another insurance');
+  await page.until(() => page.d.querySelectorAll('main [role="group"].block').length === 2, 'Expected two');
+  await page.click('Save');
+  await page.see('Please give each insurance a name.');
+  await page.type('Name of the insurance', 'Contents'); // the other one stays empty
+  await page.click('Save');
+  await page.until(() => blocks().length === 1, 'Expected the one with a name');
+  assert.deepEqual(blocks(), [['Contents', 'Covers up to €65,000.']]);
 });
 
 test('none of this caused an error in the console', () => assert.deepEqual(errors, []));

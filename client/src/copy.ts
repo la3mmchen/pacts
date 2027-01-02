@@ -1,6 +1,6 @@
 // What the app says about a contract. The wording itself is in i18n/.
 import { t } from './i18n/index.ts';
-import { type Change, type Contract, type Event, type Member, runs, type Task } from './types.ts';
+import { type Change, type Contract, type Event, type Insurance, type Member, runs, type Task } from './types.ts';
 
 const day = (value: string) => new Date(`${value}T00:00:00Z`);
 const format = (value: string, options: Intl.DateTimeFormatOptions) => day(value).toLocaleDateString(t.locale, { ...options, timeZone: 'UTC' });
@@ -89,11 +89,15 @@ export function costSoFar(c: Contract, today: string): number {
   }
   return sum + months(from, end) * c.monthly;
 }
+/** "Covers up to €65,000. You pay the first €150 yourself." As entered, not rounded. */
+export function coversOf({ covered, deductible }: Insurance): string {
+  const exact = (value?: number) => (!value ? '' : Number.isInteger(value) ? wholeEuro(value) : euro(value));
+  return t.contract.covers(exact(covered), exact(deductible));
+}
 /** What matters about an insurance or about power, in a sentence or two. */
 export function detailsOf(c: Contract): string {
   const w = t.contract;
-  const exact = (value?: number) => (!value ? '' : Number.isInteger(value) ? wholeEuro(value) : euro(value));
-  if (c.insurance) return w.covers(exact(c.insurance.covered), exact(c.insurance.deductible));
+  if (c.insurance) return coversOf(c.insurance);
   if (!c.energy || !c.amount) return '';
   const { need, short } = c.energy;
   const [usage, a] = [c.home!.usage!.toLocaleString(t.locale), roundEuro(need)];

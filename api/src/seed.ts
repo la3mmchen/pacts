@@ -55,6 +55,12 @@ export async function seed(db: Db, today = realToday()) {
   const life = saving('Tom', 'Life insurance', 'Hausgut', 65, { payoutDate: addMonths(today, 230), payoutType: 'once', expected: 31000, guaranteed: 26500, paidIn: 10140 });
 
   add('Tom', { kind: 'income', name: 'Job', company: 'Nordwerk Design', category: 'Money', amount: 2450, since: addMonths(today, -40), terms: { noticeValue: 3, noticeUnit: 'months', noticeTo: 'month-end' } });
+  // One contract with three insurances in it
+  run('Lena Tom', 'All-round cover', 'Rundum', 'Insurance', 32, later(10), { reference: 'RS-7741', since: addMonths(today, -28), blocks: [
+    { name: 'Liability', reference: 'RS-7741-1', covered: 10000000, deductible: 150, amount: 7.5 },
+    { name: 'Legal costs', reference: 'RS-7741-2', covered: 1000000, deductible: 250, amount: 16.5, note: 'Work and traffic, but not rent' },
+    { name: 'Bicycle theft', reference: 'RS-7741-3', covered: 4000, amount: 8, note: 'Only if it was locked. Keep the receipt.' },
+  ] });
 
   // As if it had been in use for a while
   db.exec("DELETE FROM changes WHERE action <> 'added'; UPDATE changes SET at = datetime('now', '-40 days')");

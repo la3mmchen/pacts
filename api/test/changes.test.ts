@@ -46,6 +46,8 @@ test('what is different after an edit', () => {
   assert.deepEqual(parts({}, { memberIds: [1] }), ['assignment']);
   assert.deepEqual(parts({ contact: { phone: '1' } }, { contact: {} }), ['contact']);
   assert.deepEqual(parts({}, { kind: 'home', home: { meter: '1' }, terms: { noticeTo: 'any-time' }, remind: true }), ['terms', 'reminder', 'type', 'details']);
+  const blocks = [{ name: 'Liability', covered: 5000 }];
+  assert.deepEqual([parts({ blocks }, { blocks: [{ ...blocks[0], note: undefined }] }), parts({ blocks }, { blocks: [] })], [[], ['details']]);
   // From the notes of an import into a field of its own
   const imported = { notes: 'From the contracts app:\nphone: 0800 1\nSince: 2020-01-01' };
   assert.deepEqual(parts(imported, { contact: { phone: '0800 1' }, since: '2020-01-01' }), []);
@@ -84,7 +86,7 @@ test('everything someone does leaves a line, with who it was', async () => {
   const lena = await person('lena');
   const tom = await person('tom');
   assert.deepEqual((await lena.lately(9)).map((line: string) => line.slice(0, 45)), [
-    'I changed price: Streaming', 'I changed statements: Private pension', 'Tom changed details: Life insurance', 'null added: Job,Life insurance,Company pensio',
+    'I changed price: Streaming', 'I changed statements: Private pension', 'Tom changed details: Life insurance', 'null added: All-round cover,Job,Life insuranc',
   ]);
 
   const { id } = await lena.call('POST', '/contracts', { kind: 'subscription', name: 'Paper', amount: 30 });

@@ -96,9 +96,24 @@ a.pop-row:is(:hover, :focus-visible), a.pop-row:is(:hover, :focus-visible) :is(s
 .answers .solid { flex: 1 1 140px; }
 .undo { font-weight: 500; }
 blockquote { display: none; margin: 0; max-width: 20em; font-size: clamp(22px, 2.4vw, 30px); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; text-wrap: balance; color: var(--muted); }
+blockquote span { white-space: nowrap; }
 .problem { font-weight: 600; }
 .problem::before { content: '! '; color: var(--blue); }
 .letter { width: 100%; max-width: 640px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; font-size: 16px; line-height: 1.5; resize: vertical; }
+
+/* Signing in: blue above the form, or beside it where there is room */
+.door { flex: 1; display: grid; grid-template-rows: auto 1fr; }
+.door > * { min-width: 0; display: flex; flex-direction: column; }
+.door-front { padding: 36px var(--side) 32px; background: var(--blue); color: #fff; }
+.door-form { gap: 20px; padding: 32px var(--side) 40px; }
+.door .form { flex: none; }
+.door .answers { margin-top: 0; }
+.door .link { align-self: flex-start; }
+/* A thicker line instead of a box. The outline is still there for high contrast, which shows it in a color of its own. */
+.door .field input:focus-visible { border-color: var(--blue); box-shadow: 0 2px 0 var(--blue); outline-color: transparent; }
+.door .solid { background: var(--blue); }
+.door .solid:hover { background: #1238b8; }
+.door-line { display: none; }
 
 /* One contract */
 .page.contract { gap: 20px; }
@@ -117,6 +132,13 @@ main .about a { color: inherit; font-weight: inherit; text-decoration: underline
 main .about a:hover { color: var(--blue); }
 .price { font-size: 26px; line-height: 1.25; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
 .cost { display: flex; flex-direction: column; gap: 2px; }
+.blocks, .blocks ul { display: flex; flex-direction: column; gap: 12px; }
+.block { padding: 16px 20px; border: 1px solid var(--line); border-radius: 20px; overflow-wrap: anywhere; }
+.blocks h3 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 600; }
+.blocks .bar { align-items: baseline; }
+.blocks .bar span { flex: none; font-variant-numeric: tabular-nums; }
+.blocks .muted { font-size: 16px; }
+.blocks .link { min-height: 32px; padding: 0 4px; }
 .panel { padding: 18px 20px 12px; border-radius: 20px; background: #f2f5fe; display: flex; flex-direction: column; gap: 6px; }
 .now .panel { width: 100%; max-width: 640px; }
 .panel > div, .choices-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
@@ -184,6 +206,7 @@ details[open] > summary::after { content: '–'; }
 
 /* Forms */
 .form { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+.form .block { display: flex; flex-direction: column; gap: 20px; }
 .field { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .field label { font-size: 16px; color: var(--muted); }
 .field small { font-size: 14px; color: var(--muted); }
@@ -256,6 +279,15 @@ details[open] > summary::after { content: '–'; }
 @media (min-width: 960px) {
   .narrow-only { display: none; }
   main blockquote { display: block; }
+  .door { grid-template: 1fr / repeat(2, minmax(0, 1fr)); }
+  .door-front { justify-content: space-between; gap: 48px; padding-block: 56px; }
+  .door-form { justify-content: center; padding-inline: max(var(--side), calc((100% - 440px) / 2)); }
+  .door blockquote { max-width: 20em; font-size: clamp(20px, 1.7vw, 26px); font-weight: 400; line-height: 1.35; color: inherit; }
+  /* From edge to edge, with the dots of the timeline */
+  .door-line { position: relative; display: flex; align-items: center; justify-content: space-around; height: 44px; margin-inline: calc(-1 * var(--side)); }
+  .door-line::before { content: ''; position: absolute; inset: 21px 0 auto; height: 2px; background: rgb(255 255 255 / 0.45); }
+  .door-line i { position: relative; width: 18px; height: 18px; border: 2px solid #fff; border-radius: 50%; background: var(--blue); }
+  .door-line .now { width: 26px; height: 26px; background: #fff; box-shadow: 0 0 0 9px rgb(255 255 255 / 0.25); }
   .top-links { display: flex; margin-left: 8px; gap: 24px; white-space: nowrap; }
   .finder { flex: 1 1 200px; max-width: 320px; margin-left: auto; }
   .found-list { left: auto; right: 0; }
