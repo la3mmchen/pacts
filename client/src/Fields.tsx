@@ -91,7 +91,10 @@ const BlockFields = ({ draft, set }: FieldsProps) => draft.blocks.map((b, index)
         <Field label={f.blockNumber} value={b.reference} onChange={(reference) => change({ reference })} />
         <Field label={f.blockCost} money value={b.amount} onChange={(amount) => change({ amount })} hint={f.blockCostHint} />
       </Row>
-      <Field label={f.blockNote} value={b.note} onChange={(note) => change({ note })} />
+      <div className="field">
+        <label htmlFor={`block-note-${index}`}>{f.blockNote}</label>
+        <textarea id={`block-note-${index}`} rows={3} maxLength={5000} style={{ resize: 'vertical' }} value={b.note} onChange={(e) => change({ note: e.target.value })} />
+      </div>
     </div>
   );
 });

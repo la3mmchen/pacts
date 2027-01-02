@@ -99,7 +99,7 @@ function Blocks({ contract: c }: { contract: Contract }) {
             <li key={i} className="block">
               <div className="bar"><h3>{b.name}</h3>{b.amount ? <span>{cost({ amount: b.amount, frequency: c.frequency })}</span> : null}</div>
               {covers && <p>{covers}</p>}
-              {b.note && <p className="muted">{b.note}</p>}
+              {b.note && <p className="notes muted">{b.note}</p>}
               {b.reference && <p className="muted">{w.number} {b.reference} <CopyButton text={b.reference} label={w.copy} /></p>}
             </li>
           );

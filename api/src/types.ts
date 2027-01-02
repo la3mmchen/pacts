@@ -47,7 +47,7 @@ export const blockSchema = z.object({
   covered: money.optional(),
   deductible: money.optional(),
   amount: money.optional(), // its share of the price, only to look at: nothing is added up from it
-  note: text(500).optional(),
+  note: text(5000).optional(),
 });
 
 /** Rent, power, gas, water. */

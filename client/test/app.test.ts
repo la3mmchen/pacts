@@ -1229,8 +1229,12 @@ test('several insurances in one contract', async () => {
   await page.click('Edit all');
   await page.click('Remove'); // the first one
   await page.type('Share of the cost in €', '17');
+  const long = `Work and traffic\n\n${'Not rent. '.repeat(60)}End`;
+  await page.type('Note', long);
+  assert.equal(page.d.querySelector('.block textarea').value, long); // a field of one line would drop the line breaks
   await page.click('Save');
   await page.until(() => blocks().length === 2, 'Expected one less');
+  assert.equal(page.d.querySelector('.blocks .notes').textContent, long);
   assert.deepEqual(blocks().map(([name, price]) => [name, price]), [['Legal costs', '€17.00 a month'], ['Bicycle theft', '€8.00 a month']]);
 
   // From one insurance to several

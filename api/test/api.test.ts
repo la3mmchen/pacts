@@ -288,6 +288,11 @@ test('one contract can hold several insurances', async () => {
   assert.equal(await patch({ notes: 'x' }), 200); // leaves them alone
   assert.equal((await now()).blocks.length, 2);
   for (const wrong of [[{ name: '' }], [{ covered: 5 }], [{ name: 'A', covered: -1 }], [{ name: 'A', amount: '5' }], Array(21).fill({ name: 'A' }), null]) assert.equal(await patch({ blocks: wrong }), 400, JSON.stringify(wrong));
+  // A note can be as long as the one of the contract, and keeps its lines
+  const note = `Call first\n\n${'x'.repeat(4988)}`;
+  assert.equal(await patch({ blocks: [blocks[0], { ...blocks[1], note }] }), 200);
+  assert.equal((await now()).blocks[1].note, note);
+  assert.equal(await patch({ blocks: [{ name: 'A', note: 'x'.repeat(5001) }] }), 400);
   // Hidden while it is something else, and back afterwards
   await patch({ kind: 'subscription' });
   assert.deepEqual((await now()).blocks, []);
